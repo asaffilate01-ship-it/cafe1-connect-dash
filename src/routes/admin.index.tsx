@@ -19,6 +19,8 @@ import { toast } from "sonner";
 import { Printer, Check, AlertTriangle } from "lucide-react";
 import { useAlertOnIncrease, useNotificationPermission } from "@/hooks/use-order-alerts";
 import { Bell, BellOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { isOutstandingOrder, OUTSTANDING_PAYMENT_STATUSES } from "@/lib/outstanding-orders";
 
 type OrderRow = {
   id: string;
@@ -39,6 +41,8 @@ type OrderRow = {
   courier_status: string | null;
   courier_error: string | null;
   accounts?: { name: string } | null;
+  order_items: { name: string; qty: number; notes: string | null }[];
+  delivery_notes: string | null;
 };
 type Driver = { id: string; full_name: string | null; email: string | null };
 
@@ -47,6 +51,10 @@ export const Route = createFileRoute("/admin/")({
     meta: [
       { title: "Admin — Cafe1" },
       { name: "description", content: "Cafe1 admin dashboard." },
+      { property: "og:title", content: "Orders & Outstanding Payments — Cafe1" },
+      { property: "og:description", content: "Manage Cafe1 orders and outstanding payments." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -67,7 +75,9 @@ function Admin() {
   const navigate = useNavigate();
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [feed, setFeed] = useState<"all" | "tabs">("all");
+  const [feed, setFeed] = useState<"all" | "outstanding">("all");
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const update = useServerFn(updateOrderStatus);
   const markPaid = useServerFn(markPaidManually);
   const assign = useServerFn(assignDriver);
@@ -104,15 +114,40 @@ function Admin() {
   }, [loading, user, navigate]);
 
   useEffect(() => {
+    if (!user || !has("admin")) return;
+    let active = true;
     async function load() {
-      const { data } = await supabase
+      const selection = "id, order_number, status, payment_status, type, total_cents, customer_name, customer_phone, created_at, scheduled_for, schedule_mode, driver_id, account_id, courier_provider, courier_external_id, courier_status, courier_error, accounts(name), delivery_notes, order_items(name, qty, notes)";
+      try {
+      const { data, error } = await supabase
         .from("orders")
-        .select(
-          "id, order_number, status, payment_status, type, total_cents, customer_name, customer_phone, created_at, scheduled_for, schedule_mode, driver_id, account_id, courier_provider, courier_external_id, courier_status, courier_error, accounts(name)",
-        )
+        .select(selection)
         .order("created_at", { ascending: false })
         .limit(50);
-      setOrders((data ?? []) as OrderRow[]);
+      if (error) throw error;
+      const merged = new Map((data ?? []).map((order) => [order.id, order as OrderRow]));
+      const pageSize = 500;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: unpaid, error: unpaidError } = await supabase.from("orders")
+          .select(selection)
+          .in("payment_status", [...OUTSTANDING_PAYMENT_STATUSES])
+          .neq("status", "cancelled")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (unpaidError) throw unpaidError;
+        for (const order of unpaid ?? []) merged.set(order.id, order as OrderRow);
+        if ((unpaid?.length ?? 0) < pageSize) break;
+      }
+      if (active) {
+        setOrders([...merged.values()].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+        setOrdersError(null);
+      }
+      } catch {
+        if (active) setOrdersError("Could not load all outstanding orders. Please refresh and try again.");
+      } finally {
+        if (active) setOrdersLoading(false);
+      }
     }
     load();
     const ch = supabase
@@ -120,9 +155,10 @@ function Admin() {
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => load())
       .subscribe();
     return () => {
+      active = false;
       supabase.removeChannel(ch);
     };
-  }, []);
+  }, [user, has]);
 
   useEffect(() => {
     if (!user || (!has("admin") && !has("staff"))) return;
@@ -178,6 +214,8 @@ function Admin() {
   }
 
   const incoming = orders.filter((o) => o.status === "paid");
+  const outstanding = orders.filter(isOutstandingOrder);
+  const visibleOrders = feed === "outstanding" ? outstanding : orders;
   const courierExceptions = orders.filter(
     (order) =>
       order.courier_provider === "uber_direct" &&
@@ -332,20 +370,21 @@ function Admin() {
         <div className="mt-6 flex flex-wrap items-center gap-2">
           {(
             [
-              ["all", `All orders (${orders.length})`],
+              ["all", `Recent + outstanding (${orders.length})`],
               [
-                "tabs",
-                `Unpaid tab orders (${orders.filter((o) => o.payment_status === "on_account").length})`,
+                "outstanding",
+                `Outstanding unpaid (${outstanding.length})`,
               ],
             ] as const
           ).map(([key, label]) => (
-            <button
+            <Button
               key={key}
               onClick={() => setFeed(key)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold ${feed === key ? "bg-primary text-primary-foreground" : "border border-border hover:border-primary hover:text-primary"}`}
+              variant={feed === key ? "default" : "outline"}
+              aria-pressed={feed === key}
             >
               {label}
-            </button>
+            </Button>
           ))}
           <Link
             to="/admin/accounts"
@@ -355,12 +394,14 @@ function Admin() {
           </Link>
         </div>
 
-        <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
-          <table className="w-full text-sm">
+        {ordersError && <p role="alert" className="mt-3 text-sm text-destructive">{ordersError}</p>}
+        <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card" tabIndex={0} aria-label="Orders table">
+          <table className="w-full min-w-[960px] text-sm">
             <thead className="bg-primary-soft text-left text-xs uppercase tracking-wider text-primary">
               <tr>
                 <th className="p-3">#</th>
                 <th className="p-3">Customer</th>
+                <th className="p-3">Items</th>
                 <th className="p-3">Type</th>
                 <th className="p-3">Payment</th>
                 <th className="p-3">Status</th>
@@ -369,16 +410,25 @@ function Admin() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {(feed === "tabs"
-                ? orders.filter((o) => o.payment_status === "on_account")
-                : orders
-              ).map((o) => (
+              {visibleOrders.map((o) => (
                 <tr key={o.id}>
-                  <td className="p-3 font-semibold">#{o.order_number}</td>
+                  <td className="p-3 font-semibold">
+                    #{o.order_number}
+                    <span className="mt-1 block whitespace-nowrap text-xs font-normal text-muted-foreground">
+                      {new Date(o.created_at).toLocaleString("en-GB", { timeZone: "Europe/London", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </td>
                   <td className="p-3">
                     {o.customer_name}
                     <br />
                     <span className="text-xs text-muted-foreground">{o.customer_phone}</span>
+                  </td>
+                  <td className="min-w-48 p-3">
+                    {o.order_items.map((item, index) => <div key={index} className="mb-1">
+                      {item.qty} × {item.name}
+                      {item.notes && <p className="text-xs text-muted-foreground">{item.notes}</p>}
+                    </div>)}
+                    {o.delivery_notes && <p className="text-xs text-muted-foreground">{o.delivery_notes}</p>}
                   </td>
                   <td className="p-3 capitalize">
                     {o.type === "collection" ? "Pickup" : o.type.replace("_", " ")}
@@ -518,10 +568,10 @@ function Admin() {
                   </td>
                 </tr>
               ))}
-              {!orders.length && (
+              {!visibleOrders.length && (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-muted-foreground">
-                    No orders yet.
+                  <td colSpan={8} className="p-6 text-center text-muted-foreground">
+                    {ordersLoading ? "Loading orders…" : ordersError ? "Orders unavailable." : feed === "outstanding" ? "No outstanding unpaid orders." : "No orders yet."}
                   </td>
                 </tr>
               )}
