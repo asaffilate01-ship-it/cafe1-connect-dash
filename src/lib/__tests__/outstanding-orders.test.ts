@@ -9,7 +9,8 @@ describe("outstanding orders", () => {
     expect(isOutstandingOrder({ status: "delivered", payment_status: "pending" })).toBe(true);
   });
   it("includes zero-price unpaid tickets without an account", () => {
-    expect(isOutstandingOrder({ status: "ready", payment_status: "on_account" })).toBe(true);
+    const ticket = { status: "completed", payment_status: "on_account", total_cents: 0, account_id: null };
+    expect(isOutstandingOrder(ticket)).toBe(true);
   });
   it("removes settled orders", () => {
     expect(isOutstandingOrder({ status: "completed", payment_status: "paid" })).toBe(false);

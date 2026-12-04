@@ -72,6 +72,8 @@ function AdminPage() {
 function Admin() {
   const { user, loading } = useSession();
   const { has, loading: rolesLoading } = useRoles(user);
+  const canLoadOrders = has("admin");
+  const canLoadDrivers = canLoadOrders || has("staff");
   const navigate = useNavigate();
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -114,7 +116,7 @@ function Admin() {
   }, [loading, user, navigate]);
 
   useEffect(() => {
-    if (!user || !has("admin")) return;
+    if (!user || !canLoadOrders) return;
     let active = true;
     async function load() {
       const selection = "id, order_number, status, payment_status, type, total_cents, customer_name, customer_phone, created_at, scheduled_for, schedule_mode, driver_id, account_id, courier_provider, courier_external_id, courier_status, courier_error, accounts(name), delivery_notes, order_items(name, qty, notes)";
@@ -158,14 +160,14 @@ function Admin() {
       active = false;
       supabase.removeChannel(ch);
     };
-  }, [user, has]);
+  }, [user, canLoadOrders]);
 
   useEffect(() => {
-    if (!user || (!has("admin") && !has("staff"))) return;
+    if (!user || !canLoadDrivers) return;
     fetchDrivers()
       .then((d) => setDrivers(d as Driver[]))
       .catch(() => {});
-  }, [user, has, fetchDrivers]);
+  }, [user, canLoadDrivers, fetchDrivers]);
 
   async function setStatus(o: OrderRow, next: string, label?: string) {
     try {
@@ -242,9 +244,9 @@ function Admin() {
     <div className="min-h-screen bg-background">
       <AdminNav />
       <div className="mx-auto max-w-6xl px-4 py-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-3xl font-bold">Orders</h1>
-          <div className="flex gap-2 text-sm">
+          <div className="flex flex-wrap gap-2 text-sm">
             <button
               onClick={request}
               className="flex items-center gap-1 rounded-full border border-border bg-card px-3 py-2 font-semibold hover:border-primary"
