@@ -11,6 +11,7 @@ import {
   assignDriver,
   listDrivers,
   cancelTabOrder,
+  settleTabOrder,
 } from "@/lib/orders.functions";
 import { refundOrder } from "@/lib/payments.functions";
 import { money } from "@/lib/format";
@@ -21,6 +22,12 @@ import { useAlertOnIncrease, useNotificationPermission } from "@/hooks/use-order
 import { Bell, BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isOutstandingOrder, OUTSTANDING_PAYMENT_STATUSES } from "@/lib/outstanding-orders";
+import {
+  MARK_PAID_LABELS,
+  MARK_PAID_METHODS,
+  markPaidRoute,
+  type MarkPaidMethod,
+} from "@/lib/mark-paid";
 
 type OrderRow = {
   id: string;
@@ -45,6 +52,39 @@ type OrderRow = {
   delivery_notes: string | null;
 };
 type Driver = { id: string; full_name: string | null; email: string | null };
+
+/**
+ * Choose how an unpaid order was settled. The select always sits on its prompt,
+ * so the same method can be picked again straight after.
+ */
+function MarkPaidSelect({
+  order,
+  onPick,
+}: {
+  order: OrderRow;
+  onPick: (method: MarkPaidMethod) => void;
+}) {
+  return (
+    <select
+      value=""
+      aria-label={`Mark order #${order.order_number} paid`}
+      onChange={(e) => {
+        const method = e.target.value as MarkPaidMethod;
+        if (method) onPick(method);
+      }}
+      className="rounded-full border border-border bg-card px-2 py-1 text-xs font-semibold hover:border-primary"
+    >
+      <option value="" disabled>
+        Mark paid…
+      </option>
+      {MARK_PAID_METHODS.map((method) => (
+        <option key={method} value={method}>
+          {MARK_PAID_LABELS[method]}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -86,6 +126,7 @@ function Admin() {
   const fetchDrivers = useServerFn(listDrivers);
   const refund = useServerFn(refundOrder);
   const cancelTab = useServerFn(cancelTabOrder);
+  const settleTab = useServerFn(settleTabOrder);
 
   async function doCancelTab(o: OrderRow) {
     const reason = await askPrompt({
@@ -108,6 +149,28 @@ function Admin() {
       toast.success("Tab order cancelled");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not cancel that order");
+    }
+  }
+
+  /**
+   * Mark an unpaid order paid: house-tab charges go through the audited settle
+   * path so the charge leaves the tab, everything else is written off as paid.
+   */
+  async function doMarkPaid(o: OrderRow, method: MarkPaidMethod) {
+    const previous = orders;
+    setOrders((prev) =>
+      prev.map((row) => (row.id === o.id ? { ...row, payment_status: "paid" } : row)),
+    );
+    try {
+      if (o.payment_status === "on_account") {
+        await settleTab({ data: { order_id: o.id, method } });
+      } else {
+        await markPaid({ data: { order_id: o.id, method } });
+      }
+      toast.success(`#${o.order_number} marked paid · ${MARK_PAID_LABELS[method]}`);
+    } catch (e) {
+      setOrders(previous);
+      toast.error(e instanceof Error ? e.message : "Could not mark that order paid");
     }
   }
 
@@ -478,17 +541,8 @@ function Admin() {
                   <td className="p-3 font-semibold">{money(o.total_cents)}</td>
                   <td className="p-3">
                     <div className="flex flex-wrap justify-end gap-2">
-                      {o.payment_status !== "paid" && o.payment_status !== "on_account" && (
-                        <button
-                          onClick={() =>
-                            markPaid({ data: { order_id: o.id } })
-                              .then(() => toast.success("Marked paid"))
-                              .catch(() => toast.error("Failed"))
-                          }
-                          className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold hover:bg-primary-soft"
-                        >
-                          Mark paid
-                        </button>
+                      {markPaidRoute(o) && (
+                        <MarkPaidSelect order={o} onPick={(method) => void doMarkPaid(o, method)} />
                       )}
                       {o.status === "paid" && (
                         <button

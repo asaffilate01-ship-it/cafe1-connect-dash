@@ -5,6 +5,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { validateModifierSelection, type ModifierRule } from "./modifier-rules";
+import { statusAfterMarkPaid } from "./mark-paid";
 
 function createServerSupabase(bearer?: string) {
   const url = process.env.SUPABASE_URL!;
@@ -985,14 +986,35 @@ export const setOrderPreparedBy = createServerFn({ method: "POST" })
 export const markPaidManually = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z.object({ order_id: z.string().uuid(), sumup_transaction_id: z.string().optional() }).parse(d),
+    z
+      .object({
+        order_id: z.string().uuid(),
+        method: z.enum(["cash", "card", "bank_transfer", "other"]).optional(),
+        sumup_transaction_id: z.string().optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { data: current, error: readError } = await context.supabase
+      .from("orders")
+      .select("payment_status, status")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!current) throw new Error("Order not found");
+    // House-tab charges carry their own audited settle path, which records the
+    // payment and takes the charge off the tab balance.
+    if (current.payment_status === "on_account") {
+      throw new Error("Use the tab settle action for house-tab orders");
+    }
+
     const { error } = await context.supabase
       .from("orders")
       .update({
         payment_status: "paid",
-        status: "paid",
+        payment_method: data.method ?? "other",
+        // Never rewind a ticket that has already moved on to the kitchen.
+        status: statusAfterMarkPaid(current.status),
         sumup_transaction_id: data.sumup_transaction_id ?? null,
       })
       .eq("id", data.order_id);
