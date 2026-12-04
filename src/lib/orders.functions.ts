@@ -989,7 +989,7 @@ export const markPaidManually = createServerFn({ method: "POST" })
     z
       .object({
         order_id: z.string().uuid(),
-        method: z.enum(["cash", "card", "bank_transfer", "other"]).optional(),
+        method: z.enum(["cash", "card"]).optional(),
         sumup_transaction_id: z.string().optional(),
       })
       .parse(d),
@@ -997,26 +997,29 @@ export const markPaidManually = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: current, error: readError } = await context.supabase
       .from("orders")
-      .select("payment_status, status")
+      .select("payment_status, status, total_cents")
       .eq("id", data.order_id)
       .maybeSingle();
     if (readError) throw new Error(readError.message);
     if (!current) throw new Error("Order not found");
-    // House-tab charges carry their own audited settle path, which records the
-    // payment and takes the charge off the tab balance.
-    if (current.payment_status === "on_account") {
+    // House-tab charges with an amount carry their own audited settle path,
+    // which records the payment and takes the charge off the tab balance. A £0
+    // tab charge has no payment to record, and the settle function rejects it.
+    if (current.payment_status === "on_account" && current.total_cents > 0) {
       throw new Error("Use the tab settle action for house-tab orders");
     }
 
+    const patch: Database["public"]["Tables"]["orders"]["Update"] = {
+      payment_status: "paid",
+      // Never rewind a ticket that has already moved on to the kitchen.
+      status: statusAfterMarkPaid(current.status),
+      sumup_transaction_id: data.sumup_transaction_id ?? null,
+    };
+    if (data.method) patch.payment_method = data.method;
+
     const { error } = await context.supabase
       .from("orders")
-      .update({
-        payment_status: "paid",
-        payment_method: data.method ?? "other",
-        // Never rewind a ticket that has already moved on to the kitchen.
-        status: statusAfterMarkPaid(current.status),
-        sumup_transaction_id: data.sumup_transaction_id ?? null,
-      })
+      .update(patch)
       .eq("id", data.order_id);
     if (error) throw new Error(error.message);
     return { ok: true };

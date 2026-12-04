@@ -9,27 +9,37 @@
  *    that never registered, which are simply written off as paid.
  */
 
-/** The methods the tab settle function accepts — keep these in sync. */
-export const MARK_PAID_METHODS = ["cash", "card", "bank_transfer", "other"] as const;
+/**
+ * The methods offered in the Orders list. Kept to the two that every path
+ * accepts: the tab settle function allows cash, card, bank_transfer and other,
+ * while the orders table only stores cash, card, split, voucher or account —
+ * so cash and card are the only ones that work on both kinds of order.
+ */
+export const MARK_PAID_METHODS = ["cash", "card"] as const;
 
 export type MarkPaidMethod = (typeof MARK_PAID_METHODS)[number];
 
 export const MARK_PAID_LABELS: Record<MarkPaidMethod, string> = {
   cash: "Cash",
   card: "Card",
-  bank_transfer: "Bank transfer",
-  other: "Other",
 };
 
-type MarkPaidOrder = { status: string; payment_status: string };
+type MarkPaidOrder = { status: string; payment_status: string; total_cents: number };
 
 /**
  * How this order should be marked paid, or null when there is nothing to mark.
  * "tab" → house-tab settle, "manual" → write the ticket off as paid.
+ *
+ * A house-tab charge with an amount must go through the settle function so the
+ * payment is recorded and the charge leaves the tab. A £0 tab charge cannot:
+ * the payment record it would write has to be above zero, so those are written
+ * off directly instead.
  */
 export function markPaidRoute(order: MarkPaidOrder): "tab" | "manual" | null {
   if (order.status === "cancelled") return null;
-  if (order.payment_status === "on_account") return "tab";
+  if (order.payment_status === "on_account") {
+    return order.total_cents > 0 ? "tab" : "manual";
+  }
   if (order.payment_status === "pending") return "manual";
   return null;
 }

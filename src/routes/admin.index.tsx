@@ -162,7 +162,7 @@ function Admin() {
       prev.map((row) => (row.id === o.id ? { ...row, payment_status: "paid" } : row)),
     );
     try {
-      if (o.payment_status === "on_account") {
+      if (markPaidRoute(o) === "tab") {
         await settleTab({ data: { order_id: o.id, method } });
       } else {
         await markPaid({ data: { order_id: o.id, method } });
