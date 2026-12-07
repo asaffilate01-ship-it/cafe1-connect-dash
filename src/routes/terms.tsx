@@ -19,6 +19,9 @@ export const Route = createFileRoute("/terms")({
       title="Terms & Conditions"
       intro="These terms apply to every order placed through the Café 1 website and app."
     >
+      <Section heading="Website operator">
+        <p>313 Brands Ltd.</p>
+      </Section>
       <Section heading="Ordering">
         <p>An order is accepted once we confirm it in the café. We may refuse or cancel an order if an item is unavailable, the details are incorrect, or we cannot deliver to your address.</p>
       </Section>
