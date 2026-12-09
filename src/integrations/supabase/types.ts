@@ -1375,6 +1375,7 @@ export type Database = {
           category_label: string | null
           created_at: string
           id: string
+          kds_checked_at: string | null
           menu_item_id: string | null
           name: string
           notes: string | null
@@ -1387,6 +1388,7 @@ export type Database = {
           category_label?: string | null
           created_at?: string
           id?: string
+          kds_checked_at?: string | null
           menu_item_id?: string | null
           name: string
           notes?: string | null
@@ -1399,6 +1401,7 @@ export type Database = {
           category_label?: string | null
           created_at?: string
           id?: string
+          kds_checked_at?: string | null
           menu_item_id?: string | null
           name?: string
           notes?: string | null
@@ -3272,6 +3275,10 @@ export type Database = {
       cafe1_add_court_working_days: {
         Args: { _days: number; _from: string }
         Returns: string
+      }
+      cafe1_set_kds_item_checked: {
+        Args: { _order_id: string; _item_id: string; _checked: boolean; _name: string; _qty: number; _notes: string | null; _menu_item_id: string | null; _category_label: string | null }
+        Returns: string | null
       }
       cafe1_assert_finance_manager: { Args: never; Returns: string }
       cafe1_assert_landlord: { Args: never; Returns: undefined }
