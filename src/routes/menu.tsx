@@ -40,7 +40,7 @@ import {
   type ModifierRule,
 } from "@/lib/modifier-rules";
 import { formatCount, matchesMenuQuery } from "@/lib/menu-discovery";
-import { CAFE1_RANGES, cafe1RangeForItem, type Cafe1Range } from "@/lib/cafe1-ranges";
+import { CAFE1_RANGES, cafe1RangesForItem, type Cafe1Range } from "@/lib/cafe1-ranges";
 import { localBusinessJsonLd } from "@/lib/nap";
 import { breadcrumbJsonLd, canonicalLink, jsonLdScript, seoMeta, webPageJsonLd } from "@/lib/seo";
 
@@ -190,7 +190,7 @@ function MenuPage() {
     const available = new Set(
       data.items
         .filter((item) => !item.juror_menu)
-        .map((item) => cafe1RangeForItem(names.get(item.category_id ?? "") ?? "", item.name)),
+        .flatMap((item) => cafe1RangesForItem(names.get(item.category_id ?? "") ?? "", item.name)),
     );
     return CAFE1_RANGES.filter((entry) => available.has(entry.id));
   }, [data, jurorParam]);
@@ -204,7 +204,7 @@ function MenuPage() {
       if (!jurorParam && i.juror_menu) return false;
       if (jurorOnly && !i.juror_menu) return false;
       const category = categoryNames.get(i.category_id ?? "") ?? "";
-      if (!jurorParam && range !== "all" && cafe1RangeForItem(category, i.name) !== range) return false;
+      if (!jurorParam && range !== "all" && !cafe1RangesForItem(category, i.name).includes(range)) return false;
       if (temp === "hot" && !i.needs_cooking) return false;
       if (temp === "cold" && i.needs_cooking) return false;
       if (under5 && i.price_cents >= 500) return false;

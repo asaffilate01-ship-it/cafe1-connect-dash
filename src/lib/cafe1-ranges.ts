@@ -39,11 +39,21 @@ export function cafe1RangeForItem(categoryName: string, itemName: string): Cafe1
   if (category === "chef s specials" && /\b(lasagne|lasagna)\b/.test(item)) return "pastarivo";
   if (category === "burgers" && /\bbun kebab\b/.test(item)) return "tarka";
   if (["hot drinks", "speciality tea", "iced coffee", "iced matcha latte", "milkshakes"].includes(category)) return "icova";
-  if (category === "drinks" && /\bmocktails?\b/.test(item)) return "moktl";
+  if (category === "drinks" && /\b(mocktails?|mojito)\b/.test(item)) return "moktl";
   if (category === "drinks" && /\b(smoothies?|juice)\b/.test(item)) return "vyta";
   if (category === "desserts") return "dulcis";
   if (category === "chips" || category === "fries") return "loadd";
   if (["pasta", "lasagne"].includes(category)) return "pastarivo";
   if (["noodles", "pad thai", "dumplings"].includes(category)) return "nusara";
   return "classics";
+}
+
+/** The same canonical Desi omelette can appear in both requested ranges.
+ * Never create a second item or a second stock/price record for this overlap. */
+export function cafe1RangesForItem(categoryName: string, itemName: string): Cafe1Range[] {
+  const primary = cafe1RangeForItem(categoryName, itemName);
+  if ((primary === "tarka" || primary === "paratique") && normalise(itemName) === "desi omelette") {
+    return ["tarka", "paratique"];
+  }
+  return [primary];
 }
