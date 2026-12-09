@@ -66,7 +66,7 @@ function Home() {
             <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] sm:text-6xl">
               Your café. Your favourites.
               <br />
-              <span className="text-primary">One great menu.</span>
+              <span className="text-primary">One Great Menu.</span>
             </h1>
             <p className="mt-5 max-w-lg text-lg text-muted-foreground">
               From classic breakfasts and comforting lunches to Desi favourites, coffee and sweet treats.
