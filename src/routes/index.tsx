@@ -19,6 +19,7 @@ import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { PromoBanner } from "@/components/promo-banner";
 import { PromoCarousel } from "@/components/promo-carousel";
 import { StoreStatus } from "@/components/store-status";
+import { WeeklySpecials } from "@/components/weekly-specials";
 // Compressed WebP: the original hero was a 740 KB JPEG and was the slowest
 // thing on first paint.
 import heroImage from "@/assets/cafe1-hero.webp";
@@ -130,6 +131,8 @@ function Home() {
           </div>
         </div>
       </section>
+
+      <WeeklySpecials />
 
       <section className="border-y border-border bg-background" aria-labelledby="opening-hours">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:py-12">

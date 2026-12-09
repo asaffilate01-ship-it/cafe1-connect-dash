@@ -41,6 +41,8 @@ import {
 } from "@/lib/modifier-rules";
 import { formatCount, matchesMenuQuery } from "@/lib/menu-discovery";
 import { CAFE1_RANGES, cafe1RangesForItem, type Cafe1Range } from "@/lib/cafe1-ranges";
+import { matchesWeeklySpecial } from "@/lib/weekly-specials";
+import { useWeeklySpecial } from "@/hooks/use-weekly-special";
 import { localBusinessJsonLd } from "@/lib/nap";
 import { breadcrumbJsonLd, canonicalLink, jsonLdScript, seoMeta, webPageJsonLd } from "@/lib/seo";
 
@@ -131,6 +133,8 @@ function MenuPage() {
 
   const [q, setQ] = useState("");
   const [range, setRange] = useState<Cafe1Range | "all">("all");
+  const todaySpecial = useWeeklySpecial();
+  const [featuredOnly, setFeaturedOnly] = useState(false);
   const [vegOnly, setVegOnly] = useState(false);
   const [temp, setTemp] = useState<"any" | "hot" | "cold">("any");
   const [under5, setUnder5] = useState(false);
@@ -195,6 +199,14 @@ function MenuPage() {
     return CAFE1_RANGES.filter((entry) => available.has(entry.id));
   }, [data, jurorParam]);
 
+  const featuredCount = useMemo(() => {
+    if (!data || !todaySpecial || jurorParam) return 0;
+    const categories = new Map(data.cats.map((cat) => [cat.id, cat.name]));
+    return data.items.filter((item) => !item.juror_menu && !!item.category_id && categories.has(item.category_id) && matchesWeeklySpecial(todaySpecial, categories.get(item.category_id) ?? "", item.name)).length;
+  }, [data, todaySpecial, jurorParam]);
+
+  useEffect(() => { setFeaturedOnly(false); }, [todaySpecial?.day, jurorParam]);
+
   const filtered = useMemo(() => {
     if (!data) return null;
     const categoryNames = new Map(data.cats.map((category) => [category.id, category.name]));
@@ -204,6 +216,7 @@ function MenuPage() {
       if (!jurorParam && i.juror_menu) return false;
       if (jurorOnly && !i.juror_menu) return false;
       const category = categoryNames.get(i.category_id ?? "") ?? "";
+      if (!jurorParam && featuredOnly && todaySpecial && !matchesWeeklySpecial(todaySpecial, category, i.name)) return false;
       if (!jurorParam && range !== "all" && !cafe1RangesForItem(category, i.name).includes(range)) return false;
       if (temp === "hot" && !i.needs_cooking) return false;
       if (temp === "cold" && i.needs_cooking) return false;
@@ -222,13 +235,14 @@ function MenuPage() {
     });
     const cats = data.cats.filter((c) => items.some((i) => i.category_id === c.id));
     return { cats, items, mods: data.mods };
-  }, [data, q, vegOnly, temp, under5, jurorOnly, jurorParam, excludedAllergen, dietaryTag, range]);
+  }, [data, q, vegOnly, temp, under5, jurorOnly, jurorParam, excludedAllergen, dietaryTag, range, featuredOnly, todaySpecial]);
 
   const filtersOn =
-    range !== "all" || vegOnly || under5 || jurorOnly || temp !== "any" || !!excludedAllergen || !!dietaryTag;
+    featuredOnly || range !== "all" || vegOnly || under5 || jurorOnly || temp !== "any" || !!excludedAllergen || !!dietaryTag;
   function clearFilters() {
     setQ("");
     setRange("all");
+    setFeaturedOnly(false);
     setVegOnly(false);
     setUnder5(false);
     setJurorOnly(false);
@@ -420,6 +434,22 @@ function MenuPage() {
         juryOnly={!!jurySessionActive}
       />
 
+      {!jurorParam && todaySpecial && featuredCount > 0 && (
+        <section aria-labelledby="todays-special" className="mx-auto max-w-6xl px-4 pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/40 bg-primary-soft/40 p-4 sm:p-5">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-widest text-primary">{todaySpecial.day} · Today’s focus</p>
+              <h2 id="todays-special" className="mt-1 font-display text-2xl font-bold">{todaySpecial.title}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{featuredCount} featured menu {featuredCount === 1 ? "item" : "items"}. Our regular menu is also available.</p>
+            </div>
+            <button type="button" aria-pressed={featuredOnly} onClick={() => { clearFilters(); setFeaturedOnly(!featuredOnly); }}
+              className="min-h-11 rounded-full border border-primary bg-card px-4 text-sm font-semibold text-primary hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-primary">
+              {featuredOnly ? "Show full menu" : "Explore today’s focus"}
+            </button>
+          </div>
+        </section>
+      )}
+
       {!jurorParam && availableRanges.length > 0 && (
         <section aria-labelledby="cafe1-ranges" className="mx-auto max-w-6xl px-4 py-5">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -427,12 +457,12 @@ function MenuPage() {
             <p className="text-xs text-muted-foreground">Mix and match in one basket</p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}
-              className={`min-h-14 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${range === "all" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary"}`}>
+            <button type="button" aria-pressed={range === "all" && !featuredOnly} onClick={() => { setRange("all"); setFeaturedOnly(false); }}
+              className={`min-h-14 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${range === "all" && !featuredOnly ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary"}`}>
               All ranges
             </button>
             {availableRanges.map((entry) => (
-              <button key={entry.id} type="button" aria-pressed={range === entry.id} onClick={() => setRange(entry.id)}
+              <button key={entry.id} type="button" aria-pressed={range === entry.id} onClick={() => { setRange(entry.id); setFeaturedOnly(false); }}
                 className={`min-h-14 rounded-xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${range === entry.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary"}`}>
                 <span className="block text-sm font-semibold">{entry.label}</span>
                 <span className="mt-1 block text-xs opacity-80">{entry.description}</span>
@@ -440,7 +470,7 @@ function MenuPage() {
             ))}
           </div>
           <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
-            {range === "all" ? "Showing all ranges" : `Showing ${CAFE1_RANGES.find((entry) => entry.id === range)?.label ?? ""}`}
+            {featuredOnly ? "Showing today’s focus · full menu available" : range === "all" ? "Showing all ranges" : `Showing ${CAFE1_RANGES.find((entry) => entry.id === range)?.label ?? ""}`}
           </p>
         </section>
       )}
