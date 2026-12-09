@@ -207,6 +207,9 @@ export const updateManualOrder = createServerFn({ method: "POST" })
     if (!isAdmin && !isStaff) throw new Error("Kitchen or manager access required");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: current, error: currentError } = await supabaseAdmin.from("orders").select("status").eq("id", data.order_id).maybeSingle();
+    if (currentError || !current) throw new Error("Could not verify the order status");
+    if (current.status === "ready") throw new Error("Undo ready before changing kitchen items");
     const total = data.total_cents;
     const units = data.items.reduce((sum, line) => sum + line.qty, 0);
     const unit = units > 0 ? Math.round(total / units) : 0;

@@ -66,6 +66,7 @@ import { useConnectionStatus } from "@/hooks/use-connection-status";
 import { askConfirm, askPrompt } from "@/lib/confirm";
 import { assessProviderSignal, type ProviderSignal } from "@/lib/integration-health";
 import { KdsProviderHealthPill } from "@/components/kds-provider-health";
+import { kdsItemProgress, kdsPlaceholder, kdsRangeLabel } from "@/lib/kds-item-readiness";
 
 type Item = {
   id: string;
@@ -75,6 +76,8 @@ type Item = {
   qty: number;
   notes: string | null;
   category_label: string | null;
+  kds_checked_at: string | null;
+  rangeLabel?: string;
   cook?: boolean;
   /** How the line is made: no prep, cold prep, or hot cook. */
   prep?: PrepType;
@@ -358,6 +361,8 @@ function KdsPage() {
 
 function KDS() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [checking, setChecking] = useState<Record<string, boolean>>({});
+  const checkingRef = useRef(new Set<string>());
   // Ids currently shown on the board — used to announce cancellations/refunds.
   const liveIds = useRef<Set<string>>(new Set());
   // Tickets the operator just cleared. A refetch that was already in flight can
@@ -480,7 +485,7 @@ function KDS() {
       const itemsRes = ids.length
         ? await supabase
             .from("order_items")
-            .select("id, order_id, menu_item_id, name, qty, notes, category_label")
+            .select("id, order_id, menu_item_id, name, qty, notes, category_label, kds_checked_at")
             .in("order_id", ids)
         : { data: [] as Item[], error: null };
       if (itemsRes.error) throw new Error(itemsRes.error.message);
@@ -581,6 +586,7 @@ function KDS() {
               "Other items";
             return {
               ...item,
+              rangeLabel: kdsRangeLabel(category, item.name, meta.matched === true),
               cook: meta.needs_cooking,
               prep: meta.prep,
               station_code: inferStation(
@@ -770,7 +776,36 @@ function KDS() {
 
   type KdsStatus = "paid" | "preparing" | "ready" | "completed";
 
+  async function checkItem(item: Item) {
+    if (checkingRef.current.has(item.id) || kdsPlaceholder(item.name)) return;
+    checkingRef.current.add(item.id);
+    setChecking((prev) => ({ ...prev, [item.id]: true }));
+    try {
+      const { data, error } = await supabase.rpc("cafe1_set_kds_item_checked", {
+        _order_id: item.order_id, _item_id: item.id, _checked: !item.kds_checked_at,
+        _name: item.name, _qty: item.qty, _notes: item.notes,
+        _menu_item_id: item.menu_item_id, _category_label: item.category_label,
+      });
+      if (error) throw Error(error.message);
+      setTickets((prev) => prev.map((ticket) => ticket.id !== item.order_id ? ticket : {
+        ...ticket, items: ticket.items.map((line) => line.id === item.id ? { ...line, kds_checked_at: data ?? null } : line),
+      }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save item check");
+    } finally {
+      checkingRef.current.delete(item.id);
+      setChecking((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+    }
+  }
+
   async function set(id: string, status: KdsStatus, opts?: { undoTo?: KdsStatus }) {
+    if (status === "ready") {
+      const ticket = tickets.find((t) => t.id === id);
+      if (!ticket || !kdsItemProgress(ticket.items).ready || ticket.items.some((item) => checkingRef.current.has(item.id))) {
+        toast.error("Check every item across all stations first.");
+        return;
+      }
+    }
     // Paint the change straight away; the realtime refetch reconciles after.
     const previous = tickets;
     setTickets((prev) =>
@@ -955,6 +990,8 @@ function KDS() {
     const candidates = tickets.filter(
       (t) =>
         t.status === from &&
+        matchesFeed(feed, t) &&
+        (status !== "ready" || (kdsItemProgress(t.items).ready && !t.items.some((item) => checkingRef.current.has(item.id)))) &&
         (station === "ALL" ||
           station === "PASS" ||
           t.items.some((i) => i.station_code === station)),
@@ -1072,12 +1109,14 @@ function KDS() {
     .filter((ticket) => matchesFeed(feed, ticket))
     .map((ticket) => ({
       ...ticket,
+      completion: kdsItemProgress(ticket.items),
+      checkPending: ticket.items.some((item) => checking[item.id]),
       items:
         station === "ALL" || station === "PASS"
           ? ticket.items
           : ticket.items.filter((item) => item.station_code === station),
     }))
-    .filter((ticket) => ticket.items.length > 0);
+    .filter((ticket) => station === "ALL" || station === "PASS" || ticket.items.length > 0);
   const canCompleteOrders = station === "ALL" || station === "PASS";
   const conn = useConnectionStatus();
   const linkDown = conn.offline || conn.backendDown;
@@ -1191,7 +1230,7 @@ function KDS() {
             <button
               onClick={() => setAll("preparing", "ready")}
               disabled={
-                bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing")
+                bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing" && matchesFeed(feed, t) && kdsItemProgress(t.items).ready && !t.items.some((item) => checking[item.id]))
               }
               className="rounded-full bg-primary-foreground px-2.5 py-1 text-[11px] font-bold text-primary disabled:opacity-40"
             >
@@ -1382,7 +1421,7 @@ function KDS() {
             <button
               onClick={() => setAll("preparing", "ready")}
               disabled={
-                bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing")
+                bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing" && matchesFeed(feed, t) && kdsItemProgress(t.items).ready && !t.items.some((item) => checking[item.id]))
               }
               className="rounded-full bg-primary-foreground px-3 py-1.5 text-xs font-bold text-primary hover:opacity-90 disabled:opacity-40"
               title="Mark every preparing ticket as ready"
@@ -1808,6 +1847,14 @@ function KDS() {
                   NOTE: {noteText(t)}
                 </p>
               )}
+              <div className="mt-2 rounded-md border border-slate-300 bg-white p-2 text-slate-800">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold" aria-live="polite">
+                  <span>Item preparation · all stations</span>
+                  <span>{t.completion.checked}/{t.completion.total} units checked</span>
+                </div>
+                <progress aria-label="Order item completion" className="mt-1 h-2 w-full accent-emerald-600" value={t.completion.checked} max={Math.max(1, t.completion.total)} />
+                {t.completion.incomplete && <p role="alert" className="text-xs font-bold text-red-700">Incomplete ticket — verify the order details before preparing or marking ready.</p>}
+              </div>
               <ul
                 className={`kds-items mt-2 flex-1 space-y-1.5 rounded-lg p-2.5 text-base ${cook ? "bg-blue-50" : "bg-amber-50"}`}
               >
@@ -1818,13 +1865,23 @@ function KDS() {
                     </span>
                     <ul className="mt-1 space-y-1.5">
                       {group.items.map((i) => (
-                        <li key={i.id} className="flex items-start gap-2 leading-tight">
+                        <li key={i.id} className={`flex items-start gap-2 rounded-md border p-1.5 leading-tight ${i.kds_checked_at ? "border-emerald-400 bg-emerald-50" : "border-transparent"}`}>
+                          <button type="button" role="checkbox" aria-checked={Boolean(i.kds_checked_at)}
+                            aria-label={`${i.kds_checked_at ? "Uncheck" : "Confirm prepared"} ${i.qty} × ${i.name}`}
+                            title={i.qty > 1 ? `Confirm all ${i.qty} units are prepared` : "Confirm item prepared"}
+                            disabled={t.status !== "preparing" || checking[i.id] || kdsPlaceholder(i.name) || linkDown || feedStale}
+                            onClick={() => void checkItem(i)}
+                            className={`grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg border-2 text-xl font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${i.kds_checked_at ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-400 bg-white text-slate-900"}`}>
+                            {checking[i.id] ? "…" : i.kds_checked_at ? "✓" : ""}
+                          </button>
                           <span
                             title={PREP_LABEL[i.prep ?? (i.cook ? "hot" : "none")]}
                             className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${i.cook || i.prep === "hot" ? "bg-blue-600" : i.prep === "prep" ? "bg-emerald-500" : "bg-amber-400"}`}
                           />
                           <span className="min-w-0 flex-1 font-semibold">
+                            <span className="mb-0.5 block text-[10px] font-black uppercase tracking-wide text-slate-600">{i.rangeLabel ?? "Range unverified"}</span>
                             <span className="font-black text-primary">{i.qty}×</span> {i.name}
+                            {i.kds_checked_at && <span className="ml-1 text-[10px] font-bold text-emerald-800">Prepared</span>}
                             {station === "ALL" && i.station_code && (
                               <span className="ml-1 align-middle rounded bg-slate-200 px-1 py-px text-[10px] font-bold text-slate-700">
                                 {i.station_code}
@@ -1875,9 +1932,11 @@ function KDS() {
                 {canCompleteOrders && t.status === "preparing" && (
                   <button
                     onClick={() => set(t.id, "ready", { undoTo: "preparing" })}
-                    className={`h-10 min-w-[7rem] flex-1 rounded-full text-xs font-bold active:scale-[0.98] sm:h-8 ${cook ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-amber-400 text-amber-950 hover:bg-amber-500"}`}
+                    disabled={!t.completion.ready || t.checkPending || linkDown || feedStale}
+                    title={t.completion.ready ? "Mark ready" : "Check all items across every station first"}
+                    className={`disabled:cursor-not-allowed disabled:opacity-40 h-10 min-w-[7rem] flex-1 rounded-full text-xs font-bold active:scale-[0.98] sm:h-8 ${cook ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-amber-400 text-amber-950 hover:bg-amber-500"}`}
                   >
-                    Mark ready
+                    {t.completion.ready ? "Mark ready" : "Check all items first"}
                   </button>
                 )}
                 {canCompleteOrders && t.status === "ready" && (
@@ -2033,7 +2092,7 @@ function KDS() {
                     setSheet(null);
                   }}
                   disabled={
-                    bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing")
+                    bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing" && matchesFeed(feed, t) && kdsItemProgress(t.items).ready && !t.items.some((item) => checking[item.id]))
                   }
                   className="rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
                 >

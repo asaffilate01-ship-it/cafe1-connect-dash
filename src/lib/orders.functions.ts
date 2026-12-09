@@ -818,8 +818,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       ...(data.status === "out_for_delivery" ? { picked_up_at: now } : {}),
       ...(data.status === "delivered" || data.status === "completed" ? { delivered_at: now } : {}),
     };
-    const { error } = await context.supabase.from("orders").update(patch).eq("id", data.order_id);
+    const query = context.supabase.from("orders").update(patch).eq("id", data.order_id);
+    const { data: changed, error } = await (data.status === "ready" ? query.neq("status", "ready") : query).select("id").maybeSingle();
     if (error) throw new Error(error.message);
+    if (!changed) throw new Error("Order changed or access denied; refresh before trying again");
 
     // If this ticket originated on Deliveroo, mirror the status back to their
     // Orders API so the courier + customer app stay in sync.
