@@ -126,6 +126,10 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       if (request.signal.aborted) return new Response(null, { status: 499 });
+      if (new URL(request.url).pathname === "/api/public/whatsapp/webhook") {
+        const { receiveWhatsAppWebhook } = await import("./lib/whatsapp-cloud.server");
+        return withProductionHeaders(request, await receiveWhatsAppWebhook(request));
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       if (request.signal.aborted) return new Response(null, { status: 499 });

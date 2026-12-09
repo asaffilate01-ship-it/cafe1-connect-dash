@@ -64,13 +64,13 @@ function Home() {
           <div>
             <StoreStatus />
             <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] sm:text-6xl">
-              British Classics. Desi Favourites.
+              Your café. Your favourites.
               <br />
-              <span className="text-primary">One Great Menu.</span>
+              <span className="text-primary">One great menu.</span>
             </h1>
             <p className="mt-5 max-w-lg text-lg text-muted-foreground">
-              Enjoy all-day breakfasts, hot meals, paninis, parathas, cakes, coffees and more from
-              Café 1 at St Albans Crown Court. Open to the public — everyone welcome.
+              From classic breakfasts and comforting lunches to Desi favourites, coffee and sweet treats.
+              Explore our ranges and mix your favourites in one basket. At St Albans Crown Court — open to the public.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -120,16 +120,13 @@ function Home() {
                 </span>
                 <div>
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                    Customer favourite
+                    Discover Café 1
                   </p>
-                  <p className="font-semibold">Full Desi Breakfast · £9.99</p>
+                  <p className="font-semibold">One café, many favourites</p>
                 </div>
               </div>
             </div>
-            <div className="card-3d absolute -right-4 top-8 hidden p-4 sm:block">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">Ready in</p>
-              <p className="font-display text-2xl font-bold text-primary">~20 min</p>
-            </div>
+
           </div>
         </div>
       </section>

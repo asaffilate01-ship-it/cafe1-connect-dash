@@ -40,6 +40,7 @@ import {
   type ModifierRule,
 } from "@/lib/modifier-rules";
 import { formatCount, matchesMenuQuery } from "@/lib/menu-discovery";
+import { CAFE1_RANGES, cafe1RangeForItem, type Cafe1Range } from "@/lib/cafe1-ranges";
 import { localBusinessJsonLd } from "@/lib/nap";
 import { breadcrumbJsonLd, canonicalLink, jsonLdScript, seoMeta, webPageJsonLd } from "@/lib/seo";
 
@@ -129,6 +130,7 @@ function MenuPage() {
   });
 
   const [q, setQ] = useState("");
+  const [range, setRange] = useState<Cafe1Range | "all">("all");
   const [vegOnly, setVegOnly] = useState(false);
   const [temp, setTemp] = useState<"any" | "hot" | "cold">("any");
   const [under5, setUnder5] = useState(false);
@@ -182,6 +184,17 @@ function MenuPage() {
     };
   }, [data]);
 
+  const availableRanges = useMemo(() => {
+    if (!data || jurorParam) return [];
+    const names = new Map(data.cats.map((category) => [category.id, category.name]));
+    const available = new Set(
+      data.items
+        .filter((item) => !item.juror_menu)
+        .map((item) => cafe1RangeForItem(names.get(item.category_id ?? "") ?? "", item.name)),
+    );
+    return CAFE1_RANGES.filter((entry) => available.has(entry.id));
+  }, [data, jurorParam]);
+
   const filtered = useMemo(() => {
     if (!data) return null;
     const categoryNames = new Map(data.cats.map((category) => [category.id, category.name]));
@@ -190,6 +203,8 @@ function MenuPage() {
       // Juror Menu is only visible to verified jurors arriving from /juror.
       if (!jurorParam && i.juror_menu) return false;
       if (jurorOnly && !i.juror_menu) return false;
+      const category = categoryNames.get(i.category_id ?? "") ?? "";
+      if (!jurorParam && range !== "all" && cafe1RangeForItem(category, i.name) !== range) return false;
       if (temp === "hot" && !i.needs_cooking) return false;
       if (temp === "cold" && i.needs_cooking) return false;
       if (under5 && i.price_cents >= 500) return false;
@@ -207,12 +222,13 @@ function MenuPage() {
     });
     const cats = data.cats.filter((c) => items.some((i) => i.category_id === c.id));
     return { cats, items, mods: data.mods };
-  }, [data, q, vegOnly, temp, under5, jurorOnly, jurorParam, excludedAllergen, dietaryTag]);
+  }, [data, q, vegOnly, temp, under5, jurorOnly, jurorParam, excludedAllergen, dietaryTag, range]);
 
   const filtersOn =
-    vegOnly || under5 || jurorOnly || temp !== "any" || !!excludedAllergen || !!dietaryTag;
+    range !== "all" || vegOnly || under5 || jurorOnly || temp !== "any" || !!excludedAllergen || !!dietaryTag;
   function clearFilters() {
     setQ("");
+    setRange("all");
     setVegOnly(false);
     setUnder5(false);
     setJurorOnly(false);
@@ -374,9 +390,9 @@ function MenuPage() {
         <div className="mx-auto max-w-6xl px-4 pt-4 pb-3 sm:pt-10 sm:pb-4">
           <PromoCarousel />
           <p className="text-[11px] font-medium uppercase tracking-widest text-primary sm:text-xs">
-            Cafe1 · St Albans
+            Café 1 · St Albans
           </p>
-          <h1 className="mt-0.5 font-display text-2xl font-bold sm:mt-1 sm:text-5xl">Menu</h1>
+          <h1 className="mt-0.5 font-display text-2xl font-bold sm:mt-1 sm:text-5xl">One café. One menu.</h1>
           <p className="mt-1 hidden max-w-xl text-sm text-muted-foreground sm:mt-2 sm:block">
             Freshly made all day. Delivery, collection or dine-in.
           </p>
@@ -403,6 +419,31 @@ function MenuPage() {
         dismissible={!!ctx}
         juryOnly={!!jurySessionActive}
       />
+
+      {!jurorParam && availableRanges.length > 0 && (
+        <section aria-labelledby="cafe1-ranges" className="mx-auto max-w-6xl px-4 py-5">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="cafe1-ranges" className="font-display text-2xl font-bold">Explore our ranges</h2>
+            <p className="text-xs text-muted-foreground">Mix and match in one basket</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}
+              className={`min-h-14 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${range === "all" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary"}`}>
+              All ranges
+            </button>
+            {availableRanges.map((entry) => (
+              <button key={entry.id} type="button" aria-pressed={range === entry.id} onClick={() => setRange(entry.id)}
+                className={`min-h-14 rounded-xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${range === entry.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary"}`}>
+                <span className="block text-sm font-semibold">{entry.label}</span>
+                <span className="mt-1 block text-xs opacity-80">{entry.description}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
+            {range === "all" ? "Showing all ranges" : `Showing ${CAFE1_RANGES.find((entry) => entry.id === range)?.label ?? ""}`}
+          </p>
+        </section>
+      )}
 
       {/* Sticky search + category pills */}
       <div
