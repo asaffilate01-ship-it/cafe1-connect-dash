@@ -37,6 +37,7 @@ type OrderMenuRow = {
   category_id: string | null;
   loyalty_drink: boolean;
   is_beverage: boolean;
+  juror_menu: boolean;
 };
 
 type OrderModifierRow = ModifierRule & {
@@ -111,19 +112,24 @@ export const createOrder = createServerFn({ method: "POST" })
     const supabase = createServerSupabase(validToken || undefined);
     let userId: string | null = null;
     let authEmail: string | null = null;
+    let verifiedEmail: string | null = null;
     if (validToken) {
       const { data: u } = await supabase.auth.getUser(validToken);
       userId = u.user?.id ?? null;
       authEmail = u.user?.email ?? null;
+      verifiedEmail = u.user?.email_confirmed_at ? authEmail?.trim().toLowerCase() ?? null : null;
     }
 
     const ids = data.items.map((i) => i.menu_item_id);
     const { data: menu, error: menuErr } = await supabase
       .from("menu_items")
-      .select("id,name,price_cents,active,category_id,loyalty_drink,is_beverage")
+      .select("id,name,price_cents,active,category_id,loyalty_drink,is_beverage,juror_menu")
       .in("id", ids);
     if (menuErr) throw new Error(menuErr.message);
     const menuRows = (menu ?? []) as OrderMenuRow[];
+    if (menuRows.some((item) => item.juror_menu) && !data.juror_id) {
+      throw new Error("Verify your Juror ID to order from the Jury Only menu.");
+    }
     const categoryIds = [...new Set(menuRows.map((item) => item.category_id).filter(Boolean))] as string[];
     const [itemModifiers, categoryModifiers] = await Promise.all([
       supabase
@@ -224,15 +230,16 @@ export const createOrder = createServerFn({ method: "POST" })
     // delivery to a court location instead of a street address.
     let staff_member_id: string | null = null;
     let staff_discount_percent = 0;
-    if (userId) {
+    if (userId && verifiedEmail) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: staffRow } = await supabaseAdmin
+      const { data: staffRow, error: staffError } = await supabaseAdmin
         .from("court_staff_members")
-        .select("id,status,discount_percent")
+        .select("id,status,discount_percent,email")
         .eq("user_id", userId)
         .eq("status", "approved")
         .maybeSingle();
-      if (staffRow) {
+      if (staffError) throw new Error("Unable to verify court staff eligibility.");
+      if (staffRow && staffRow.email.trim().toLowerCase() === verifiedEmail) {
         staff_member_id = staffRow.id;
         staff_discount_percent = Number(
           staffRow.discount_percent ?? settings?.court_staff_discount_percent ?? 10,
@@ -240,8 +247,14 @@ export const createOrder = createServerFn({ method: "POST" })
       }
     }
     const courtStaffDelivery = !!staff_member_id && !!data.court_location;
-    if (data.court_location && !staff_member_id) {
-      throw new Error("Court delivery points are only available to approved court staff.");
+    if (data.court_location) {
+      if (!staff_member_id || data.type !== "delivery") {
+        throw new Error("Court delivery points are only available to approved court staff on delivery orders.");
+      }
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: locations, error } = await supabaseAdmin
+        .from("court_delivery_locations").select("id").eq("label", data.court_location).eq("active", true).limit(1);
+      if (error || !locations?.length) throw new Error("Choose an active court delivery point.");
     }
 
     // An online juror order is fulfilled only in an approved Jury Lounge/Room.
@@ -249,6 +262,7 @@ export const createOrder = createServerFn({ method: "POST" })
     const { approvedJuryRoom, isCourtDeliveryAddress, JUROR_DELIVERY_RULE_MESSAGE } =
       await import("./juror");
     const jurorOrder = !!(data.voucher_code || data.juror_id);
+    if (jurorOrder && data.account_code) throw new Error("Juror voucher orders cannot be charged to another account tab.");
     const courtRoom = jurorOrder ? approvedJuryRoom(data.jury_room) : null;
     if (data.jury_room && !jurorOrder) {
       throw new Error("A verified Juror ID is required to select a jury room.");
@@ -338,7 +352,7 @@ export const createOrder = createServerFn({ method: "POST" })
     // not a discount.
     let discount_percent = 0;
     let member_fixed_discount = 0;
-    const discountEmail = (data.customer_email || authEmail || "").trim();
+    const discountEmail = verifiedEmail;
     if (discountEmail) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: dRows } = await supabaseAdmin.rpc("get_customer_discount", {

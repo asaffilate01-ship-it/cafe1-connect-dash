@@ -1,5 +1,6 @@
 import { NAP } from "@/lib/nap";
 import { Link } from "@tanstack/react-router";
+import { DULCIS_CAKES_URL } from "@/lib/cafe-ranges";
 import {
   ShoppingBag,
   ReceiptText,
@@ -175,6 +176,7 @@ export function SiteHeader() {
                     {l.label}
                   </Link>
                 ))}
+                <a href={DULCIS_CAKES_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-muted hover:text-primary">Dulcis Cakes ↗</a>
                 <div className="my-2 h-px bg-border" />
                 <Link
                   to={user ? "/account" : "/auth"}
@@ -279,6 +281,7 @@ export function SiteFooter() {
           <Link to="/menu" className="hover:text-primary">
             Menu
           </Link>
+          <a href={DULCIS_CAKES_URL} target="_blank" rel="noopener noreferrer" className="hover:text-primary">Dulcis Cakes ↗</a>
           <Link to="/order-direct" className="hover:text-primary">
             Why order direct
           </Link>

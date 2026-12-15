@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
  * Public checkout helpers. The underlying SECURITY DEFINER routines are no
@@ -7,16 +8,18 @@ import { z } from "zod";
  * through these validated server functions.
  */
 export const getEmailDiscount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ email: z.string().email().max(200) }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { checkThrottle, recordAttempt, requestIdentity } = await import("./rate-limit.server");
     const ident = requestIdentity();
     const gate = await checkThrottle("promo", ident);
     if (!gate.allowed) return null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows } = await supabaseAdmin.rpc("get_customer_discount", {
-      _email: data.email.trim().toLowerCase(),
-    });
+    const { data: identity, error } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const email = identity?.user?.email?.trim().toLowerCase();
+    if (error || !identity?.user?.email_confirmed_at || !email || email !== data.email.trim().toLowerCase()) return null;
+    const { data: rows } = await supabaseAdmin.rpc("get_customer_discount", { _email: email });
     const row = (rows ?? [])[0];
     await recordAttempt("promo", ident, Boolean(row));
     return row

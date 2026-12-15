@@ -7,14 +7,9 @@ import {
   MapPin,
   BadgeCheck,
   UtensilsCrossed,
-  ChefHat,
-  Flame,
-  Sandwich,
-  CupSoda,
-  Egg,
-  Salad,
   Clock3,
 } from "lucide-react";
+import { CafeRanges } from "@/components/cafe-ranges";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { PromoBanner } from "@/components/promo-banner";
 import { PromoCarousel } from "@/components/promo-carousel";
@@ -64,9 +59,9 @@ function Home() {
           <div>
             <StoreStatus />
             <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] sm:text-6xl">
-              British Classics. Desi Favourites.
+              A world of flavours.
               <br />
-              <span className="text-primary">One Great Menu.</span>
+              <span className="text-primary">One Café 1.</span>
             </h1>
             <p className="mt-5 max-w-lg text-lg text-muted-foreground">
               Enjoy all-day breakfasts, hot meals, paninis, parathas, cakes, coffees and more from
@@ -133,6 +128,8 @@ function Home() {
           </div>
         </div>
       </section>
+
+      <CafeRanges />
 
       <section className="border-y border-border bg-background" aria-labelledby="opening-hours">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:py-12">
@@ -286,27 +283,7 @@ function Home() {
             </Link>
           </div>
 
-          <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              { icon: Egg, label: "Breakfast", href: "/menu" },
-              { icon: Flame, label: "Desi Breakfast", href: "/menu" },
-              { icon: ChefHat, label: "Cafe 1 Classics", href: "/menu" },
-              { icon: Sandwich, label: "Sandwiches", href: "/menu" },
-              { icon: CupSoda, label: "Drinks", href: "/menu" },
-              { icon: Salad, label: "Salads", href: "/menu" },
-            ].map((cat) => (
-              <Link
-                key={cat.label}
-                to={cat.href}
-                className="card-3d card-3d-hover group flex flex-col items-center gap-3 p-5 text-center"
-              >
-                <span className="icon-3d-soft flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
-                  <cat.icon className="h-5 w-5" />
-                </span>
-                <span className="text-sm font-semibold">{cat.label}</span>
-              </Link>
-            ))}
-          </div>
+
         </div>
       </section>
 

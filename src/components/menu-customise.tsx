@@ -1,0 +1,236 @@
+import { useMemo, useState } from "react";
+import { Leaf, X, Plus, Minus, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { cart, type CartModifier } from "@/lib/cart";
+import { money } from "@/lib/format";
+import { groupModifierOptions, selectionInstruction, toggleModifierSelection, validateModifierSelection, type ModifierRule } from "@/lib/modifier-rules";
+
+type CustomiseItem = {
+  id: string;
+  name: string;
+  description: string | null;
+  price_cents: number;
+  is_veg: boolean;
+};
+export type Modifier = ModifierRule & {
+  description: string | null;
+  price_cents: number;
+  is_veg: boolean;
+};
+
+export function CustomiseSheet({
+  item,
+  mods,
+  onClose,
+}: {
+  item: CustomiseItem;
+  mods: Modifier[];
+  onClose: () => void;
+}) {
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const [note, setNote] = useState("");
+  const [qty, setQty] = useState(1);
+
+  const groups = useMemo(() => groupModifierOptions(mods), [mods]);
+  const selectedIds = useMemo(() => Object.keys(chosen).filter((id) => chosen[id]), [chosen]);
+  const selectionErrors = useMemo(
+    () => validateModifierSelection(mods, selectedIds),
+    [mods, selectedIds],
+  );
+
+  function pick(group: (typeof groups)[number], modifier: Modifier, on: boolean) {
+    setChosen((c) => {
+      const current = Object.keys(c).filter((id) => c[id]);
+      const result = on
+        ? toggleModifierSelection(current, group, modifier)
+        : { selected: new Set(current.filter((id) => id !== modifier.id)) };
+      if (result.error) toast.error(result.error);
+      const next: Record<string, boolean> = {};
+      for (const id of result.selected) next[id] = true;
+      return next;
+    });
+  }
+
+  const selected: CartModifier[] = mods
+    .filter((m) => chosen[m.id])
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      price_cents: m.price_cents,
+      is_veg: m.is_veg,
+    }));
+  const unit = item.price_cents + selected.reduce((s, m) => s + m.price_cents, 0);
+  const changesVegetarianItem = item.is_veg && selected.some((modifier) => !modifier.is_veg);
+
+  function add() {
+    if (selectionErrors.length) {
+      toast.error(selectionErrors[0]);
+      return;
+    }
+    cart.add(
+      {
+        menu_item_id: item.id,
+        name: item.name,
+        base_price_cents: item.price_cents,
+        modifiers: selected,
+        notes: note.trim() || undefined,
+      },
+      qty,
+    );
+    toast.success(`Added ${qty} × ${item.name}`);
+    onClose();
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Customise ${item.name}`}
+    >
+      <button className="absolute inset-0" aria-label="Close" onClick={onClose} />
+      <div className="relative flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-border bg-card sm:max-h-[88dvh] sm:rounded-3xl">
+        <div className="flex items-start gap-3 border-b border-border p-4">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display text-xl font-bold">{item.name}</h3>
+            {item.description && (
+              <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-muted"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4">
+          {groups.map((g) => {
+            const chosenCount = g.modifiers.filter((m) => chosen[m.id]).length;
+            const needs = chosenCount < g.min;
+            return (
+              <section key={g.name} className="mb-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                    {g.name}
+                  </p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
+                      g.required
+                        ? needs
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-primary-soft text-primary"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {g.required ? "Required" : "Optional"}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">{selectionInstruction(g)}</p>
+                <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
+                  {g.modifiers.map((m) => {
+                    const on = !!chosen[m.id];
+                    return (
+                      <li key={m.id}>
+                        <label className="flex cursor-pointer items-center gap-3 p-3">
+                          <input
+                            type={g.single ? "radio" : "checkbox"}
+                            name={g.single ? `${item.id}-${g.name}` : undefined}
+                            checked={on}
+                            onChange={(e) => pick(g, m, e.target.checked)}
+                            onClick={() => {
+                              // Radios in an optional group can be unpicked by re-clicking.
+                              if (g.single && !g.required && chosen[m.id]) pick(g, m, false);
+                            }}
+                            className="h-5 w-5 accent-[var(--color-primary,red)]"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                              {m.name}
+                              {m.is_veg && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                                  <Leaf className="h-3 w-3" /> Veg
+                                </span>
+                              )}
+                            </span>
+                            {m.description && (
+                              <span className="block text-xs text-muted-foreground">
+                                {m.description}
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-sm font-semibold text-primary">
+                            {g.name.toLowerCase() === "portion" ? money(item.price_cents + m.price_cents) : m.price_cents ? `+${money(m.price_cents)}` : "Included"}
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+
+          {changesVegetarianItem && (
+            <div
+              role="status"
+              className="mb-4 flex gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-950"
+            >
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />A selected add-on is not marked
+              vegetarian, so this customised item will not be labelled vegetarian.
+            </div>
+          )}
+
+          <label className="mt-4 block">
+            <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Special instructions
+            </span>
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={200}
+              placeholder="e.g. no butter, extra crispy"
+              className="mt-2 min-h-16 w-full rounded-xl border border-border bg-background p-3 text-sm"
+            />
+          </label>
+        </div>
+
+        <div
+          className="sticky bottom-0 flex items-center gap-3 border-t border-border bg-card p-4"
+          style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+        >
+          <div className="flex items-center gap-1 rounded-full border border-border">
+            <button
+              onClick={() => setQty((q) => Math.max(1, q - 1))}
+              className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"
+              aria-label="Decrease quantity"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span className="w-6 text-center font-bold">{qty}</span>
+            <button
+              onClick={() => setQty((q) => Math.min(50, q + 1))}
+              className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"
+              aria-label="Increase quantity"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+          <button
+            onClick={add}
+            aria-disabled={selectionErrors.length > 0}
+            className={`h-12 flex-1 rounded-full font-semibold shadow-brand transition ${
+              selectionErrors.length
+                ? "cursor-not-allowed bg-muted text-muted-foreground"
+                : "bg-primary text-primary-foreground hover:bg-primary-hover"
+            }`}
+          >
+            {selectionErrors.length ? selectionErrors[0] : `Add to basket · ${money(unit * qty)}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

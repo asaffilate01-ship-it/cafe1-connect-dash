@@ -163,14 +163,14 @@ function Checkout() {
       setForm((f) => ({ ...f, customer_email: user.email ?? "" }));
   }, [user, form.customer_email]);
 
-  // Fixed per-customer discount, recognised from the email address.
+  // Member discounts require the verified signed-in email, not editable contact details.
   const [emailDiscount, setEmailDiscount] = useState<null | {
     percent: number;
     label: string | null;
     discount_type: "percent" | "fixed_amount" | "free_delivery";
     amount_cents: number;
   }>(null);
-  const emailForDiscount = (form.customer_email || "").trim().toLowerCase();
+  const emailForDiscount = user?.email_confirmed_at ? (user.email ?? "").trim().toLowerCase() : "";
   useEffect(() => {
     if (!emailForDiscount || !emailForDiscount.includes("@")) {
       setEmailDiscount(null);

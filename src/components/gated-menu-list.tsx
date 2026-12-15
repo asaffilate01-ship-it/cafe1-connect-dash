@@ -6,6 +6,8 @@ import { cart, useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { Search, Plus, Leaf, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
+import { CustomiseSheet, type Modifier } from "@/components/menu-customise";
+import { hasTwoPortions, isValueMealDeal } from "@/lib/cafe-ranges";
 
 type Item = {
   id: string;
@@ -25,19 +27,22 @@ type Item = {
 export function GatedMenuList({
   filter,
   emptyMessage,
+  juryOnly = false,
 }: {
   filter: (item: Item) => boolean;
   emptyMessage: string;
+  juryOnly?: boolean;
 }) {
   const [q, setQ] = useState("");
+  const [customising, setCustomising] = useState<Item | null>(null);
   const cartState = useCart();
   const count = cartState.items.reduce((a, i) => a + i.qty, 0);
   const total = cartState.items.reduce((a, i) => a + i.qty * i.price_cents, 0);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["gated-menu"],
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["gated-menu", juryOnly],
     queryFn: async () => {
-      const [cats, items] = await Promise.all([
+      const [cats, items, mods] = await Promise.all([
         supabase.from("menu_categories").select("*").eq("active", true).order("sort_order"),
         supabase
           .from("menu_items")
@@ -45,9 +50,12 @@ export function GatedMenuList({
             "id, category_id, name, description, price_cents, image_url, is_veg, juror_menu, active, sort_order",
           )
           .eq("active", true)
+          .eq("juror_menu", juryOnly)
           .order("sort_order"),
+        supabase.from("menu_modifiers").select("id,item_id,category_id,name,description,price_cents,is_veg,group_name,group_type,required,min_selections,max_selections,is_exclusive,sort_order").eq("active", true).order("sort_order"),
       ]);
-      return { cats: cats.data ?? [], items: (items.data ?? []) as Item[] };
+      if (cats.error || items.error || mods.error) throw new Error("Menu unavailable.");
+      return { cats: cats.data ?? [], items: (items.data ?? []) as Item[], mods: mods.data ?? [] };
     },
   });
 
@@ -78,6 +86,7 @@ export function GatedMenuList({
       );
   }, [data, q, filter]);
 
+  const optionsFor = (item: Item): Modifier[] => (data?.mods ?? []).filter((m) => m.item_id === item.id || (!m.item_id && m.category_id === item.category_id));
   return (
     <div className="pb-28">
       <div className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
@@ -95,6 +104,8 @@ export function GatedMenuList({
       <div className="mx-auto max-w-3xl px-4">
         {isLoading ? (
           <p className="py-16 text-center text-sm text-muted-foreground">Loading menu…</p>
+        ) : isError ? (
+          <p role="alert" className="py-16 text-center text-sm">Menu temporarily unavailable. Please try again.</p>
         ) : sections.length === 0 ? (
           <p className="py-16 text-center text-sm text-muted-foreground">{emptyMessage}</p>
         ) : (
@@ -125,11 +136,14 @@ export function GatedMenuList({
                           {item.description}
                         </p>
                       ) : null}
-                      <p className="mt-1 text-sm font-bold">{money(item.price_cents)}</p>
+                      <p className="mt-1 text-sm font-bold">{hasTwoPortions(optionsFor(item)) ? "From " : ""}{money(item.price_cents)}</p>
+                      {hasTwoPortions(optionsFor(item)) && <p className="text-xs text-muted-foreground">Small · Regular</p>}
+                      {isValueMealDeal(item.price_cents, optionsFor(item)) && <p className="text-xs font-semibold text-primary">Water or squash included</p>}
                     </div>
                     <button
                       type="button"
                       onClick={() => {
+                        if (optionsFor(item).length) { setCustomising(item); return; }
                         cart.add({
                           menu_item_id: item.id,
                           name: item.name,
@@ -137,7 +151,7 @@ export function GatedMenuList({
                         });
                         toast.success(`${item.name} added`);
                       }}
-                      aria-label={`Add ${item.name}`}
+                      aria-label={optionsFor(item).length ? `Customise ${item.name}` : `Add ${item.name}`}
                       className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
                     >
                       <Plus className="h-5 w-5" />
@@ -150,6 +164,7 @@ export function GatedMenuList({
         )}
       </div>
 
+      {customising && <CustomiseSheet item={customising} mods={optionsFor(customising)} onClose={() => setCustomising(null)} />}
       {count > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-4 backdrop-blur">
           <Link

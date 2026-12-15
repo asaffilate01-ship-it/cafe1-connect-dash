@@ -191,7 +191,7 @@ function MenuManagerInner() {
 
   const cat = cats.find((c) => c.id === selectedCat) ?? null;
   const catItems = items.filter((i) => i.category_id === selectedCat);
-  const catMods = mods.filter((m) => m.category_id === selectedCat);
+  const catMods = mods.filter((m) => m.category_id === selectedCat || catItems.some((item) => item.id === m.item_id));
 
   return (
     <div className="min-h-screen bg-background">
@@ -357,7 +357,7 @@ function MenuManagerInner() {
                       name: "New item",
                       price_cents: 0,
                       sort_order: sort,
-                      active: true,
+                      active: false,
                       is_veg: false,
                     });
                     if (error) return toast.error(error.message);
@@ -373,7 +373,7 @@ function MenuManagerInner() {
                   <p className="text-sm text-muted-foreground">No items yet.</p>
                 )}
                 {catItems.map((it) => (
-                  <ItemRow key={it.id} it={it} onChanged={refresh} />
+                  <ItemRow key={it.id} it={it} mods={catMods.filter((m) => m.item_id === it.id || (!m.item_id && m.category_id === it.category_id))} onChanged={refresh} />
                 ))}
               </div>
             </section>
@@ -407,7 +407,10 @@ function MenuManagerInner() {
                   <p className="text-sm text-muted-foreground">No modifiers yet.</p>
                 )}
                 {catMods.map((m) => (
-                  <ModRow key={m.id} m={m} onChanged={refresh} />
+                  <div key={m.id}>
+                    {m.item_id && <p className="mb-1 text-xs font-semibold text-muted-foreground">Item: {catItems.find((item) => item.id === m.item_id)?.name ?? "Other item"}</p>}
+                    <ModRow m={m} onChanged={refresh} />
+                  </div>
                 ))}
               </div>
             </section>
@@ -514,7 +517,7 @@ function CategoryEditor({
   );
 }
 
-function ItemRow({ it, onChanged }: { it: Item; onChanged: () => void }) {
+function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: () => void }) {
   const [form, setForm] = useState(it);
   const [priceText, setPriceText] = useState((it.price_cents / 100).toFixed(2));
   const [uploading, setUploading] = useState(false);
@@ -529,6 +532,69 @@ function ItemRow({ it, onChanged }: { it: Item; onChanged: () => void }) {
     const { error } = await supabase.from("menu_items").update(patch).eq("id", it.id);
     if (error) toast.error(error.message);
     else onChanged();
+  }
+
+  const [addingOptions, setAddingOptions] = useState(false);
+  async function configureOptions(kind: "portion" | "deal") {
+    if (addingOptions || it.active || it.price_cents <= 0 || form.active) {
+      toast.error("Save an approved price and hide the item before configuring options.");
+      return;
+    }
+    const group = kind === "portion" ? "Portion" : "Included drink";
+    if (mods.some((m) => (m.group_name ?? "").trim().toLowerCase() === group.toLowerCase())) {
+      toast.error("This option group already exists. Edit its modifiers below.");
+      return;
+    }
+    if (kind === "deal" && (it.price_cents > 600 || it.is_beverage)) {
+      toast.error("Use a food item priced at £6 or less for an included-drink meal deal.");
+      return;
+    }
+    setAddingOptions(true);
+    try {
+      let extra = 0;
+      if (kind === "portion") {
+        const value = await askPrompt({
+          title: "Small and regular portions",
+          description: `The saved item price of ${money(it.price_cents)} becomes the Small price. Enter the approved full Regular price in pounds.`,
+          label: "Regular price (£)",
+          confirmLabel: "Add portion choices",
+        });
+        if (value == null) return;
+        const raw = value.trim();
+        const regular = Math.round(Number(raw) * 100);
+        if (!/^\d+(\.\d{1,2})?$/.test(raw) || !Number.isSafeInteger(regular) || regular < it.price_cents || regular > 100000) {
+          toast.error("Enter a valid Regular price at or above the saved Small price.");
+          return;
+        }
+        extra = regular - it.price_cents;
+      } else if (!(await askConfirm({
+        title: "Include water or squash?",
+        description: `Both drinks will be included at the saved meal price of ${money(it.price_cents)}. Confirm recipe costing, availability and allergen details before publishing.`,
+        confirmLabel: "Add included drinks",
+      }))) return;
+      const names = kind === "portion" ? ["Small", "Regular"] : ["Water", "Squash"];
+      const { error } = await supabase.from("menu_modifiers").insert(names.map((name, index) => ({
+        item_id: it.id,
+        name,
+        price_cents: index === 1 ? extra : 0,
+        sort_order: index + 1,
+        active: true,
+        is_veg: kind === "deal" || it.is_veg,
+        group_name: group,
+        group_type: "single",
+        required: true,
+        min_selections: 1,
+        max_selections: 1,
+        is_exclusive: true,
+      })));
+      if (error) throw error;
+      toast.success("Options saved. Review the item before making it available.");
+      onChanged();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to save options.");
+    } finally {
+      setAddingOptions(false);
+    }
   }
 
   async function onFile(f: File) {
@@ -740,11 +806,19 @@ function ItemRow({ it, onChanged }: { it: Item; onChanged: () => void }) {
           className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
           placeholder="Dietary tags, comma separated"
         />
+        {!it.active && (
+          <div className="flex flex-wrap gap-2 rounded-xl border border-border p-3 sm:col-span-2">
+            <button type="button" disabled={addingOptions} onClick={() => void configureOptions("portion")} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50">Configure Small / Regular</button>
+            <button type="button" disabled={addingOptions} onClick={() => void configureOptions("deal")} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50">Include water / squash</button>
+            <p className="w-full text-xs text-muted-foreground">Set a verified base price while hidden. Review modifiers, portions, allergens and stock before publishing.</p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground sm:col-span-2">
           <button
             type="button"
             onClick={() => {
               const next = !form.active;
+              if (next && (it.price_cents <= 0 || it.name === "New item")) { toast.error("Save an approved name and price before publishing."); return; }
               setForm({ ...form, active: next });
               save({ active: next });
             }}

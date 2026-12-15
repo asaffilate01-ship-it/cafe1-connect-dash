@@ -81,7 +81,7 @@
           ]
         },
         {
-          "path": "src/routes/menu.tsx",
+          "path": "src/components/menu-customise.tsx",
           "includes": [
             "changesVegetarianItem",
             "labelled vegetarian."
@@ -1151,6 +1151,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "cafe1_range_portions_deals",
+      "name": "Café 1 range filtering and priced portion/meal choices",
+      "evidence": [
+        {
+          "path": "src/lib/cafe-ranges.ts",
+          "includes": [
+            "hasTwoPortions",
+            "isValueMealDeal",
+            "cafeRangeFor"
+          ]
+        },
+        {
+          "path": "src/lib/cafe-ranges.test.ts",
+          "includes": [
+            "only advertises real",
+            "requires exactly two real portion choices"
+          ]
+        },
+        {
+          "path": "src/components/gated-menu-list.tsx",
+          "includes": [
+            "CustomiseSheet",
+            "optionsFor"
+          ]
+        },
+        {
+          "path": "src/routes/admin.menu.tsx",
+          "includes": [
+            "Configure Small / Regular",
+            "Include water / squash"
+          ]
+        },
+        {
+          "path": "src/lib/orders.functions.ts",
+          "includes": [
+            "Verify your Juror ID to order from the Jury Only menu.",
+            "Unable to verify court staff eligibility."
+          ]
+        }
+      ]
     }
   ]
 }
+
