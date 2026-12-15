@@ -455,7 +455,7 @@ function MenuPage() {
             ))}
             <a href={DULCIS_CAKES_URL} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full border bg-card px-4 py-2 text-sm font-semibold">Dulcis Cakes ↗</a>
           </div>
-          {jurorParam && <p className="mb-2 text-sm"><Link to="/jury-menu" search={{}} className="font-semibold text-primary underline">Verify your Juror ID to open the Jury Only Menu</Link></p>}
+          {jurorParam && <p className="mb-2 text-sm"><Link to="/jury-menu" search={{ code: undefined, room: undefined }} className="font-semibold text-primary underline">Verify your Juror ID to open the Jury Only Menu</Link></p>}
 
           {/* Dietary & quick filters */}
           <div className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
