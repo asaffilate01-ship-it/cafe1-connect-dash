@@ -1,15 +1,15 @@
-import logo0 from "@/assets/approved-logos/souvano.webp";
-import logo1 from "@/assets/approved-logos/paratique.webp";
-import logo2 from "@/assets/approved-logos/icova.webp";
-import logo3 from "@/assets/approved-logos/tarka-box.webp";
-import logo4 from "@/assets/approved-logos/nusara.webp";
-import logo5 from "@/assets/approved-logos/pastarivo.webp";
-import logo6 from "@/assets/approved-logos/loadd.webp";
-import logo7 from "@/assets/approved-logos/skorch.webp";
-import logo8 from "@/assets/approved-logos/tavo-chicken.webp";
-import logo9 from "@/assets/approved-logos/vyta.webp";
-import logo10 from "@/assets/approved-logos/moktl.webp";
-import logo11 from "@/assets/approved-logos/rise-and-griddle.webp";
+import logo0 from "@/brand-thumbnails/souvano.webp";
+import logo1 from "@/brand-thumbnails/paratique.webp";
+import logo2 from "@/brand-thumbnails/icova.webp";
+import logo3 from "@/brand-thumbnails/tarka-box.webp";
+import logo4 from "@/brand-thumbnails/nusara.webp";
+import logo5 from "@/brand-thumbnails/pastarivo.webp";
+import logo6 from "@/brand-thumbnails/loadd.webp";
+import logo7 from "@/brand-thumbnails/skorch.webp";
+import logo8 from "@/brand-thumbnails/tavo-chicken.webp";
+import logo9 from "@/brand-thumbnails/vyta.webp";
+import logo10 from "@/brand-thumbnails/moktl.webp";
+import logo11 from "@/brand-thumbnails/rise-and-griddle.webp";
 import cafe from "@/assets/cafe1-logo.webp";
 const marks: Record<string, string> = {
   classics: cafe,

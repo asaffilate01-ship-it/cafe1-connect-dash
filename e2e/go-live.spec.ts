@@ -15,10 +15,18 @@ test("homepage exposes the public ordering entry point and confirmed address", a
 
   await expect(page).toHaveTitle(/Caf[eé]/i);
   await expect(page).toHaveTitle(/St Albans/i);
+  if (Date.now() < Date.parse("2027-01-04T09:00:00Z")) {
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("under renovation");
+    await expect(page.locator("time")).toHaveAttribute("datetime", "2027-01-04T09:00:00Z");
+    await expect(page.getByRole("link", { name: /order now/i })).toHaveCount(0);
+    await openHealthy(page, "/january");
+  }
   await expect(page.getByRole("heading", { level: 1 })).toContainText("One Café 1");
+  await expect(page.getByRole("link", { name: "All stories" })).toHaveAttribute("href", "/blog");
+  await expect(page.getByRole("link", { name: "Judges’ tabs" })).toHaveCount(0);
   await expect(page.getByText("AL1 3JU", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /order now/i })).toHaveAttribute("href", "/menu");
-  const ranges = page.getByRole("region", { name: "Find your flavour" });
+  const ranges = page.getByRole("region", { name: "Our brands @ Café 1" });
   await expect(ranges.getByRole("link", { name: /Paratique @ Café 1/i })).toHaveAttribute("href", /brand=paratique/);
   await expect(ranges.getByRole("link", { name: /Nusara @ Café 1/i })).toHaveAttribute("href", /brand=nusara/);
   await expect(ranges.getByRole("link", { name: /Visit Dulcis/i })).toHaveAttribute("href", "https://dulciscakes.com/");
@@ -93,4 +101,3 @@ test("social consent opens the canonical TikTok creator feed", async ({ page }) 
   expect(consent.marketing).toBe(true);
   expect(consent.analytics).toBe(false);
 });
-
