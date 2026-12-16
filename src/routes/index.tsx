@@ -1,3 +1,5 @@
+import { Renovation } from "@/components/renovation";
+import { renovating } from "@/lib/renovation";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -18,32 +20,60 @@ import { StoreStatus } from "@/components/store-status";
 // thing on first paint.
 import heroImage from "@/assets/cafe1-hero.webp";
 import { localBusinessJsonLd } from "@/lib/nap";
-import { absoluteUrl, canonicalLink, jsonLdScript, seoMeta, webPageJsonLd } from "@/lib/seo";
+import {
+  absoluteUrl,
+  canonicalLink,
+  jsonLdScript,
+  seoMeta,
+  webPageJsonLd,
+} from "@/lib/seo";
 
 const title = "Halal Café in St Albans | Breakfast & Lunch | Café 1";
 const description =
   "Visit Café 1 for halal breakfast and lunch in St Albans: all-day breakfast, Desi favourites, hot meals and coffee at Crown Court, AL1 3JU.";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: seoMeta({ title, description, path: "/", image: heroImage }),
-    links: [
-      canonicalLink("/"),
-      { rel: "preload", as: "image", href: heroImage, fetchPriority: "high" },
-    ],
-    scripts: [
-      jsonLdScript(localBusinessJsonLd(absoluteUrl(heroImage))),
-      jsonLdScript(
-        webPageJsonLd({
-          name: title,
-          description,
-          path: "/",
-          about: ["Halal café in St Albans", "Breakfast in St Albans", "Lunch in St Albans"],
-        }),
-      ),
-    ],
-  }),
-  component: Home,
+  loader: () => ({ closed: renovating() }),
+  head: ({ loaderData }) =>
+    loaderData?.closed
+      ? {
+          meta: seoMeta({
+            title: "Café 1 St Albans | Back on 4 January 2027",
+            description:
+              "Our site is under renovation. We’ll be back online on Monday 4 January 2027 at 9am.",
+            path: "/",
+            image: heroImage,
+          }),
+          links: [canonicalLink("/")],
+        }
+      : {
+          meta: seoMeta({ title, description, path: "/", image: heroImage }),
+          links: [
+            canonicalLink("/"),
+            {
+              rel: "preload",
+              as: "image",
+              href: heroImage,
+              fetchPriority: "high",
+            },
+          ],
+          scripts: [
+            jsonLdScript(localBusinessJsonLd(absoluteUrl(heroImage))),
+            jsonLdScript(
+              webPageJsonLd({
+                name: title,
+                description,
+                path: "/",
+                about: [
+                  "Halal café in St Albans",
+                  "Breakfast in St Albans",
+                  "Lunch in St Albans",
+                ],
+              }),
+            ),
+          ],
+        },
+  component: () => (Route.useLoaderData().closed ? <Renovation /> : <Home />),
 });
 
 function Home() {
@@ -64,8 +94,9 @@ function Home() {
               <span className="text-primary">One Café 1.</span>
             </h1>
             <p className="mt-5 max-w-lg text-lg text-muted-foreground">
-              Enjoy all-day breakfasts, hot meals, paninis, parathas, cakes, coffees and more from
-              Café 1 at St Albans Crown Court. Open to the public — everyone welcome.
+              Enjoy all-day breakfasts, hot meals, paninis, parathas, cakes,
+              coffees and more from Café 1 at St Albans Crown Court. Open to the
+              public — everyone welcome.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -83,16 +114,19 @@ function Home() {
             </div>
             <div className="mt-8 flex flex-wrap gap-6 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
-                <BadgeCheck className="h-4 w-4 text-primary" /> All food is halal
+                <BadgeCheck className="h-4 w-4 text-primary" /> All food is
+                halal
               </div>
               <div className="flex items-center gap-2">
-                <BadgeCheck className="h-4 w-4 text-primary" /> Open to the public
+                <BadgeCheck className="h-4 w-4 text-primary" /> Open to the
+                public
               </div>
               <div className="flex items-center gap-2">
                 <Bike className="h-4 w-4 text-primary" /> Local delivery
               </div>
               <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-primary" /> Cafe 1, St Albans Crown Court, AL1 3JU
+                <MapPin className="h-4 w-4 text-primary" /> Cafe 1, St Albans
+                Crown Court, AL1 3JU
               </div>
             </div>
           </div>
@@ -122,8 +156,12 @@ function Home() {
               </div>
             </div>
             <div className="card-3d absolute -right-4 top-8 hidden p-4 sm:block">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">Ready in</p>
-              <p className="font-display text-2xl font-bold text-primary">~20 min</p>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                Ready in
+              </p>
+              <p className="font-display text-2xl font-bold text-primary">
+                ~20 min
+              </p>
             </div>
           </div>
         </div>
@@ -131,7 +169,10 @@ function Home() {
 
       <CafeRanges />
 
-      <section className="border-y border-border bg-background" aria-labelledby="opening-hours">
+      <section
+        className="border-y border-border bg-background"
+        aria-labelledby="opening-hours"
+      >
         <div className="mx-auto max-w-6xl px-4 py-10 sm:py-12">
           <div className="card-3d grid gap-6 p-6 sm:p-8 lg:grid-cols-[auto_1fr_auto] lg:items-center">
             <span className="icon-3d h-14 w-14">
@@ -141,17 +182,22 @@ function Home() {
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
                 Opening hours
               </p>
-              <h2 id="opening-hours" className="mt-1 font-display text-2xl font-bold sm:text-3xl">
+              <h2
+                id="opening-hours"
+                className="mt-1 font-display text-2xl font-bold sm:text-3xl"
+              >
                 Monday to Friday · 8:30am–4:30pm
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Dine-in, takeaway and collection are available throughout café hours. Delivery runs
-                from 9:00am–4:00pm.
+                Dine-in, takeaway and collection are available throughout café
+                hours. Delivery runs from 9:00am–4:00pm.
               </p>
             </div>
             <div className="rounded-2xl bg-soft px-5 py-4 text-sm lg:text-right">
               <p className="font-semibold">Saturday &amp; Sunday</p>
-              <p className="text-muted-foreground">Closed, including bank holidays</p>
+              <p className="text-muted-foreground">
+                Closed, including bank holidays
+              </p>
             </div>
           </div>
         </div>
@@ -165,7 +211,11 @@ function Home() {
               title: "Freshly ground coffee",
               body: "Lazy Cow coffee, ground for espresso drinks and served throughout the day.",
             },
-            { icon: BadgeCheck, title: "100% halal", body: "All food served at Café 1 is halal." },
+            {
+              icon: BadgeCheck,
+              title: "100% halal",
+              body: "All food served at Café 1 is halal.",
+            },
             {
               icon: Croissant,
               title: "Made fresh daily",
@@ -181,14 +231,19 @@ function Home() {
               <span className="icon-3d h-14 w-14">
                 <f.icon className="h-6 w-6" />
               </span>
-              <h2 className="mt-5 font-display text-xl font-semibold">{f.title}</h2>
+              <h2 className="mt-5 font-display text-xl font-semibold">
+                {f.title}
+              </h2>
               <p className="mt-2 text-sm text-muted-foreground">{f.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-20" aria-labelledby="st-albans-food-guides">
+      <section
+        className="mx-auto max-w-6xl px-4 py-20"
+        aria-labelledby="st-albans-food-guides"
+      >
         <div className="card-3d mb-16 grid gap-6 p-8 sm:p-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
@@ -198,8 +253,9 @@ function Home() {
               Same food, café prices, no app fees.
             </h2>
             <p className="mt-3 max-w-xl text-muted-foreground">
-              Ordering here means counter pricing, loyalty points on every order, live driver
-              tracking and support that goes straight to the café — not a delivery platform.
+              Ordering here means counter pricing, loyalty points on every
+              order, live driver tracking and support that goes straight to the
+              café — not a delivery platform.
             </p>
             <Link
               to="/order-direct"
@@ -215,7 +271,10 @@ function Home() {
               "Live tracking with our own drivers",
               "Tabs and weekly statements for offices",
             ].map((point) => (
-              <li key={point} className="flex items-center gap-3 rounded-2xl bg-soft px-4 py-3">
+              <li
+                key={point}
+                className="flex items-center gap-3 rounded-2xl bg-soft px-4 py-3"
+              >
                 <BadgeCheck className="h-4 w-4 shrink-0 text-primary" />
                 <span className="font-medium">{point}</span>
               </li>
@@ -226,12 +285,15 @@ function Home() {
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
             Eat in St Albans
           </p>
-          <h2 id="st-albans-food-guides" className="mt-2 font-display text-4xl font-bold">
+          <h2
+            id="st-albans-food-guides"
+            className="mt-2 font-display text-4xl font-bold"
+          >
             Breakfast, halal food and lunch—made simple.
           </h2>
           <p className="mt-4 leading-relaxed text-muted-foreground">
-            Explore what we serve, how to order and what to know before visiting our café inside St
-            Albans Crown Court.
+            Explore what we serve, how to order and what to know before visiting
+            our café inside St Albans Crown Court.
           </p>
         </div>
         <div className="mt-8 grid gap-5 md:grid-cols-3">
@@ -252,11 +314,17 @@ function Home() {
               body: "Hot lunches, paninis, wraps, rolls and collection for a busy weekday.",
             },
           ].map((guide) => (
-            <a key={guide.href} href={guide.href} className="card-3d card-3d-hover group p-6">
+            <a
+              key={guide.href}
+              href={guide.href}
+              className="card-3d card-3d-hover group p-6"
+            >
               <h3 className="font-display text-2xl font-bold group-hover:text-primary">
                 {guide.title}
               </h3>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{guide.body}</p>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                {guide.body}
+              </p>
               <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-primary">
                 Read the guide <ArrowRight className="h-4 w-4" />
               </span>
@@ -271,7 +339,9 @@ function Home() {
             <span className="icon-3d-soft mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
               <UtensilsCrossed className="h-6 w-6" />
             </span>
-            <h2 className="mt-6 font-display text-4xl font-bold sm:text-5xl">Hungry?</h2>
+            <h2 className="mt-6 font-display text-4xl font-bold sm:text-5xl">
+              Hungry?
+            </h2>
             <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
               Browse the menu, drop things in your basket, pay in a tap.
             </p>
@@ -282,8 +352,6 @@ function Home() {
               Start your order <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-
-
         </div>
       </section>
 

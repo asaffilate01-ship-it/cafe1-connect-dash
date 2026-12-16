@@ -34,7 +34,10 @@ export const Route = createFileRoute("/admin/accounts")({
   head: () => ({
     meta: [
       { title: "Tab accounts — Cafe1" },
-      { name: "description", content: "Manage business tabs, access codes and settlements." },
+      {
+        name: "description",
+        content: "Manage business tabs, access codes and settlements.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -80,7 +83,10 @@ function AccountsManager() {
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <Link to="/staff" className="text-muted-foreground hover:text-primary">
+            <Link
+              to="/staff"
+              className="text-muted-foreground hover:text-primary"
+            >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <h1 className="font-display text-xl font-bold">Tab accounts</h1>
@@ -102,7 +108,9 @@ function AccountsManager() {
                   await provisionJudge();
                   toast.success("Judges' sign-in is provisioned.");
                 } catch {
-                  toast.error("Could not provision judges' access. Check the server secret and manager role.");
+                  toast.error(
+                    "Could not provision judges' access. Check the server secret and manager role.",
+                  );
                 } finally {
                   setProvisionBusy(false);
                 }
@@ -139,7 +147,10 @@ function AccountsManager() {
             <tbody className="divide-y divide-border">
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                  <td
+                    colSpan={6}
+                    className="p-8 text-center text-muted-foreground"
+                  >
                     No tab accounts yet. Create one to get started.
                   </td>
                 </tr>
@@ -185,7 +196,9 @@ function AccountsManager() {
                     {a.contact_email && <div>{a.contact_email}</div>}
                     {a.contact_phone && <div>{a.contact_phone}</div>}
                   </td>
-                  <td className="p-3 text-right font-semibold">{money(a.outstanding_cents)}</td>
+                  <td className="p-3 text-right font-semibold">
+                    {money(a.outstanding_cents)}
+                  </td>
                   <td className="p-3">
                     <button
                       onClick={async () => {
@@ -309,10 +322,13 @@ function TabOrdersPanel({
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
         <span>
           <strong>{rows.length}</strong> orders · Total due{" "}
-          <span className="font-display text-lg font-bold text-primary">{money(totalDue)}</span>
+          <span className="font-display text-lg font-bold text-primary">
+            {money(totalDue)}
+          </span>
         </span>
         <span className="text-xs text-muted-foreground">
-          Open an account to record a referenced payment or settle its exact balance.
+          Open an account to record a referenced payment or settle its exact
+          balance.
         </span>
       </div>
 
@@ -331,7 +347,10 @@ function TabOrdersPanel({
           <tbody className="divide-y divide-border">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                <td
+                  colSpan={6}
+                  className="p-8 text-center text-muted-foreground"
+                >
                   No tab orders match this filter.
                 </td>
               </tr>
@@ -355,7 +374,10 @@ function TabOrdersPanel({
                         <span>
                           {it.qty} × {it.name}
                           {it.notes ? (
-                            <span className="text-muted-foreground"> · {it.notes}</span>
+                            <span className="text-muted-foreground">
+                              {" "}
+                              · {it.notes}
+                            </span>
                           ) : null}
                         </span>
                         <span className="text-muted-foreground">
@@ -365,7 +387,9 @@ function TabOrdersPanel({
                     ))}
                   </ul>
                 </td>
-                <td className="p-3 text-right font-semibold">{money(o.due_cents)}</td>
+                <td className="p-3 text-right font-semibold">
+                  {money(o.due_cents)}
+                </td>
                 <td className="p-3">
                   <span
                     className={`rounded-full px-2 py-1 text-xs font-semibold ${o.payment_status === "on_account" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}
@@ -388,7 +412,6 @@ function TabOrdersPanel({
           </tbody>
         </table>
       </div>
-
     </section>
   );
 }
@@ -407,6 +430,7 @@ function CreateAccountModal({
     contact_name: "",
     contact_email: "",
     contact_phone: "",
+    judicial_until: "",
     credit_limit: "",
     notes: "",
   });
@@ -415,13 +439,16 @@ function CreateAccountModal({
     e.preventDefault();
     setBusy(true);
     try {
-      const limit = form.credit_limit ? Math.round(parseFloat(form.credit_limit) * 100) : undefined;
+      const limit = form.credit_limit
+        ? Math.round(parseFloat(form.credit_limit) * 100)
+        : undefined;
       const acc = await create({
         data: {
           name: form.name,
           contact_name: form.contact_name || undefined,
           contact_email: form.contact_email || undefined,
           contact_phone: form.contact_phone || undefined,
+          judicial_until: form.judicial_until || undefined,
           credit_limit_cents: limit,
           notes: form.notes || undefined,
         },
@@ -434,7 +461,10 @@ function CreateAccountModal({
     }
   }
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
+      onClick={onClose}
+    >
       <form
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
@@ -448,6 +478,21 @@ function CreateAccountModal({
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           className="h-11 w-full rounded-xl border border-border bg-background px-4"
         />
+        <label className="block text-sm font-semibold">
+          Judge or recorder · final authorised day
+          <input
+            type="date"
+            value={form.judicial_until}
+            onChange={(e) =>
+              setForm({ ...form, judicial_until: e.target.value })
+            }
+            className="mt-1 block min-h-11 w-full rounded-xl border px-3"
+          />
+          <span className="text-xs font-normal">
+            Leave blank for ordinary accounts. A date restricts orders to the
+            judges room.
+          </span>
+        </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <input
             placeholder="Contact person"
@@ -458,14 +503,18 @@ function CreateAccountModal({
           <input
             placeholder="Phone"
             value={form.contact_phone}
-            onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}
+            onChange={(e) =>
+              setForm({ ...form, contact_phone: e.target.value })
+            }
             className="h-11 rounded-xl border border-border bg-background px-4"
           />
           <input
             type="email"
             placeholder="Email"
             value={form.contact_email}
-            onChange={(e) => setForm({ ...form, contact_email: e.target.value })}
+            onChange={(e) =>
+              setForm({ ...form, contact_email: e.target.value })
+            }
             className="h-11 rounded-xl border border-border bg-background px-4 sm:col-span-2"
           />
           <input
@@ -518,7 +567,11 @@ function StatementModal({
   const delPay = useServerFn(deleteAccountPayment);
   const [data, setData] = useState<Statement | null>(null);
   const [payOpen, setPayOpen] = useState(false);
-  const [payForm, setPayForm] = useState({ amount: "", method: "bank_transfer", reference: "" });
+  const [payForm, setPayForm] = useState({
+    amount: "",
+    method: "bank_transfer",
+    reference: "",
+  });
   const [busy, setBusy] = useState(false);
 
   async function reload() {
@@ -610,15 +663,23 @@ function StatementModal({
       >
         <div className="flex items-start justify-between gap-4 print:block">
           <div>
-            <p className="font-display text-2xl font-bold">Cafe1 · Tab statement</p>
+            <p className="font-display text-2xl font-bold">
+              Cafe1 · Tab statement
+            </p>
             <p className="mt-1 font-semibold">{account.name}</p>
             {account.contact_name && (
-              <p className="text-sm text-muted-foreground">{account.contact_name}</p>
+              <p className="text-sm text-muted-foreground">
+                {account.contact_name}
+              </p>
             )}
             {account.contact_email && (
-              <p className="text-sm text-muted-foreground">{account.contact_email}</p>
+              <p className="text-sm text-muted-foreground">
+                {account.contact_email}
+              </p>
             )}
-            <p className="mt-1 text-sm text-muted-foreground">{new Date().toLocaleDateString()}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {new Date().toLocaleDateString()}
+            </p>
           </div>
           <div className="flex gap-2 print:hidden">
             <button
@@ -669,12 +730,16 @@ function StatementModal({
               autoFocus
               placeholder="Amount £"
               value={payForm.amount}
-              onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
+              onChange={(e) =>
+                setPayForm({ ...payForm, amount: e.target.value })
+              }
               className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
             />
             <select
               value={payForm.method}
-              onChange={(e) => setPayForm({ ...payForm, method: e.target.value })}
+              onChange={(e) =>
+                setPayForm({ ...payForm, method: e.target.value })
+              }
               className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
             >
               <option value="bank_transfer">Bank transfer</option>
@@ -685,7 +750,9 @@ function StatementModal({
             <input
               placeholder="Reference (optional)"
               value={payForm.reference}
-              onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
+              onChange={(e) =>
+                setPayForm({ ...payForm, reference: e.target.value })
+              }
               className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
             />
             <button
@@ -727,27 +794,45 @@ function StatementModal({
             <h3 className="font-display text-lg font-bold">Payment history</h3>
             <ul className="mt-2 divide-y divide-border text-sm">
               {data.payments.map((p) => (
-                <li key={p.id} className="flex items-center justify-between py-2">
+                <li
+                  key={p.id}
+                  className="flex items-center justify-between py-2"
+                >
                   <span>
-                    {new Date(p.created_at).toLocaleDateString()} · {p.method.replace("_", " ")}
-                    {p.reference && <span className="text-muted-foreground"> · {p.reference}</span>}
+                    {new Date(p.created_at).toLocaleDateString()} ·{" "}
+                    {p.method.replace("_", " ")}
+                    {p.reference && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {p.reference}
+                      </span>
+                    )}
                     <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
                       {p.settled_at ? "Settled" : "Part payment"}
                     </span>
                   </span>
                   <span className="flex items-center gap-3">
-                    <span className="font-semibold">− {money(p.amount_cents)}</span>
+                    <span className="font-semibold">
+                      − {money(p.amount_cents)}
+                    </span>
                     {!p.settled_at && (
                       <button
                         className="text-muted-foreground hover:text-primary print:hidden"
                         title="Remove part-payment"
                         onClick={async () => {
-                          if (!(await askConfirm("Remove this part-payment record?"))) return;
+                          if (
+                            !(await askConfirm(
+                              "Remove this part-payment record?",
+                            ))
+                          )
+                            return;
                           try {
                             await delPay({ data: { id: p.id } });
                             await reload();
                           } catch (e) {
-                            toast.error(e instanceof Error ? e.message : "Delete failed");
+                            toast.error(
+                              e instanceof Error ? e.message : "Delete failed",
+                            );
                           }
                         }}
                       >
@@ -764,10 +849,15 @@ function StatementModal({
         <section className="mt-6">
           <h3 className="font-display text-lg font-bold">Unsettled charges</h3>
           {onTab.length === 0 && (
-            <p className="mt-2 text-sm text-muted-foreground">Nothing outstanding.</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Nothing outstanding.
+            </p>
           )}
           {onTab.map((o) => (
-            <div key={o.id} className="mt-3 rounded-xl border border-border p-4 text-sm">
+            <div
+              key={o.id}
+              className="mt-3 rounded-xl border border-border p-4 text-sm"
+            >
               <div className="flex justify-between font-semibold">
                 <span>
                   #{o.order_number} · {new Date(o.created_at).toLocaleString()}
@@ -793,12 +883,15 @@ function StatementModal({
 
         {paid.length > 0 && (
           <section className="mt-6">
-            <h3 className="font-display text-lg font-bold">Previously settled</h3>
+            <h3 className="font-display text-lg font-bold">
+              Previously settled
+            </h3>
             <ul className="mt-2 divide-y divide-border text-sm">
               {paid.map((o) => (
                 <li key={o.id} className="flex justify-between py-2">
                   <span>
-                    #{o.order_number} · {new Date(o.created_at).toLocaleDateString()}
+                    #{o.order_number} ·{" "}
+                    {new Date(o.created_at).toLocaleDateString()}
                   </span>
                   <span className="text-muted-foreground">
                     {money(o.total_cents)} · {o.payment_status}

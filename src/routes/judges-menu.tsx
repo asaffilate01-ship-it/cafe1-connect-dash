@@ -19,10 +19,14 @@ export const Route = createFileRoute("/judges-menu")({
         content:
           "Private judges' ordering menu at Café 1, St Albans Crown Court. Sign in with the shared judges' login and your personal judge code to order on your weekly tab.",
       },
-      { property: "og:title", content: "Judges' Only Menu — Café 1, St Albans" },
+      {
+        property: "og:title",
+        content: "Judges' Only Menu — Café 1, St Albans",
+      },
       {
         property: "og:description",
-        content: "Gated judges' menu — judge code required. Orders are added to your weekly tab.",
+        content:
+          "Gated judges' menu — judge code required. Orders are added to your weekly tab.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -40,21 +44,34 @@ function JudgesMenuPage() {
   const [busy, setBusy] = useState(false);
 
   // Judges see the standard café range; the juror-scheme items stay private.
-  const judgeFilter = useCallback((item: { juror_menu: boolean }) => !item.juror_menu, []);
+  const judgeFilter = useCallback(
+    (item: { juror_menu: boolean }) => !item.juror_menu,
+    [],
+  );
 
   async function submitCode(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
       const res = await verify({ data: { code } });
-      if (!res.ok) {
-        toast.error("Sorry, that judge code isn't recognised. Please check and try again.");
+      if (!res.ok || !res.judicialUntil) {
+        toast.error(
+          "Sorry, that judge code isn't recognised. Please check and try again.",
+        );
         return;
       }
-      tab.set({ account_id: res.account_id, name: res.name, code: res.code });
+      orderContext.set({ mode: "dine_in", schedule_mode: "asap" });
+      tab.set({
+        judicial: true,
+        account_id: res.account_id,
+        name: res.name,
+        code: res.code,
+      });
       toast.success(`Ordering on ${res.name}'s tab`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not check that code");
+      toast.error(
+        err instanceof Error ? err.message : "Could not check that code",
+      );
     } finally {
       setBusy(false);
     }
@@ -68,7 +85,10 @@ function JudgesMenuPage() {
     );
   }
 
-  if (!user || !current) {
+  if (
+    user?.email?.toLowerCase() !== "judge@cafe1stalbans.co.uk" ||
+    !current?.judicial
+  ) {
     return (
       <div className="min-h-screen bg-background">
         <SiteHeader />
@@ -80,11 +100,14 @@ function JudgesMenuPage() {
             <p className="text-xs font-black uppercase tracking-[.25em] text-primary">
               Judges' only menu
             </p>
-            <h1 className="mt-2 font-display text-3xl font-black">Judges' ordering</h1>
-            {!user ? (
+            <h1 className="mt-2 font-display text-3xl font-black">
+              Judges' ordering
+            </h1>
+            {user?.email?.toLowerCase() !== "judge@cafe1stalbans.co.uk" ? (
               <>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Sign in first with the shared judges' login provided by the court.
+                  Sign in first with the shared judges' login provided by the
+                  court.
                 </p>
                 <Link
                   to="/judges"
@@ -96,8 +119,8 @@ function JudgesMenuPage() {
             ) : (
               <>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Enter your personal judge code. Everything you order is added to your tab and
-                  settled on Friday.
+                  Enter your personal judge code. Everything you order is added
+                  to your tab and settled on Friday.
                 </p>
                 <form onSubmit={submitCode} className="mt-6 space-y-3">
                   <input
@@ -136,25 +159,11 @@ function JudgesMenuPage() {
             JUDGES' ONLY MENU — Café 1
           </h1>
           <p className="mt-3 text-primary-foreground/85">
-            Ordering on <strong>{current.name}</strong>'s tab. Delivered to chambers or collected at
-            the Café 1 counter — everything this week is settled on Friday.
+            Ordering on <strong>{current.name}</strong>'s tab. Delivery is
+            restricted to the judges room. Friday settlement uses your existing
+            itemised charges.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-            <span className="rounded-full bg-white/15 px-3 py-1 font-mono">{current.code}</span>
-            <button
-              type="button"
-              onClick={() => orderContext.set({ mode: "collection", schedule_mode: "asap" })}
-              className="rounded-full bg-white/15 px-3 py-1 font-semibold hover:bg-white/25"
-            >
-              Collect at Café 1
-            </button>
-            <button
-              type="button"
-              onClick={() => orderContext.set({ mode: "dine_in", schedule_mode: "asap" })}
-              className="rounded-full bg-white/15 px-3 py-1 font-semibold hover:bg-white/25"
-            >
-              Dine in
-            </button>
             <button
               type="button"
               onClick={() => {

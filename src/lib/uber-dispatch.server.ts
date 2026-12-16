@@ -4,10 +4,18 @@
  */
 import { NAP } from "./nap";
 import type { UberAddress } from "./uber-direct.server";
-import { courierDispatchGate, ELIGIBLE_COURIER_ORDER_STATES } from "./courier-dispatch-policy";
+import {
+  courierDispatchGate,
+  ELIGIBLE_COURIER_ORDER_STATES,
+} from "./courier-dispatch-policy";
 
 export type DispatchResult =
-  | { ok: true; delivery_id: string; tracking_url?: string | null; fee_cents?: number | null }
+  | {
+      ok: true;
+      delivery_id: string;
+      tracking_url?: string | null;
+      fee_cents?: number | null;
+    }
   | { ok: false; reason: string; retryable?: boolean };
 
 const PICKUP_ADDRESS: UberAddress = {
@@ -23,15 +31,20 @@ const PICKUP_ADDRESS: UberAddress = {
  * books the courier. Safe to call more than once — it no-ops when a courier
  * has already been booked.
  */
-export async function dispatchUberForOrder(orderId: string): Promise<DispatchResult> {
-  const { uberDirectConfigured, createDelivery } = await import("./uber-direct.server");
-  if (!uberDirectConfigured()) return { ok: false, reason: "Uber Direct is not configured" };
+export async function dispatchUberForOrder(
+  orderId: string,
+): Promise<DispatchResult> {
+  const { uberDirectConfigured, createDelivery } =
+    await import("./uber-direct.server");
+  if (!uberDirectConfigured())
+    return { ok: false, reason: "Uber Direct is not configured" };
 
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } =
+    await import("@/integrations/supabase/client.server");
   const { data: order } = await supabaseAdmin
     .from("orders")
     .select(
-      "id, order_number, type, source, status, payment_status, customer_name, customer_phone, address_line1, address_line2, city, postcode, company_name, delivery_notes, total_cents, courier_provider, courier_external_id, courier_status",
+      "id, order_number, type, source, jury_room, court_location, staff_member_id, voucher_cents, pos_terminal, status, payment_status, customer_name, customer_phone, address_line1, address_line2, city, postcode, company_name, delivery_notes, total_cents, courier_provider, courier_external_id, courier_status",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -43,7 +56,8 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
   if (gate.action === "blocked") {
     return { ok: false, reason: gate.reason, retryable: gate.retryable };
   }
-  if (!order.postcode) return { ok: false, reason: "No delivery postcode on the order" };
+  if (!order.postcode)
+    return { ok: false, reason: "No delivery postcode on the order" };
 
   const { data: settings } = await supabaseAdmin
     .from("business_settings")
@@ -52,17 +66,24 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
     )
     .limit(1)
     .maybeSingle();
-  if (!settings?.uber_direct_enabled) return { ok: false, reason: "Uber fulfilment is switched off" };
+  if (!settings?.uber_direct_enabled)
+    return { ok: false, reason: "Uber fulfilment is switched off" };
 
   const { geocodePostcode, distanceMeters } = await import("./delivery.server");
   const [origin, dest] = await Promise.all([
     geocodePostcode(settings.delivery_origin_postcode),
     geocodePostcode(order.postcode),
   ]);
-  if (!origin || !dest) return { ok: false, reason: "Could not locate the delivery postcode", retryable: true };
+  if (!origin || !dest)
+    return {
+      ok: false,
+      reason: "Could not locate the delivery postcode",
+      retryable: true,
+    };
   const distance = Math.round(distanceMeters(origin, dest));
   const ownRadius = Math.min(settings.delivery_radius_m ?? 805, 805);
-  if (distance <= ownRadius) return { ok: false, reason: "Inside our own delivery radius" };
+  if (distance <= ownRadius)
+    return { ok: false, reason: "Inside our own delivery radius" };
   if (distance > (settings.uber_direct_max_radius_m ?? 8000)) {
     return { ok: false, reason: "Beyond the Uber delivery limit" };
   }
@@ -73,7 +94,10 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
     .eq("order_id", order.id);
 
   const dropoff: UberAddress = {
-    street_address: [order.address_line1 ?? "", order.address_line2 ?? ""].filter(Boolean),
+    street_address: [
+      order.address_line1 ?? "",
+      order.address_line2 ?? "",
+    ].filter(Boolean),
     city: order.city || "St Albans",
     state: "Hertfordshire",
     zip_code: order.postcode,
@@ -83,7 +107,10 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
     return { ok: false, reason: "No street address on the order" };
   }
 
-  const notes = [order.company_name ? `Company: ${order.company_name}` : "", order.delivery_notes ?? ""]
+  const notes = [
+    order.company_name ? `Company: ${order.company_name}` : "",
+    order.delivery_notes ?? "",
+  ]
     .filter(Boolean)
     .join(" — ");
 
@@ -98,6 +125,10 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
       courier_error: null,
     })
     .eq("id", order.id)
+    .is("jury_room", null)
+    .is("court_location", null)
+    .is("staff_member_id", null)
+    .eq("source", order.source)
     .is("courier_provider", null)
     .is("courier_external_id", null)
     .is("courier_status", null)
@@ -107,12 +138,17 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
     .maybeSingle();
   if (claimError) {
     console.error("[uber] dispatch reservation failed", claimError);
-    return { ok: false, reason: "Could not reserve a courier booking", retryable: true };
+    return {
+      ok: false,
+      reason: "Could not reserve a courier booking",
+      retryable: true,
+    };
   }
   if (!claimed) {
     return {
       ok: false,
-      reason: "Courier dispatch already started or order is no longer eligible; refresh before retrying",
+      reason:
+        "Courier dispatch already started or order is no longer eligible; refresh before retrying",
       retryable: false,
     };
   }
@@ -138,11 +174,14 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
         price: i.unit_price_cents,
       })),
       totalCents: order.total_cents,
-      pickupReadyAt: new Date(Date.now() + (settings.prep_minutes ?? 15) * 60_000),
+      pickupReadyAt: new Date(
+        Date.now() + (settings.prep_minutes ?? 15) * 60_000,
+      ),
       testMode: settings.uber_direct_test_mode ?? true,
     });
 
-    if (!delivery.id) throw new Error("Uber did not return a delivery reference");
+    if (!delivery.id)
+      throw new Error("Uber did not return a delivery reference");
     const { data: linked, error: linkError } = await supabaseAdmin
       .from("orders")
       .update({
@@ -160,7 +199,9 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
       .select("id")
       .maybeSingle();
     if (linkError || !linked) {
-      throw new Error("Courier may have been booked but linking it to the order failed");
+      throw new Error(
+        "Courier may have been booked but linking it to the order failed",
+      );
     }
 
     return {
@@ -172,21 +213,31 @@ export async function dispatchUberForOrder(orderId: string): Promise<DispatchRes
   } catch (e) {
     // The network may fail AFTER Uber accepted the booking. Never clear the
     // claim or auto-retry: that can commission a second paid courier.
-    const reason = e instanceof Error ? e.message : "Uber booking outcome unknown";
+    const reason =
+      e instanceof Error ? e.message : "Uber booking outcome unknown";
     const { error: reviewError } = await supabaseAdmin
       .from("orders")
       .update({
         courier_status: "booking_review",
-        courier_error: `Check the Uber Direct portal before retrying: ${reason}`.slice(0, 500),
+        courier_error:
+          `Check the Uber Direct portal before retrying: ${reason}`.slice(
+            0,
+            500,
+          ),
       })
       .eq("id", order.id)
       .eq("courier_provider", "uber_direct")
       .eq("courier_status", "booking")
       .is("courier_external_id", null);
-    if (reviewError) console.error("[uber] cannot mark booking for reconciliation", reviewError);
+    if (reviewError)
+      console.error(
+        "[uber] cannot mark booking for reconciliation",
+        reviewError,
+      );
     return {
       ok: false,
-      reason: "Uber booking outcome needs manager reconciliation before another dispatch",
+      reason:
+        "Uber booking outcome needs manager reconciliation before another dispatch",
       retryable: false,
     };
   }

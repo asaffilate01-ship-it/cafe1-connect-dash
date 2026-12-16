@@ -3,6 +3,11 @@
  * reservation; ambiguous provider failures require reconciliation, NOT retry.
  */
 export type CourierOrderSnapshot = {
+  jury_room?: string | null;
+  court_location?: string | null;
+  staff_member_id?: string | null;
+  pos_terminal?: string | null;
+  voucher_cents?: number | null;
   type: string;
   source: string;
   status: string;
@@ -28,10 +33,30 @@ export function courierDispatchGate(order: CourierOrderSnapshot): CourierGate {
   if (order.courier_external_id) {
     return { action: "booked", deliveryId: order.courier_external_id };
   }
+  if (
+    order.jury_room ||
+    order.court_location ||
+    order.staff_member_id ||
+    (order.voucher_cents ?? 0) > 0 ||
+    ["judge", "jury"].includes(order.pos_terminal ?? "")
+  )
+    return {
+      action: "blocked",
+      reason: "Café 1 internal handover only",
+      retryable: false,
+    };
   if (order.type !== "delivery") {
-    return { action: "blocked", reason: "Not a delivery order", retryable: false };
+    return {
+      action: "blocked",
+      reason: "Not a delivery order",
+      retryable: false,
+    };
   }
-  if (["deliveroo", "just_eat", "uber_eats"].includes(order.source)) {
+  if (
+    ["deliveroo", "justeat", "ubereats", "uber"].includes(
+      (order.source ?? "").toLowerCase().replace(/[^a-z]/g, ""),
+    )
+  ) {
     return {
       action: "blocked",
       reason: "Marketplace delivery is managed by its own provider",
@@ -51,7 +76,8 @@ export function courierDispatchGate(order: CourierOrderSnapshot): CourierGate {
   if (order.courier_provider || order.courier_status) {
     return {
       action: "blocked",
-      reason: "Courier booking already started or requires manager reconciliation",
+      reason:
+        "Courier booking already started or requires manager reconciliation",
       retryable: false,
     };
   }
@@ -74,13 +100,18 @@ export function nextOrderStatusFromUber(
   current: CourierOrderProgress,
   courierStatus: string | null | undefined,
 ): "out_for_delivery" | "delivered" | null {
-  if (["cancelled", "refunded", "completed", "delivered"].includes(current)) return null;
+  if (["cancelled", "refunded", "completed", "delivered"].includes(current))
+    return null;
   const stage = (courierStatus ?? "").toLowerCase();
   if (["pickup_complete", "dropoff"].includes(stage)) {
-    return current === "preparing" || current === "ready" ? "out_for_delivery" : null;
+    return current === "preparing" || current === "ready"
+      ? "out_for_delivery"
+      : null;
   }
   if (stage === "delivered") {
-    return current === "preparing" || current === "ready" || current === "out_for_delivery"
+    return current === "preparing" ||
+      current === "ready" ||
+      current === "out_for_delivery"
       ? "delivered"
       : null;
   }

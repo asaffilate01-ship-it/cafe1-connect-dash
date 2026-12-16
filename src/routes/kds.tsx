@@ -1,3 +1,4 @@
+import { lineKey, allChecked } from "@/lib/line-checks";
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminNav } from "@/components/admin-nav";
 import { RequireRole } from "@/components/require-role";
@@ -15,7 +16,11 @@ import {
 } from "@/lib/orders.functions";
 import { toast } from "sonner";
 import { useSession, useRoles } from "@/hooks/use-auth";
-import { useAlertOnIncrease, useNotificationPermission, playChime } from "@/hooks/use-order-alerts";
+import {
+  useAlertOnIncrease,
+  useNotificationPermission,
+  playChime,
+} from "@/hooks/use-order-alerts";
 import {
   Bell,
   BellOff,
@@ -64,7 +69,10 @@ import {
 } from "@/lib/cooking";
 import { useConnectionStatus } from "@/hooks/use-connection-status";
 import { askConfirm, askPrompt } from "@/lib/confirm";
-import { assessProviderSignal, type ProviderSignal } from "@/lib/integration-health";
+import {
+  assessProviderSignal,
+  type ProviderSignal,
+} from "@/lib/integration-health";
 import { KdsProviderHealthPill } from "@/components/kds-provider-health";
 
 type Item = {
@@ -104,6 +112,7 @@ type Order = {
   delivery_notes: string | null;
   pos_terminal: string | null;
   prepared_by: string | null;
+  voucher_cents?: number | null;
   jury_room: string | null;
   court_location: string | null;
 };
@@ -126,8 +135,18 @@ const TYPE_TONE: Record<string, string> = {
  * banner on top stays reserved for cooked vs not cooked.
  */
 type ChannelKey =
-  "deliveroo" | "just_eat" | "uber_eats" | "tgtg" | "jury" | "public" | "judge" | "web";
-const CHANNEL: Record<ChannelKey, { label: string; border: string; chip: string; ring: string }> = {
+  | "deliveroo"
+  | "just_eat"
+  | "uber_eats"
+  | "tgtg"
+  | "jury"
+  | "public"
+  | "judge"
+  | "web";
+const CHANNEL: Record<
+  ChannelKey,
+  { label: string; border: string; chip: string; ring: string }
+> = {
   deliveroo: {
     label: "Deliveroo",
     border: "border-green-600",
@@ -178,17 +197,22 @@ const CHANNEL: Record<ChannelKey, { label: string; border: string; chip: string;
   },
 };
 
-function channelOf(t: { source: string | null; pos_terminal: string | null }): ChannelKey {
+function channelOf(t: {
+  source: string | null;
+  pos_terminal: string | null;
+}): ChannelKey {
   const src = (t.source ?? "").toLowerCase();
   if (src === "deliveroo") return "deliveroo";
   if (src === "just_eat" || src === "justeat") return "just_eat";
-  if (src === "uber_eats" || src === "ubereats" || src === "uber") return "uber_eats";
+  if (src === "uber_eats" || src === "ubereats" || src === "uber")
+    return "uber_eats";
   if (src === "tgtg" || src === "too_good_to_go") return "tgtg";
   const side = (t.pos_terminal ?? "").toLowerCase();
   if (side === "jury") return "jury";
   if (side === "judge") return "judge";
   if (side === "public") return "public";
-  if (src === "sumup_pos" || src === "counter" || src === "till") return "public";
+  if (src === "sumup_pos" || src === "counter" || src === "till")
+    return "public";
   return "web";
 }
 const STATIONS = ["ALL", "HOT", "SANDWICH", "DRINKS", "PASS"] as const;
@@ -235,7 +259,11 @@ const FEEDS = [
   { key: "public", label: "Public", Icon: Users },
   { key: "delivery", label: "Delivery", Icon: Bike },
   { key: "web", label: "Web", Icon: Globe },
-] as const satisfies ReadonlyArray<{ key: FeedKey; label: string; Icon: typeof LayoutGrid }>;
+] as const satisfies ReadonlyArray<{
+  key: FeedKey;
+  label: string;
+  Icon: typeof LayoutGrid;
+}>;
 function matchesFeed(
   feed: FeedKey,
   t: { source: string | null; pos_terminal: string | null; type: string },
@@ -280,7 +308,9 @@ function preferMenuMeta<T extends { category: string | null }>(
   return candidates.find((c) => c.category === winner) ?? candidates[0];
 }
 
-function groupByCategory(items: Item[]): { category: string | null; items: Item[] }[] {
+function groupByCategory(
+  items: Item[],
+): { category: string | null; items: Item[] }[] {
   const groups: { category: string | null; items: Item[] }[] = [];
   const index = new Map<string, number>();
   for (const item of items) {
@@ -312,14 +342,21 @@ function inferStation(
     )
   )
     return "DRINKS";
-  if (/(panini|sandwich|baguette|wrap|toastie|bagel|roll|sub)/.test(hay)) return "SANDWICH";
+  if (/(panini|sandwich|baguette|wrap|toastie|bagel|roll|sub)/.test(hay))
+    return "SANDWICH";
   if (cooked) return "HOT";
   return "PASS";
 }
 
-function whenLabel(o: { schedule_mode: string | null; scheduled_for: string | null }) {
+function whenLabel(o: {
+  schedule_mode: string | null;
+  scheduled_for: string | null;
+}) {
   if (o.scheduled_for && o.schedule_mode !== "asap")
-    return new Date(o.scheduled_for).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return new Date(o.scheduled_for).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   return "ASAP";
 }
 
@@ -366,7 +403,9 @@ function KDS() {
   const clearedIds = useRef<Map<string, number>>(new Map());
   // Menu + categories change rarely; refetching them on every realtime event
   // was what made "mark ready" feel sluggish. Cache for a few minutes.
-  const menuCache = useRef<{ at: number; menu: unknown; cats: unknown } | null>(null);
+  const menuCache = useRef<{ at: number; menu: unknown; cats: unknown } | null>(
+    null,
+  );
   const [kdsPaper, setKdsPaper] = useState<58 | 80>(80);
   // "Recall" pulls the last 15 orders of today back onto the board (any
   // status) so a mis-tapped ready/complete can be reversed — and so the
@@ -381,7 +420,9 @@ function KDS() {
   // Which ticket currently has its "move to another area" picker open.
   const [reassignFor, setReassignFor] = useState<string | null>(null);
   /** Per-ticket move state so the card itself shows progress and failures. */
-  const [moveState, setMoveState] = useState<Record<string, "saving" | string>>({});
+  const [moveState, setMoveState] = useState<Record<string, "saving" | string>>(
+    {},
+  );
   // Ticket currently being corrected (wrong amount, name, room or items).
   const [editId, setEditId] = useState<string | null>(null);
   // True when the last read of the order feed failed, so the board is showing
@@ -395,7 +436,9 @@ function KDS() {
   const [now, setNow] = useState(() => Date.now());
   const [station, setStation] = useState<Station>(() => {
     if (typeof window === "undefined") return "ALL";
-    const saved = window.localStorage.getItem("cafe1-kds-station") as Station | null;
+    const saved = window.localStorage.getItem(
+      "cafe1-kds-station",
+    ) as Station | null;
     return saved && STATIONS.includes(saved) ? saved : "ALL";
   });
   // Bottom-bar sheet on phones and tablets.
@@ -424,7 +467,7 @@ function KDS() {
   useEffect(() => {
     async function load() {
       const COLUMNS =
-        "id, order_number, status, type, customer_name, created_at, schedule_mode, scheduled_for, table_number, source, payment_method, payment_status, customer_phone, company_name, address_line1, address_line2, city, postcode, delivery_notes, pos_terminal, prepared_by, jury_room, court_location";
+        "id, order_number, status, type, customer_name, created_at, schedule_mode, scheduled_for, table_number, source, payment_method, payment_status, customer_phone, company_name, address_line1, address_line2, city, postcode, delivery_notes, pos_terminal, prepared_by, jury_room, court_location, voucher_cents";
       const { data: orders, error: ordersError } = await supabase
         .from("orders")
         .select(COLUMNS)
@@ -434,7 +477,9 @@ function KDS() {
       // Treat that as "we don't know", not "the kitchen is empty" — wiping the
       // board and showing "no active orders" is what forced a manual refresh.
       if (ordersError || !orders) {
-        throw new Error(ordersError?.message ?? "Could not reach the order feed");
+        throw new Error(
+          ordersError?.message ?? "Could not reach the order feed",
+        );
       }
       let rows = (orders ?? []) as Order[];
       if (recall) {
@@ -456,7 +501,9 @@ function KDS() {
           .order("created_at", { ascending: false })
           .limit(15);
         const seen = new Set(rows.map((o) => o.id));
-        rows = rows.concat(((recent ?? []) as Order[]).filter((o) => !seen.has(o.id)));
+        rows = rows.concat(
+          ((recent ?? []) as Order[]).filter((o) => !seen.has(o.id)),
+        );
         if (!recent?.length) {
           toast.info("No orders in the last 24 hours to recall.");
         }
@@ -480,13 +527,17 @@ function KDS() {
       const itemsRes = ids.length
         ? await supabase
             .from("order_items")
-            .select("id, order_id, menu_item_id, name, qty, notes, category_label")
+            .select(
+              "id, order_id, menu_item_id, name, qty, notes, category_label",
+            )
             .in("order_id", ids)
         : { data: [] as Item[], error: null };
       if (itemsRes.error) throw new Error(itemsRes.error.message);
       const items = itemsRes.data;
       const fresh =
-        menuCache.current && Date.now() - menuCache.current.at < 300_000 ? menuCache.current : null;
+        menuCache.current && Date.now() - menuCache.current.at < 300_000
+          ? menuCache.current
+          : null;
       let menu: unknown;
       let cats: unknown;
       if (fresh) {
@@ -502,7 +553,10 @@ function KDS() {
         menuCache.current = { at: Date.now(), menu, cats };
       }
       const catName = new Map<string, string>(
-        ((cats ?? []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name]),
+        ((cats ?? []) as Array<{ id: string; name: string }>).map((c) => [
+          c.id,
+          c.name,
+        ]),
       );
       type MenuMeta = {
         needs_cooking: boolean;
@@ -540,7 +594,8 @@ function KDS() {
         byId.set(m.id, meta);
         const key = normaliseItemName(m.name);
         byName.set(key, [...(byName.get(key) ?? []), meta]);
-        if (meta.category) byCatName.set(`${normaliseItemName(meta.category)}|${key}`, meta);
+        if (meta.category)
+          byCatName.set(`${normaliseItemName(meta.category)}|${key}`, meta);
       }
       const nameKeys = Array.from(byName.keys());
       const metadata = (item: Item): MenuMeta => {
@@ -549,9 +604,14 @@ function KDS() {
         const withCategory = label
           ? byCatName.get(`${normaliseItemName(label)}|${key}`)
           : undefined;
-        const byIdMeta = item.menu_item_id ? byId.get(item.menu_item_id) : undefined;
-        const candidates = byName.get(key) ?? byName.get(fuzzyMenuKey(item.name, nameKeys) ?? "");
-        const direct = byIdMeta ?? withCategory ?? preferMenuMeta(candidates, item.name);
+        const byIdMeta = item.menu_item_id
+          ? byId.get(item.menu_item_id)
+          : undefined;
+        const candidates =
+          byName.get(key) ??
+          byName.get(fuzzyMenuKey(item.name, nameKeys) ?? "");
+        const direct =
+          byIdMeta ?? withCategory ?? preferMenuMeta(candidates, item.name);
         if (direct) return direct;
         // Nothing on the menu looks like it — fall back to keyword rules.
         const cooked = looksCooked(item.name);
@@ -638,69 +698,90 @@ function KDS() {
     void run();
     const ch = supabase
       .channel("kds")
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, (payload) => {
-        const o = (payload.new ?? null) as Partial<Order> | null;
-        const removedRow = (payload.old ?? null) as Partial<Order> | null;
-        const voided =
-          !!o &&
-          (o.status === "cancelled" ||
-            o.status === "refunded" ||
-            o.payment_status === "refunded" ||
-            o.payment_status === "failed");
-        const goneId =
-          payload.eventType === "DELETE" ? (removedRow?.id as string | undefined) : undefined;
-        const dropId = voided ? (o?.id as string) : goneId;
-        if (dropId && liveIds.current.has(dropId)) {
-          liveIds.current.delete(dropId);
-          // Pull it off the screen immediately — don't wait for the refetch.
-          setTickets((prev) => prev.filter((t) => t.id !== dropId));
-          if (voided) {
-            toast.error(
-              `Order #${o?.order_number ?? ""} ${o?.status === "refunded" || o?.payment_status === "refunded" ? "refunded" : "cancelled"} — removed from the kitchen display`,
-              { duration: 10000 },
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "orders" },
+        (payload) => {
+          const o = (payload.new ?? null) as Partial<Order> | null;
+          const removedRow = (payload.old ?? null) as Partial<Order> | null;
+          const voided =
+            !!o &&
+            (o.status === "cancelled" ||
+              o.status === "refunded" ||
+              o.payment_status === "refunded" ||
+              o.payment_status === "failed");
+          const goneId =
+            payload.eventType === "DELETE"
+              ? (removedRow?.id as string | undefined)
+              : undefined;
+          const dropId = voided ? (o?.id as string) : goneId;
+          if (dropId && liveIds.current.has(dropId)) {
+            liveIds.current.delete(dropId);
+            // Pull it off the screen immediately — don't wait for the refetch.
+            setTickets((prev) => prev.filter((t) => t.id !== dropId));
+            if (voided) {
+              toast.error(
+                `Order #${o?.order_number ?? ""} ${o?.status === "refunded" || o?.payment_status === "refunded" ? "refunded" : "cancelled"} — removed from the kitchen display`,
+                { duration: 10000 },
+              );
+              playChime();
+            }
+          }
+          // Status changes and chef allocation from another terminal apply straight
+          // away so every connected screen shows the same board within a second.
+          if (
+            !dropId &&
+            o?.id &&
+            liveIds.current.has(o.id) &&
+            (o.status || "prepared_by" in o)
+          ) {
+            const next = o.status ? (o.status as Order["status"]) : undefined;
+            const prep =
+              "prepared_by" in o
+                ? ((o as Order).prepared_by ?? null)
+                : undefined;
+            const stillLive = next
+              ? next === "preparing" || next === "ready" || next === "paid"
+              : true;
+            if (next && !stillLive && !recall) {
+              liveIds.current.delete(o.id);
+              clearedIds.current.set(o.id, Date.now());
+              setTickets((prev) => prev.filter((t) => t.id !== o.id));
+              return;
+            }
+            clearedIds.current.delete(o.id);
+            setTickets((prev) =>
+              prev.map((t) => {
+                if (t.id !== o.id) return t;
+                const patch: Partial<Ticket> = {};
+                if (next) patch.status = next;
+                if (prep !== undefined) patch.prepared_by = prep;
+                // UPDATE events contain the full row, including newly synced
+                // till notes. Apply them before the early status-event return.
+                if ("delivery_notes" in o)
+                  patch.delivery_notes = o.delivery_notes ?? null;
+                return { ...t, ...patch };
+              }),
             );
-            playChime();
+            if (next) return;
           }
-        }
-        // Status changes and chef allocation from another terminal apply straight
-        // away so every connected screen shows the same board within a second.
-        if (!dropId && o?.id && liveIds.current.has(o.id) && (o.status || "prepared_by" in o)) {
-          const next = o.status ? (o.status as Order["status"]) : undefined;
-          const prep = "prepared_by" in o ? ((o as Order).prepared_by ?? null) : undefined;
-          const stillLive = next
-            ? next === "preparing" || next === "ready" || next === "paid"
-            : true;
-          if (next && !stillLive && !recall) {
-            liveIds.current.delete(o.id);
-            clearedIds.current.set(o.id, Date.now());
-            setTickets((prev) => prev.filter((t) => t.id !== o.id));
-            return;
-          }
-          clearedIds.current.delete(o.id);
-          setTickets((prev) =>
-            prev.map((t) => {
-              if (t.id !== o.id) return t;
-              const patch: Partial<Ticket> = {};
-              if (next) patch.status = next;
-              if (prep !== undefined) patch.prepared_by = prep;
-              // UPDATE events contain the full row, including newly synced
-              // till notes. Apply them before the early status-event return.
-              if ("delivery_notes" in o) patch.delivery_notes = o.delivery_notes ?? null;
-              return { ...t, ...patch };
-            }),
-          );
-          if (next) return;
-        }
-        scheduleLoad();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "order_items" }, () =>
-        scheduleLoad(),
+          scheduleLoad();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "order_items" },
+        () => scheduleLoad(),
       )
       .subscribe();
     // Safety net: if the realtime socket drops (phone sleeps, wifi blips) the
     // board would silently freeze, so re-read it every 15s regardless.
     const poll = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      )
+        return;
       scheduleLoad();
     }, 5000);
     const onVisible = () => {
@@ -723,7 +804,11 @@ function KDS() {
     let cancelled = false;
     async function tick() {
       // Don't hammer SumUp while the screen is in the background.
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      )
+        return;
       try {
         const r = await sync({ data: undefined as never });
         if (!cancelled) {
@@ -759,7 +844,10 @@ function KDS() {
       setLastSync(Date.now());
       setSyncOk(!r?.error);
       if (r?.error) toast.error(`SumUp: ${r.error}`);
-      else toast.success(`SumUp sync: ${r?.imported ?? 0} imported, ${r?.skipped ?? 0} skipped`);
+      else
+        toast.success(
+          `SumUp sync: ${r?.imported ?? 0} imported, ${r?.skipped ?? 0} skipped`,
+        );
     } catch (e) {
       setSyncOk(false);
       toast.error(e instanceof Error ? e.message : "Sync failed");
@@ -768,9 +856,35 @@ function KDS() {
     }
   }
 
+  const [ticks, setTicks] = useState<Record<string, string[]>>({});
+  function keysFor(t: Ticket) {
+    return t.items.map(lineKey).filter((k) => ticks[t.id]?.includes(k));
+  }
+  function toggleLine(t: Ticket, i: Item) {
+    const k = lineKey(i);
+    setTicks((prev) => {
+      const keys = prev[t.id] ?? [];
+      return {
+        ...prev,
+        [t.id]: keys.includes(k)
+          ? keys.filter((key) => key !== k)
+          : [...keys, k],
+      };
+    });
+  }
   type KdsStatus = "paid" | "preparing" | "ready" | "completed";
 
-  async function set(id: string, status: KdsStatus, opts?: { undoTo?: KdsStatus }) {
+  async function set(
+    id: string,
+    status: KdsStatus,
+    opts?: { undoTo?: KdsStatus },
+  ) {
+    const target = tickets.find((t) => t.id === id);
+    const checked = target ? keysFor(target) : [];
+    if (status === "ready" && (!target || !allChecked(target.items, checked))) {
+      toast.error("Check every item before marking this order ready.");
+      return;
+    }
     // Paint the change straight away; the realtime refetch reconciles after.
     const previous = tickets;
     setTickets((prev) =>
@@ -778,20 +892,35 @@ function KDS() {
         ? prev.filter((t) => t.id !== id)
         : prev.map((t) => (t.id === id ? { ...t, status } : t)),
     );
-    if (status === "completed" && !recall) clearedIds.current.set(id, Date.now());
+    if (status === "completed" && !recall)
+      clearedIds.current.set(id, Date.now());
     else clearedIds.current.delete(id);
     try {
-      await update({ data: { order_id: id, status } });
-      if (opts?.undoTo) {
+      await update({
+        data: {
+          order_id: id,
+          status,
+          checked: status === "ready" ? checked : undefined,
+        },
+      });
+      setTicks((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+      if (opts?.undoTo && opts.undoTo !== "ready") {
         const back = opts.undoTo;
         const ticket = previous.find((t) => t.id === id);
-        toast.success(`#${ticket?.order_number ?? ""} marked ${status.replace("_", " ")}`, {
-          duration: 12000,
-          action: {
-            label: "Undo",
-            onClick: () => void set(id, back),
+        toast.success(
+          `#${ticket?.order_number ?? ""} marked ${status.replace("_", " ")}`,
+          {
+            duration: 12000,
+            action: {
+              label: "Undo",
+              onClick: () => void set(id, back),
+            },
           },
-        });
+        );
       }
     } catch (e) {
       setTickets(previous);
@@ -803,7 +932,9 @@ function KDS() {
   async function assignPrep(id: string, initials: string) {
     const previous = tickets;
     setTickets((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, prepared_by: initials || null } : t)),
+      prev.map((t) =>
+        t.id === id ? { ...t, prepared_by: initials || null } : t,
+      ),
     );
     try {
       await allocate({ data: { order_id: id, initials: initials || null } });
@@ -817,7 +948,8 @@ function KDS() {
   async function cancelTabTicket(t: Ticket) {
     const reason = await askPrompt({
       title: `Cancel tab order #${t.order_number}?`,
-      description: "The charge comes off the house tab and the ticket leaves the board.",
+      description:
+        "The charge comes off the house tab and the ticket leaves the board.",
       label: "Reason",
       placeholder: "e.g. ordered by mistake",
       confirmLabel: "Cancel order",
@@ -831,7 +963,9 @@ function KDS() {
       toast.success(`#${t.order_number} cancelled — removed from the tab`);
     } catch (e) {
       setTickets(previous);
-      toast.error(e instanceof Error ? e.message : "Could not cancel that order");
+      toast.error(
+        e instanceof Error ? e.message : "Could not cancel that order",
+      );
     }
   }
 
@@ -841,7 +975,9 @@ function KDS() {
     const previous = tickets;
     setTickets((prev) =>
       prev.map((x) =>
-        x.id === t.id ? { ...x, payment_status: "paid", payment_method: method } : x,
+        x.id === t.id
+          ? { ...x, payment_status: "paid", payment_method: method }
+          : x,
       ),
     );
     try {
@@ -849,7 +985,9 @@ function KDS() {
       toast.success(`#${t.order_number} marked paid by ${method}`);
     } catch (e) {
       setTickets(previous);
-      toast.error(e instanceof Error ? e.message : "Could not mark that order paid");
+      toast.error(
+        e instanceof Error ? e.message : "Could not mark that order paid",
+      );
     }
   }
 
@@ -863,14 +1001,20 @@ function KDS() {
     if (typeof window === "undefined") return;
     const param = new URLSearchParams(window.location.search).get("layout");
     const stored =
-      param === "tablet" ? "on" : param === "desktop" ? "off" : localStorage.getItem("kds-layout");
+      param === "tablet"
+        ? "on"
+        : param === "desktop"
+          ? "off"
+          : localStorage.getItem("kds-layout");
     if (stored === "on" || stored === "off") setTabletPref(stored);
     const detect = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
       const touch =
         (navigator.maxTouchPoints ?? 0) > 0 ||
-        (window.matchMedia ? window.matchMedia("(pointer: coarse)").matches : false) ||
+        (window.matchMedia
+          ? window.matchMedia("(pointer: coarse)").matches
+          : false) ||
         "ontouchstart" in window;
       setTabletAuto(touch && w > h && w >= 760 && w <= 1500 && h <= 900);
     };
@@ -882,7 +1026,8 @@ function KDS() {
       window.removeEventListener("orientationchange", detect);
     };
   }, []);
-  const tabletKds = tabletPref === "on" || (tabletPref === "auto" && tabletAuto);
+  const tabletKds =
+    tabletPref === "on" || (tabletPref === "auto" && tabletAuto);
   const toggleTabletLayout = () => {
     const next = tabletKds ? "off" : "on";
     setTabletPref(next);
@@ -895,8 +1040,12 @@ function KDS() {
   const [manualOpen, setManualOpen] = useState(false);
   // A webhook order is evidence of past activity, NOT proof of a live
   // integration. Only a fresh signed-in watcher heartbeat is "connected".
-  const [deliverooSignal, setDeliverooSignal] = useState<ProviderSignal | null>(null);
-  const [justEatSignal, setJustEatSignal] = useState<ProviderSignal | null>(null);
+  const [deliverooSignal, setDeliverooSignal] = useState<ProviderSignal | null>(
+    null,
+  );
+  const [justEatSignal, setJustEatSignal] = useState<ProviderSignal | null>(
+    null,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -904,16 +1053,24 @@ function KDS() {
       const { data, error } = await supabase
         .from("integration_status")
         .select("key, last_seen_at, healthy, detail")
-        .in("key", ["deliveroo_orders_api", "deliveroo_hub", "just_eat_hub", "just_eat_orders"])
+        .in("key", [
+          "deliveroo_orders_api",
+          "deliveroo_hub",
+          "just_eat_hub",
+          "just_eat_orders",
+        ])
         .order("last_seen_at", { ascending: false });
       if (cancelled) return;
       if (error) {
-        const unavailable = (provider: "deliveroo" | "just_eat"): ProviderSignal => ({
+        const unavailable = (
+          provider: "deliveroo" | "just_eat",
+        ): ProviderSignal => ({
           provider,
           state: "error",
           source: "none",
           lastSeenAt: null,
-          explanation: "Cannot read integration status. Check provider tablets and manually enter missing orders.",
+          explanation:
+            "Cannot read integration status. Check provider tablets and manually enter missing orders.",
         });
         setDeliverooSignal(unavailable("deliveroo"));
         setJustEatSignal(unavailable("just_eat"));
@@ -948,6 +1105,7 @@ function KDS() {
     });
   }
   async function setAll(from: string, status: "ready" | "completed") {
+    if (status !== "completed" || from !== "ready") return;
     // Only sweep what the operator can actually see, and never a ticket that
     // landed in the last minute — that is what made fresh orders vanish
     // moments after arriving on a busy board.
@@ -955,6 +1113,7 @@ function KDS() {
     const candidates = tickets.filter(
       (t) =>
         t.status === from &&
+        matchesFeed(feed, t) &&
         (station === "ALL" ||
           station === "PASS" ||
           t.items.some((i) => i.station_code === station)),
@@ -964,7 +1123,10 @@ function KDS() {
       .map((t) => t.id);
     const skipped = candidates.length - ids.length;
     if (!ids.length) {
-      if (skipped) toast.info("Only just-arrived tickets are left — clear those individually.");
+      if (skipped)
+        toast.info(
+          "Only just-arrived tickets are left — clear those individually.",
+        );
       return;
     }
     if (
@@ -973,7 +1135,8 @@ function KDS() {
         description: skipped
           ? `${skipped} just arrived and will be left on the board.`
           : "Only the tickets currently visible in this station will be changed.",
-        confirmLabel: status === "completed" ? "Complete tickets" : "Mark ready",
+        confirmLabel:
+          status === "completed" ? "Complete tickets" : "Mark ready",
         destructive: false,
       }))
     )
@@ -983,14 +1146,20 @@ function KDS() {
       const results = await Promise.allSettled(
         ids.map((id) => update({ data: { order_id: id, status } })),
       );
-      const succeeded = ids.filter((_, index) => results[index]?.status === "fulfilled");
-      const failed = ids.filter((_, index) => results[index]?.status === "rejected");
+      const succeeded = ids.filter(
+        (_, index) => results[index]?.status === "fulfilled",
+      );
+      const failed = ids.filter(
+        (_, index) => results[index]?.status === "rejected",
+      );
       if (succeeded.length) {
         const changed = new Set(succeeded);
         setTickets((prev) =>
           status === "completed"
             ? prev.filter((ticket) => !changed.has(ticket.id))
-            : prev.map((ticket) => (changed.has(ticket.id) ? { ...ticket, status } : ticket)),
+            : prev.map((ticket) =>
+                changed.has(ticket.id) ? { ...ticket, status } : ticket,
+              ),
         );
         if (status === "completed") {
           for (const id of succeeded) clearedIds.current.set(id, Date.now());
@@ -1018,7 +1187,9 @@ function KDS() {
     setReassignFor(null);
     setMoveState((s) => ({ ...s, [t.id]: "saving" }));
     setTickets((prev) =>
-      prev.map((x) => (x.id === t.id ? { ...x, ...channelFields(next, x.source) } : x)),
+      prev.map((x) =>
+        x.id === t.id ? { ...x, ...channelFields(next, x.source) } : x,
+      ),
     );
     try {
       await setChannel({ data: { order_id: t.id, channel: next } });
@@ -1029,7 +1200,8 @@ function KDS() {
       toast.success(`#${t.order_number} moved to ${CHANNEL[next].label}`);
     } catch (e) {
       setTickets(previous);
-      const message = e instanceof Error ? e.message : "Could not move this ticket";
+      const message =
+        e instanceof Error ? e.message : "Could not move this ticket";
       console.error("[kds] move area failed", e);
       setMoveState((s) => ({ ...s, [t.id]: message }));
       toast.error(`Move failed: ${message}`);
@@ -1039,20 +1211,27 @@ function KDS() {
   async function markDineIn(id: string, current: string) {
     try {
       if (current === "dine_in") {
-        await setFulfil({ data: { order_id: id, type: "collection", table_number: null } });
+        await setFulfil({
+          data: { order_id: id, type: "collection", table_number: null },
+        });
         toast.success("Marked as pickup");
       } else {
         const table =
           (await askPrompt({
             title: "Mark order as dine in",
-            description: "Add the table number so the pass knows where to send it.",
+            description:
+              "Add the table number so the pass knows where to send it.",
             label: "Table number (optional)",
             placeholder: "e.g. 12",
             inputMode: "text",
             confirmLabel: "Mark dine in",
           })) ?? "";
         await setFulfil({
-          data: { order_id: id, type: "dine_in", table_number: table.trim() || null },
+          data: {
+            order_id: id,
+            type: "dine_in",
+            table_number: table.trim() || null,
+          },
         });
         toast.success("Marked as dine in");
       }
@@ -1096,17 +1275,26 @@ function KDS() {
   }, [linkDown]);
 
   if (user && !has("admin") && !has("staff"))
-    return <div className="p-10 text-center text-muted-foreground">Not authorised.</div>;
+    return (
+      <div className="p-10 text-center text-muted-foreground">
+        Not authorised.
+      </div>
+    );
 
   return (
-    <div className={`kds-phone-feed min-h-screen bg-secondary${tabletKds ? " kds-tablet" : ""}`}>
+    <div
+      className={`kds-phone-feed min-h-screen bg-secondary${tabletKds ? " kds-tablet" : ""}`}
+    >
       {!chromeHidden && (
         <div className="kds-adminnav min-[860px]:max-lg:hidden">
           <AdminNav />
         </div>
       )}
       {/* 10" tablet landscape: the tab bar is pinned to the top, so reserve its height */}
-      <div aria-hidden="true" className="kds-tabbar-spacer hidden h-14 min-[860px]:max-lg:block" />
+      <div
+        aria-hidden="true"
+        className="kds-tabbar-spacer hidden h-14 min-[860px]:max-lg:block"
+      />
       {linkDown && (
         <div
           role="alert"
@@ -1124,7 +1312,10 @@ function KDS() {
           </span>
         </div>
       )}
-      <ManualOrderDialog open={manualOpen} onClose={() => setManualOpen(false)} />
+      <ManualOrderDialog
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+      />
       <EditOrderDialog
         order={(() => {
           const t = tickets.find((x) => x.id === editId);
@@ -1143,7 +1334,11 @@ function KDS() {
                 delivery_notes: t.delivery_notes,
                 payment_method: t.payment_method,
                 payment_status: t.payment_status,
-                items: t.items.map((i) => ({ name: i.name, qty: i.qty, notes: i.notes })),
+                items: t.items.map((i) => ({
+                  name: i.name,
+                  qty: i.qty,
+                  notes: i.notes,
+                })),
               }
             : null;
         })()}
@@ -1188,18 +1383,14 @@ function KDS() {
             >
               <Plus className="h-3.5 w-3.5" /> Add
             </button>
-            <button
-              onClick={() => setAll("preparing", "ready")}
-              disabled={
-                bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing")
-              }
-              className="rounded-full bg-primary-foreground px-2.5 py-1 text-[11px] font-bold text-primary disabled:opacity-40"
-            >
-              All ready
-            </button>
+
             <button
               onClick={() => setAll("ready", "completed")}
-              disabled={bulking || !canCompleteOrders || !tickets.some((t) => t.status === "ready")}
+              disabled={
+                bulking ||
+                !canCompleteOrders ||
+                !tickets.some((t) => t.status === "ready")
+              }
               className="rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-40"
             >
               All complete
@@ -1220,9 +1411,13 @@ function KDS() {
             <h1 className="min-w-0 truncate font-display text-base font-bold sm:text-lg lg:text-2xl">
               <span className="kds-title-mobile lg:hidden">
                 KDS · {visibleTickets.length} active
-                <span className="ml-1 text-xs font-semibold opacity-70">{station}</span>
+                <span className="ml-1 text-xs font-semibold opacity-70">
+                  {station}
+                </span>
               </span>
-              <span className="kds-title-desktop hidden lg:inline">Kitchen Display · Cafe1</span>
+              <span className="kds-title-desktop hidden lg:inline">
+                Kitchen Display · Cafe1
+              </span>
             </h1>
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               <span className="hidden text-sm font-semibold opacity-80 sm:inline">
@@ -1230,7 +1425,9 @@ function KDS() {
               </span>
               <span
                 className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                  linkDown ? "bg-red-600 text-white" : "bg-emerald-500 text-black"
+                  linkDown
+                    ? "bg-red-600 text-white"
+                    : "bg-emerald-500 text-black"
                 }`}
                 title={
                   linkDown
@@ -1238,12 +1435,26 @@ function KDS() {
                     : "This display is connected and receiving orders."
                 }
               >
-                {linkDown ? <WifiOff className="h-3.5 w-3.5" /> : <Wifi className="h-3.5 w-3.5" />}
+                {linkDown ? (
+                  <WifiOff className="h-3.5 w-3.5" />
+                ) : (
+                  <Wifi className="h-3.5 w-3.5" />
+                )}
                 {linkDown ? "Offline" : "Online"}
               </span>
               <div className="kds-desktop-controls hidden flex-wrap items-center justify-end gap-2 lg:flex">
-                <KdsProviderHealthPill provider="deliveroo" signal={deliverooSignal} now={now} compact />
-                <KdsProviderHealthPill provider="just_eat" signal={justEatSignal} now={now} compact />
+                <KdsProviderHealthPill
+                  provider="deliveroo"
+                  signal={deliverooSignal}
+                  now={now}
+                  compact
+                />
+                <KdsProviderHealthPill
+                  provider="just_eat"
+                  signal={justEatSignal}
+                  now={now}
+                  compact
+                />
                 <SyncPill lastSync={lastSync} ok={syncOk} now={now} />
                 <AlertsToggle />
                 <WakeToggle />
@@ -1278,7 +1489,9 @@ function KDS() {
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold hover:bg-muted disabled:opacity-50"
                       title="Pull latest transactions from your SumUp terminal"
                     >
-                      <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+                      <RefreshCw
+                        className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`}
+                      />
                       {syncing ? "Syncing…" : "Sync SumUp POS"}
                     </button>
                     <a
@@ -1366,8 +1579,16 @@ function KDS() {
               >
                 {tabletKds ? "Desktop layout" : "Tablet layout"}
               </button>
-              <KdsProviderHealthPill provider="deliveroo" signal={deliverooSignal} now={now} />
-              <KdsProviderHealthPill provider="just_eat" signal={justEatSignal} now={now} />
+              <KdsProviderHealthPill
+                provider="deliveroo"
+                signal={deliverooSignal}
+                now={now}
+              />
+              <KdsProviderHealthPill
+                provider="just_eat"
+                signal={justEatSignal}
+                now={now}
+              />
             </div>
             {(deliverooSignal?.state === "stale" ||
               deliverooSignal?.state === "error" ||
@@ -1380,19 +1601,12 @@ function KDS() {
           </div>
           <div className="mx-auto hidden max-w-[110rem] flex-wrap items-center gap-2 px-3 pb-3 text-xs font-semibold sm:gap-3 sm:px-4 lg:flex">
             <button
-              onClick={() => setAll("preparing", "ready")}
-              disabled={
-                bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing")
-              }
-              className="rounded-full bg-primary-foreground px-3 py-1.5 text-xs font-bold text-primary hover:opacity-90 disabled:opacity-40"
-              title="Mark every preparing ticket as ready"
-            >
-              <span className="sm:hidden">All ready</span>
-              <span className="hidden sm:inline">Mark all ready</span>
-            </button>
-            <button
               onClick={() => setAll("ready", "completed")}
-              disabled={bulking || !canCompleteOrders || !tickets.some((t) => t.status === "ready")}
+              disabled={
+                bulking ||
+                !canCompleteOrders ||
+                !tickets.some((t) => t.status === "ready")
+              }
               className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
               title="Mark every ready ticket as complete"
             >
@@ -1437,14 +1651,18 @@ function KDS() {
                     onClick={() => setFeed(key)}
                     aria-pressed={on}
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black tracking-wide ${
-                      on ? "bg-primary-foreground text-primary" : "bg-primary-foreground/10"
+                      on
+                        ? "bg-primary-foreground text-primary"
+                        : "bg-primary-foreground/10"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     {label}
                     <span
                       className={`rounded-full px-1 text-[9px] leading-4 ${
-                        on ? "bg-primary text-primary-foreground" : "bg-primary-foreground/20"
+                        on
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-primary-foreground/20"
                       }`}
                     >
                       {count}
@@ -1454,7 +1672,10 @@ function KDS() {
               })}
             </div>
             <span className="mx-1 hidden h-4 w-px bg-primary-foreground/30 lg:block" />
-            <div className="flex flex-wrap items-center gap-1" aria-label="Kitchen station filter">
+            <div
+              className="flex flex-wrap items-center gap-1"
+              aria-label="Kitchen station filter"
+            >
               {STATIONS.map((value) => (
                 <button
                   key={value}
@@ -1475,16 +1696,16 @@ function KDS() {
             </div>
             <span className="mx-1 hidden h-4 w-px bg-primary-foreground/30 xl:block" />
             <span className="hidden items-center gap-1.5 xl:inline-flex">
-              <span className="h-3 w-3 rounded-full bg-blue-600 ring-2 ring-white/60" /> Cooked /
-              hot food
+              <span className="h-3 w-3 rounded-full bg-blue-600 ring-2 ring-white/60" />{" "}
+              Cooked / hot food
             </span>
             <span className="hidden items-center gap-1.5 xl:inline-flex">
-              <span className="h-3 w-3 rounded-full bg-amber-400 ring-2 ring-white/60" /> No cooking
-              (drinks &amp; cold)
+              <span className="h-3 w-3 rounded-full bg-amber-400 ring-2 ring-white/60" />{" "}
+              No cooking (drinks &amp; cold)
             </span>
             <span className="hidden items-center gap-1.5 xl:inline-flex">
-              <span className="h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white/60" /> Ready →
-              complete
+              <span className="h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white/60" />{" "}
+              Ready → complete
             </span>
           </div>
         </header>
@@ -1495,8 +1716,8 @@ function KDS() {
             role="status"
             className="col-span-full rounded-xl border-2 border-amber-500 bg-amber-50 px-4 py-2 text-center text-sm font-bold text-amber-900"
           >
-            Connection dropped — showing the last known board and retrying. Orders are not being
-            lost.
+            Connection dropped — showing the last known board and retrying.
+            Orders are not being lost.
           </div>
         )}
         {visibleTickets.map((t) => {
@@ -1506,7 +1727,10 @@ function KDS() {
           );
           const mins = Math.floor(elapsedSec / 60);
           const clock = `${mins}:${String(elapsedSec % 60).padStart(2, "0")}`;
-          const targetSeconds = Math.max(600, ...t.items.map((item) => item.prep_seconds ?? 0));
+          const targetSeconds = Math.max(
+            600,
+            ...t.items.map((item) => item.prep_seconds ?? 0),
+          );
           const hot = elapsedSec >= targetSeconds;
           const timerTone =
             elapsedSec >= targetSeconds * 2
@@ -1522,7 +1746,9 @@ function KDS() {
               ? "prep"
               : "none";
           const scheduledAt =
-            t.scheduled_for && t.schedule_mode !== "asap" ? new Date(t.scheduled_for) : null;
+            t.scheduled_for && t.schedule_mode !== "asap"
+              ? new Date(t.scheduled_for)
+              : null;
           const minsUntilDue = scheduledAt
             ? Math.round((scheduledAt.getTime() - now) / 60000)
             : null;
@@ -1534,7 +1760,9 @@ function KDS() {
             >
               {/* Area + cook state share one strip so the ticket stays short */}
               <div className="-mx-3 -mt-3 mb-1.5 grid grid-cols-2 overflow-hidden rounded-t-xl text-[10px] font-black uppercase tracking-[0.12em] sm:-mx-3 sm:-mt-3">
-                <span className={`truncate px-2 py-1 text-center ${channel.chip}`}>
+                <span
+                  className={`truncate px-2 py-1 text-center ${channel.chip}`}
+                >
                   {channel.label}
                 </span>
                 <span
@@ -1547,7 +1775,10 @@ function KDS() {
                 <div className="-mx-3 -mt-1.5 mb-2 bg-violet-700 px-3 py-1.5 text-center text-white sm:-mx-3">
                   <p className="font-display text-base font-black uppercase leading-none tracking-[0.14em]">
                     Later order · for{" "}
-                    {scheduledAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {scheduledAt.toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </p>
                   <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wide">
                     {minsUntilDue !== null && minsUntilDue > 0
@@ -1594,7 +1825,8 @@ function KDS() {
                   t.payment_status === "unpaid" ||
                   t.payment_status === "pending" ? (
                     <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide sm:px-1.5 sm:py-px sm:text-[9px] text-black">
-                      {t.payment_method === "account" || t.payment_status === "on_account"
+                      {t.payment_method === "account" ||
+                      t.payment_status === "on_account"
                         ? `Tab · Unpaid${t.company_name ? ` · ${t.company_name}` : ""}`
                         : "Unpaid"}
                     </span>
@@ -1605,7 +1837,8 @@ function KDS() {
                       {t.payment_method === "cash" ? "Cash" : "Card"}
                     </span>
                   )}
-                  {(t.payment_method === "account" || t.payment_status === "on_account") && (
+                  {(t.payment_method === "account" ||
+                    t.payment_status === "on_account") && (
                     <span className="flex items-center gap-1">
                       <button
                         type="button"
@@ -1633,16 +1866,17 @@ function KDS() {
                       </button>
                     </span>
                   )}
-                  {t.payment_method !== "account" && t.payment_status !== "on_account" && (
-                    <button
-                      type="button"
-                      onClick={() => void cancelTabTicket(t)}
-                      className="rounded-full border border-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide sm:px-1.5 sm:py-px sm:text-[9px] text-red-700 hover:bg-red-600 hover:text-white"
-                      title="Cancel this ticket and take it off the board"
-                    >
-                      Cancel
-                    </button>
-                  )}
+                  {t.payment_method !== "account" &&
+                    t.payment_status !== "on_account" && (
+                      <button
+                        type="button"
+                        onClick={() => void cancelTabTicket(t)}
+                        className="rounded-full border border-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide sm:px-1.5 sm:py-px sm:text-[9px] text-red-700 hover:bg-red-600 hover:text-white"
+                        title="Cancel this ticket and take it off the board"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   <span className="truncate text-[10px] font-semibold text-muted-foreground">
                     {new Date(t.created_at).toLocaleString([], {
                       weekday: "short",
@@ -1658,7 +1892,9 @@ function KDS() {
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setReassignFor(reassignFor === t.id ? null : t.id)}
+                    onClick={() =>
+                      setReassignFor(reassignFor === t.id ? null : t.id)
+                    }
                     className="flex min-h-9 items-center justify-center gap-1 rounded-full border border-border px-2 py-1 text-[11px] sm:min-h-0 sm:text-[10px] font-bold uppercase tracking-wide text-muted-foreground hover:border-primary hover:text-primary"
                     aria-expanded={reassignFor === t.id}
                     title="Move this ticket to a different area"
@@ -1722,12 +1958,18 @@ function KDS() {
                           : t.type === "delivery"
                             ? Bike
                             : ShoppingBag;
-                      return <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+                      return (
+                        <Icon
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                      );
                     })()}
                     <span className="truncate">
                       {t.source === "sumup_pos" && t.type === "collection"
                         ? "TAKEAWAY"
-                        : (TYPE_LABEL[t.type] ?? t.type.replace("_", " ").toUpperCase())}
+                        : (TYPE_LABEL[t.type] ??
+                          t.type.replace("_", " ").toUpperCase())}
                     </span>
                   </p>
                   <p className="shrink-0 text-[11px] font-black leading-none">
@@ -1735,14 +1977,18 @@ function KDS() {
                   </p>
                 </div>
                 {t.type === "dine_in" && t.table_number && (
-                  <p className="mt-0.5 text-[11px] font-bold">TABLE {t.table_number}</p>
+                  <p className="mt-0.5 text-[11px] font-bold">
+                    TABLE {t.table_number}
+                  </p>
                 )}
                 <button
                   onClick={() => markDineIn(t.id, t.type)}
                   className="kds-hide-tablet mt-1 rounded-full bg-black/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide hover:bg-black/25"
                   title="Switch this ticket between dine in and pickup"
                 >
-                  {t.type === "dine_in" ? "Change to pickup" : "Mark as dine in"}
+                  {t.type === "dine_in"
+                    ? "Change to pickup"
+                    : "Mark as dine in"}
                 </button>
               </div>
               <p className="mt-1.5 text-xs font-black uppercase tracking-wide text-foreground">
@@ -1757,12 +2003,34 @@ function KDS() {
                 <p
                   className={`kds-hide-tablet mt-1.5 rounded-lg px-2 py-1 text-center font-display text-sm font-black uppercase tracking-wide ${channel.chip}`}
                 >
-                  {t.pos_terminal === "public" ? "Public side" : `${t.pos_terminal} side`}
+                  {t.pos_terminal === "public"
+                    ? "Public side"
+                    : `${t.pos_terminal} side`}
                 </p>
               )}
+              <div className="my-2 flex flex-wrap gap-1 text-xs font-bold uppercase">
+                {(t.voucher_cents ?? 0) > 0 && (
+                  <span className="rounded bg-purple-900 px-2 py-1 text-white">
+                    Jury voucher · check meal deal
+                  </span>
+                )}
+                {t.payment_status === "on_account" && (
+                  <span className="rounded bg-slate-900 px-2 py-1 text-white">
+                    Tab
+                  </span>
+                )}
+                {t.source && (
+                  <span className="rounded bg-slate-100 px-2 py-1 text-slate-900">
+                    {["web", "website"].includes(t.source)
+                      ? "Café 1 website"
+                      : t.source.replaceAll("_", " ")}
+                  </span>
+                )}
+              </div>
               {t.source === "deliveroo" && (
                 <p className="mt-1.5 rounded-lg border border-[#00CCBC] bg-[#00CCBC]/10 px-2 py-1.5 text-[10px] font-black uppercase tracking-wide text-[#007e75]">
-                  Attach the Deliveroo receipt printed on the tablet to this order
+                  Attach the Deliveroo receipt printed on the tablet to this
+                  order
                 </p>
               )}
               <p className="mt-1 inline-block self-start rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] font-black tracking-widest text-white">
@@ -1772,7 +2040,9 @@ function KDS() {
                 (t.type === "delivery" || t.type === "dine_in") && (
                   <div className="mt-1.5 rounded-lg border-2 border-red-600 bg-red-50 p-1.5 text-red-900">
                     <p className="text-[9px] font-black uppercase tracking-widest">
-                      {t.type === "delivery" ? "Deliver to (court)" : "Serve at (court)"}
+                      {t.type === "delivery"
+                        ? "Deliver to (court)"
+                        : "Serve at (court)"}
                     </p>
                     <p className="font-display text-base font-black uppercase leading-tight">
                       {t.jury_room ?? t.court_location}
@@ -1781,7 +2051,10 @@ function KDS() {
                 )}
               {!t.jury_room &&
                 !t.court_location &&
-                (t.type === "delivery" || t.postcode || t.address_line1 || t.company_name) && (
+                (t.type === "delivery" ||
+                  t.postcode ||
+                  t.address_line1 ||
+                  t.company_name) && (
                   <div className="mt-1.5 rounded-lg border border-slate-900 bg-white p-1.5 text-xs">
                     <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">
                       Deliver to
@@ -1791,16 +2064,26 @@ function KDS() {
                         {t.postcode}
                       </p>
                     )}
-                    {t.company_name && <p className="mt-0.5 font-bold">{t.company_name}</p>}
-                    {t.address_line1 && <p className="font-semibold">{t.address_line1}</p>}
-                    {t.address_line2 && <p className="font-semibold">{t.address_line2}</p>}
-                    {t.city && <p className="text-muted-foreground">{t.city}</p>}
+                    {t.company_name && (
+                      <p className="mt-0.5 font-bold">{t.company_name}</p>
+                    )}
+                    {t.address_line1 && (
+                      <p className="font-semibold">{t.address_line1}</p>
+                    )}
+                    {t.address_line2 && (
+                      <p className="font-semibold">{t.address_line2}</p>
+                    )}
+                    {t.city && (
+                      <p className="text-muted-foreground">{t.city}</p>
+                    )}
                     {!t.postcode && !t.address_line1 && !t.company_name && (
                       <p className="font-bold text-red-600">
                         No address on this order — check the till
                       </p>
                     )}
-                    {t.customer_phone && <p className="mt-0.5 font-bold">☎ {t.customer_phone}</p>}
+                    {t.customer_phone && (
+                      <p className="mt-0.5 font-bold">☎ {t.customer_phone}</p>
+                    )}
                   </div>
                 )}
               {(t.delivery_notes || whenLabel(t) !== "ASAP") && (
@@ -1818,13 +2101,35 @@ function KDS() {
                     </span>
                     <ul className="mt-1 space-y-1.5">
                       {group.items.map((i) => (
-                        <li key={i.id} className="flex items-start gap-2 leading-tight">
-                          <span
-                            title={PREP_LABEL[i.prep ?? (i.cook ? "hot" : "none")]}
-                            className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${i.cook || i.prep === "hot" ? "bg-blue-600" : i.prep === "prep" ? "bg-emerald-500" : "bg-amber-400"}`}
-                          />
+                        <li
+                          key={i.id}
+                          className="flex items-start gap-2 leading-tight"
+                        >
+                          {t.status === "preparing" && (
+                            <button
+                              type="button"
+                              aria-label={`Check ${i.qty} × ${i.name}`}
+                              aria-pressed={keysFor(t).includes(lineKey(i))}
+                              onClick={() => toggleLine(t, i)}
+                              className="h-11 w-11 shrink-0 rounded-lg border-2 border-slate-500 bg-white text-xl text-slate-900 aria-pressed:border-green-800 aria-pressed:bg-green-800 aria-pressed:text-white"
+                            >
+                              {keysFor(t).includes(lineKey(i)) ? "✓" : "○"}
+                            </button>
+                          )}
                           <span className="min-w-0 flex-1 font-semibold">
-                            <span className="font-black text-primary">{i.qty}×</span> {i.name}
+                            <span
+                              className={`mr-1 inline-block rounded px-1.5 py-1 text-xs font-black ${i.prep === "hot" || i.cook ? "bg-orange-100 text-orange-950" : i.prep === "prep" ? "bg-cyan-100 text-cyan-950" : "bg-slate-100 text-slate-900"}`}
+                            >
+                              {i.cook
+                                ? "HOT"
+                                : i.prep === "prep"
+                                  ? "COLD"
+                                  : PREP_LABEL[i.prep ?? "none"]}
+                            </span>
+                            <span className="font-black text-primary">
+                              {i.qty}×
+                            </span>{" "}
+                            {i.name}
                             {station === "ALL" && i.station_code && (
                               <span className="ml-1 align-middle rounded bg-slate-200 px-1 py-px text-[10px] font-bold text-slate-700">
                                 {i.station_code}
@@ -1832,7 +2137,8 @@ function KDS() {
                             )}
                             {i.notes ? (
                               <span className="mt-1 block whitespace-pre-wrap break-words rounded-md border border-amber-400 bg-amber-100 px-2 py-1.5 text-[12px] font-bold leading-snug text-amber-950">
-                                <span className="font-black">ITEM NOTE:</span> {i.notes}
+                                <span className="font-black">ITEM NOTE:</span>{" "}
+                                {i.notes}
                               </span>
                             ) : null}
                           </span>
@@ -1859,7 +2165,11 @@ function KDS() {
                           ? "bg-primary text-primary-foreground shadow-sm"
                           : "border-2 border-slate-300 bg-white text-slate-700 hover:border-primary hover:text-primary"
                       }`}
-                      title={active ? "Tap to clear" : `I am preparing this order (${initials})`}
+                      title={
+                        active
+                          ? "Tap to clear"
+                          : `I am preparing this order (${initials})`
+                      }
                     >
                       {initials}
                     </button>
@@ -1874,16 +2184,19 @@ function KDS() {
                 )}
                 {canCompleteOrders && t.status === "preparing" && (
                   <button
+                    disabled={!allChecked(t.items, keysFor(t)) || linkDown}
                     onClick={() => set(t.id, "ready", { undoTo: "preparing" })}
-                    className={`h-10 min-w-[7rem] flex-1 rounded-full text-xs font-bold active:scale-[0.98] sm:h-8 ${cook ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-amber-400 text-amber-950 hover:bg-amber-500"}`}
+                    className={`disabled:opacity-50 h-10 min-w-[7rem] flex-1 rounded-full text-xs font-bold active:scale-[0.98] sm:h-8 ${cook ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-amber-400 text-amber-950 hover:bg-amber-500"}`}
                   >
-                    Mark ready
+                    {keysFor(t).length}/{t.items.length} · Mark ready
                   </button>
                 )}
                 {canCompleteOrders && t.status === "ready" && (
                   <>
                     <button
-                      onClick={() => set(t.id, "completed", { undoTo: "ready" })}
+                      onClick={() =>
+                        set(t.id, "completed", { undoTo: "ready" })
+                      }
                       className="h-10 min-w-[7rem] flex-1 rounded-full bg-emerald-600 text-xs font-bold text-white active:scale-[0.98] hover:bg-emerald-700 sm:h-8 sm:font-semibold"
                     >
                       Mark complete
@@ -1936,7 +2249,10 @@ function KDS() {
         })}
         {!visibleTickets.length && (
           <div className="col-span-full p-16 text-center text-muted-foreground">
-            <p>No active tickets for {station === "ALL" ? "the kitchen" : station}.</p>
+            <p>
+              No active tickets for{" "}
+              {station === "ALL" ? "the kitchen" : station}.
+            </p>
             {station !== "ALL" && tickets.length > 0 && (
               <button
                 type="button"
@@ -1946,8 +2262,8 @@ function KDS() {
                 }}
                 className="mt-4 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground"
               >
-                {tickets.length} ticket{tickets.length === 1 ? "" : "s"} hidden by this station —
-                show all
+                {tickets.length} ticket{tickets.length === 1 ? "" : "s"} hidden
+                by this station — show all
               </button>
             )}
           </div>
@@ -1965,7 +2281,9 @@ function KDS() {
       {sheet && (
         <div
           role="dialog"
-          aria-label={sheet === "stations" ? "Kitchen stations" : "Display tools"}
+          aria-label={
+            sheet === "stations" ? "Kitchen stations" : "Display tools"
+          }
           className="fixed inset-x-0 bottom-0 z-50 max-h-[75vh] overflow-y-auto rounded-t-3xl border-t border-border bg-card p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-card-foreground shadow-2xl lg:hidden"
         >
           <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-muted" />
@@ -2029,23 +2347,13 @@ function KDS() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => {
-                    setAll("preparing", "ready");
-                    setSheet(null);
-                  }}
-                  disabled={
-                    bulking || !canCompleteOrders || !tickets.some((t) => t.status === "preparing")
-                  }
-                  className="rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
-                >
-                  Mark all ready
-                </button>
-                <button
-                  onClick={() => {
                     setAll("ready", "completed");
                     setSheet(null);
                   }}
                   disabled={
-                    bulking || !canCompleteOrders || !tickets.some((t) => t.status === "ready")
+                    bulking ||
+                    !canCompleteOrders ||
+                    !tickets.some((t) => t.status === "ready")
                   }
                   className="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
                 >
@@ -2076,7 +2384,9 @@ function KDS() {
                 disabled={syncing}
                 className="flex w-full items-center gap-2 rounded-2xl bg-muted px-4 py-3 text-left text-sm font-semibold disabled:opacity-50"
               >
-                <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+                <RefreshCw
+                  className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`}
+                />
                 {syncing ? "Syncing…" : "Sync SumUp POS"}
               </button>
               <a
@@ -2204,12 +2514,17 @@ function FullscreenToggle() {
       type="button"
       onClick={() => {
         if (document.fullscreenElement) void document.exitFullscreen();
-        else void document.documentElement.requestFullscreen?.().catch(() => {});
+        else
+          void document.documentElement.requestFullscreen?.().catch(() => {});
       }}
       className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-2 text-xs font-bold text-primary-foreground active:scale-[0.97]"
       title="Hide the browser address bar and use the whole screen"
     >
-      {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+      {full ? (
+        <Minimize2 className="h-4 w-4" />
+      ) : (
+        <Maximize2 className="h-4 w-4" />
+      )}
       {full ? "Exit full screen" : "Full screen"}
     </button>
   );
@@ -2226,13 +2541,21 @@ function SyncPill({
   now: number;
   compact?: boolean;
 }) {
-  const secs = lastSync ? Math.max(0, Math.round((now - lastSync) / 1000)) : null;
+  const secs = lastSync
+    ? Math.max(0, Math.round((now - lastSync) / 1000))
+    : null;
   const stale = secs === null || secs > 60 || !ok;
   const label =
-    secs === null ? "waiting…" : secs < 60 ? `${secs}s ago` : `${Math.floor(secs / 60)}m ago`;
+    secs === null
+      ? "waiting…"
+      : secs < 60
+        ? `${secs}s ago`
+        : `${Math.floor(secs / 60)}m ago`;
   return (
     <span
-      title={ok ? "Last successful SumUp POS sync" : "Last SumUp POS sync failed"}
+      title={
+        ok ? "Last successful SumUp POS sync" : "Last SumUp POS sync failed"
+      }
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold ${
         compact ? "text-[10px]" : "text-xs"
       } ${stale ? "bg-amber-500/90 text-white" : "bg-primary-foreground/10"}`}
@@ -2254,7 +2577,11 @@ function AlertsToggleInner() {
         className="flex items-center gap-1 rounded-full bg-primary-foreground/10 px-3 py-1.5 text-xs font-semibold hover:bg-primary-foreground/20"
         title={perm === "granted" ? "Alerts on" : "Enable alerts"}
       >
-        {perm === "granted" ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+        {perm === "granted" ? (
+          <Bell className="h-4 w-4" />
+        ) : (
+          <BellOff className="h-4 w-4" />
+        )}
         <span>
           {perm === "granted"
             ? "Alerts on"

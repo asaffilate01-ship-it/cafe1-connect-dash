@@ -1,24 +1,38 @@
+import { callOperationsRpc } from "./ops-rpc";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireTabOperator } from "./tab-authorization.server";
 /** Public: verify a tab access code — returns account id + name, or null. */
 export const verifyTabCode = createServerFn({ method: "POST" })
-  .validator((d: unknown) => z.object({ code: z.string().min(3).max(40) }).parse(d))
+  .validator((d: unknown) =>
+    z.object({ code: z.string().min(3).max(40) }).parse(d),
+  )
   .handler(async ({ data }) => {
-    const { checkThrottle, recordAttempt, requestIdentity } = await import("./rate-limit.server");
+    const { checkThrottle, recordAttempt, requestIdentity } =
+      await import("./rate-limit.server");
     const identity = requestIdentity();
     const gate = await checkThrottle("account", identity);
     if (!gate.allowed) return { ok: false as const, message: gate.message };
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin.rpc("verify_account_code", {
-      _code: data.code.trim(),
-    });
+    const { supabaseAdmin } =
+      await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin.rpc(
+      "verify_account_code",
+      {
+        _code: data.code.trim(),
+      },
+    );
     if (error) throw new Error(error.message);
     const row = (rows ?? [])[0];
     await recordAttempt("account", identity, Boolean(row));
     if (!row) return { ok: false as const };
+    const judicialUntil = await callOperationsRpc<string | null>(
+      supabaseAdmin,
+      "cafe1_judicial_until",
+      { _account: row.id },
+    );
     return {
+      judicialUntil,
       ok: true as const,
       account_id: row.id,
       name: row.name,
@@ -44,14 +58,14 @@ async function codeHash(code: string): Promise<string> {
 
 async function requireAdmin(
   context: {
-  userId: string;
-  claims: unknown;
-  supabase: {
-    rpc: (
-      name: "has_role",
-      args: { _user_id: string; _role: "admin" },
-    ) => PromiseLike<{ data: unknown }>;
-  };
+    userId: string;
+    claims: unknown;
+    supabase: {
+      rpc: (
+        name: "has_role",
+        args: { _user_id: string; _role: "admin" },
+      ) => PromiseLike<{ data: unknown }>;
+    };
   },
   options: { mfa?: boolean } = {},
 ) {
@@ -89,7 +103,8 @@ export const listAccounts = createServerFn({ method: "GET" })
       if (o.payment_status === "on_account" && o.account_id)
         bal.set(
           o.account_id,
-          (bal.get(o.account_id) ?? 0) + Math.max(0, o.total_cents - o.refunded_cents),
+          (bal.get(o.account_id) ?? 0) +
+            Math.max(0, o.total_cents - o.refunded_cents),
         );
     }
     for (const p of payments ?? []) {
@@ -108,6 +123,7 @@ export const createAccount = createServerFn({ method: "POST" })
     z
       .object({
         name: z.string().min(1).max(120),
+        judicial_until: z.string().date().optional(),
         contact_name: z.string().max(120).optional(),
         contact_email: z.string().email().optional().or(z.literal("")),
         contact_phone: z.string().max(30).optional(),
@@ -125,6 +141,9 @@ export const createAccount = createServerFn({ method: "POST" })
         .from("accounts")
         .insert({
           name: data.name,
+          ...(data.judicial_until
+            ? { judicial_until: data.judicial_until }
+            : {}),
           contact_name: data.contact_name || null,
           contact_email: data.contact_email || null,
           contact_phone: data.contact_phone || null,
@@ -137,7 +156,8 @@ export const createAccount = createServerFn({ method: "POST" })
         )
         .single();
       if (!error) return { ...row, access_code: code };
-      if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
+      if (!/duplicate|unique/i.test(error.message))
+        throw new Error(error.message);
     }
     throw new Error("Could not generate a unique access code, try again.");
   });
@@ -148,20 +168,32 @@ export const createAccount = createServerFn({ method: "POST" })
  */
 export const quickAddAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => z.object({ name: z.string().min(2).max(120) }).parse(d))
+  .validator((d: unknown) =>
+    z.object({ name: z.string().min(2).max(120) }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     // Quick-add during a manual/KDS order is a low-risk, high-frequency counter
     // action, so any signed-in operator (kitchen staff or manager) may do it
     // without step-up MFA. The RPC re-checks the operator role server-side.
     const [{ data: isAdmin }, { data: isStaff }] = await Promise.all([
-      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
-      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "staff" }),
+      context.supabase.rpc("has_role", {
+        _user_id: context.userId,
+        _role: "admin",
+      }),
+      context.supabase.rpc("has_role", {
+        _user_id: context.userId,
+        _role: "staff",
+      }),
     ]);
-    if (!isAdmin && !isStaff) throw new Error("Kitchen or manager access required");
+    if (!isAdmin && !isStaff)
+      throw new Error("Kitchen or manager access required");
     const name = data.name.trim();
-    const { data: rows, error } = await context.supabase.rpc("cafe1_quick_add_account", {
-      _name: name,
-    });
+    const { data: rows, error } = await context.supabase.rpc(
+      "cafe1_quick_add_account",
+      {
+        _name: name,
+      },
+    );
     if (error) throw new Error(error.message);
     const row = rows?.[0];
     if (!row) throw new Error("Could not create the account, try again.");
@@ -183,7 +215,10 @@ export const updateAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
     const { id, ...patch } = data;
-    const { error } = await context.supabase.from("accounts").update(patch).eq("id", id);
+    const { error } = await context.supabase
+      .from("accounts")
+      .update(patch)
+      .eq("id", id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -200,14 +235,17 @@ export const regenerateAccountCode = createServerFn({ method: "POST" })
         .update({ access_code_hash: await codeHash(code) })
         .eq("id", data.id);
       if (!error) return { code };
-      if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
+      if (!/duplicate|unique/i.test(error.message))
+        throw new Error(error.message);
     }
     throw new Error("Could not generate a unique code, try again.");
   });
 
 export const getAccountStatement = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => z.object({ account_id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) =>
+    z.object({ account_id: z.string().uuid() }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     await requireTabOperator(context);
     const { data: account, error: aErr } = await context.supabase
@@ -242,7 +280,12 @@ export const getAccountStatement = createServerFn({ method: "GET" })
       .eq("account_id", data.account_id)
       .order("created_at", { ascending: false });
     if (pErr) throw new Error(pErr.message);
-    return { account, orders: orders ?? [], items: items ?? [], payments: payments ?? [] };
+    return {
+      account,
+      orders: orders ?? [],
+      items: items ?? [],
+      payments: payments ?? [],
+    };
   });
 
 /** Record a part-payment (or full payment) against a house account. */
@@ -253,7 +296,9 @@ export const recordAccountPayment = createServerFn({ method: "POST" })
       .object({
         account_id: z.string().uuid(),
         amount_cents: z.number().int().positive(),
-        method: z.enum(["cash", "card", "bank_transfer", "other"]).default("bank_transfer"),
+        method: z
+          .enum(["cash", "card", "bank_transfer", "other"])
+          .default("bank_transfer"),
         reference: z.string().max(120).optional(),
         note: z.string().max(300).optional(),
       })
@@ -261,13 +306,16 @@ export const recordAccountPayment = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
-    const { data: result, error } = await context.supabase.rpc("cafe1_record_tab_payment", {
-      _account_id: data.account_id,
-      _amount_cents: data.amount_cents,
-      _method: data.method,
-      _reference: data.reference || undefined,
-      _note: data.note || undefined,
-    });
+    const { data: result, error } = await context.supabase.rpc(
+      "cafe1_record_tab_payment",
+      {
+        _account_id: data.account_id,
+        _amount_cents: data.amount_cents,
+        _method: data.method,
+        _reference: data.reference || undefined,
+        _note: data.note || undefined,
+      },
+    );
     if (error) throw new Error(error.message);
     return result as {
       payment_id: string;
@@ -285,7 +333,10 @@ export const deleteAccountPayment = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
-    const { error } = await context.supabase.from("account_payments").delete().eq("id", data.id);
+    const { error } = await context.supabase
+      .from("account_payments")
+      .delete()
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -314,8 +365,10 @@ export const listTabOrders = createServerFn({ method: "GET" })
       .or("account_id.not.is.null,payment_method.eq.account")
       .order("created_at", { ascending: false })
       .limit(400);
-    if (data.status === "unpaid") query = query.eq("payment_status", "on_account");
-    if (data.status === "paid") query = query.neq("payment_status", "on_account");
+    if (data.status === "unpaid")
+      query = query.eq("payment_status", "on_account");
+    if (data.status === "paid")
+      query = query.neq("payment_status", "on_account");
     const { data: orders, error } = await query;
     if (error) throw new Error(error.message);
 
@@ -325,15 +378,27 @@ export const listTabOrders = createServerFn({ method: "GET" })
           .from("order_items")
           .select("order_id,name,qty,unit_price_cents,notes")
           .in("order_id", ids)
-      : { data: [] as { order_id: string; name: string; qty: number; unit_price_cents: number; notes: string | null }[] };
-    const { data: accounts } = await context.supabase.from("accounts").select("id,name");
+      : {
+          data: [] as {
+            order_id: string;
+            name: string;
+            qty: number;
+            unit_price_cents: number;
+            notes: string | null;
+          }[],
+        };
+    const { data: accounts } = await context.supabase
+      .from("accounts")
+      .select("id,name");
     const nameById = new Map((accounts ?? []).map((a) => [a.id, a.name]));
 
     const term = (data.q ?? "").trim().toLowerCase();
     const rows = (orders ?? [])
       .map((o) => ({
         ...o,
-        account_name: o.account_id ? (nameById.get(o.account_id) ?? null) : null,
+        account_name: o.account_id
+          ? (nameById.get(o.account_id) ?? null)
+          : null,
         due_cents: Math.max(0, o.total_cents - o.refunded_cents),
         items: (items ?? []).filter((i) => i.order_id === o.id),
       }))

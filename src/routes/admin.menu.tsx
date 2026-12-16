@@ -27,7 +27,8 @@ export const Route = createFileRoute("/admin/menu")({
       { title: "Menu manager — Cafe1" },
       {
         name: "description",
-        content: "Manage Cafe1 menu categories, items, modifiers, prices and images.",
+        content:
+          "Manage Cafe1 menu categories, items, modifiers, prices and images.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -90,7 +91,9 @@ function MenuManager() {
 
 function downloadCsv(filename: string, csv: string) {
   // BOM keeps £ signs and accents intact when SumUp/Excel reads the file.
-  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+  const url = URL.createObjectURL(
+    new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+  );
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
@@ -155,7 +158,8 @@ function MenuManagerInner() {
   );
 
   useEffect(() => {
-    if (!loading && !user) navigate({ to: "/admin/login", search: { next: "/admin/menu" } });
+    if (!loading && !user)
+      navigate({ to: "/admin/login", search: { next: "/admin/menu" } });
   }, [loading, user, navigate]);
 
   const refresh = useCallback(async () => {
@@ -174,7 +178,8 @@ function MenuManagerInner() {
     if (user && !rolesLoading && canManage) void refresh();
   }, [refresh, user, rolesLoading, canManage]);
 
-  if (loading || rolesLoading) return <div className="p-8 text-muted-foreground">Loading…</div>;
+  if (loading || rolesLoading)
+    return <div className="p-8 text-muted-foreground">Loading…</div>;
   if (!canManage) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
@@ -191,7 +196,11 @@ function MenuManagerInner() {
 
   const cat = cats.find((c) => c.id === selectedCat) ?? null;
   const catItems = items.filter((i) => i.category_id === selectedCat);
-  const catMods = mods.filter((m) => m.category_id === selectedCat || catItems.some((item) => item.id === m.item_id));
+  const catMods = mods.filter(
+    (m) =>
+      m.category_id === selectedCat ||
+      catItems.some((item) => item.id === m.item_id),
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -307,7 +316,9 @@ function MenuManagerInner() {
                   className={`min-w-0 flex-1 rounded-lg px-2 py-2 text-left text-sm transition ${selectedCat === c.id ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}
                 >
                   <span className="font-medium">{c.name}</span>
-                  {!c.active && <span className="ml-2 text-xs opacity-70">(hidden)</span>}
+                  {!c.active && (
+                    <span className="ml-2 text-xs opacity-70">(hidden)</span>
+                  )}
                 </button>
                 <span className="flex shrink-0 flex-col">
                   <button
@@ -373,7 +384,16 @@ function MenuManagerInner() {
                   <p className="text-sm text-muted-foreground">No items yet.</p>
                 )}
                 {catItems.map((it) => (
-                  <ItemRow key={it.id} it={it} mods={catMods.filter((m) => m.item_id === it.id || (!m.item_id && m.category_id === it.category_id))} onChanged={refresh} />
+                  <ItemRow
+                    key={it.id}
+                    it={it}
+                    mods={catMods.filter(
+                      (m) =>
+                        m.item_id === it.id ||
+                        (!m.item_id && m.category_id === it.category_id),
+                    )}
+                    onChanged={refresh}
+                  />
                 ))}
               </div>
             </section>
@@ -382,18 +402,22 @@ function MenuManagerInner() {
           {cat && (
             <section className="rounded-2xl border border-border bg-card p-5">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl font-bold">Modifiers / add-ons</h2>
+                <h2 className="font-display text-xl font-bold">
+                  Modifiers / add-ons
+                </h2>
                 <button
                   onClick={async () => {
                     const sort = (catMods.at(-1)?.sort_order ?? 0) + 10;
-                    const { error } = await supabase.from("menu_modifiers").insert({
-                      category_id: cat.id,
-                      name: "New modifier",
-                      price_cents: 0,
-                      sort_order: sort,
-                      active: true,
-                      is_veg: false,
-                    });
+                    const { error } = await supabase
+                      .from("menu_modifiers")
+                      .insert({
+                        category_id: cat.id,
+                        name: "New modifier",
+                        price_cents: 0,
+                        sort_order: sort,
+                        active: true,
+                        is_veg: false,
+                      });
                     if (error) return toast.error(error.message);
                     refresh();
                   }}
@@ -404,11 +428,19 @@ function MenuManagerInner() {
               </div>
               <div className="mt-4 space-y-2">
                 {catMods.length === 0 && (
-                  <p className="text-sm text-muted-foreground">No modifiers yet.</p>
+                  <p className="text-sm text-muted-foreground">
+                    No modifiers yet.
+                  </p>
                 )}
                 {catMods.map((m) => (
                   <div key={m.id}>
-                    {m.item_id && <p className="mb-1 text-xs font-semibold text-muted-foreground">Item: {catItems.find((item) => item.id === m.item_id)?.name ?? "Other item"}</p>}
+                    {m.item_id && (
+                      <p className="mb-1 text-xs font-semibold text-muted-foreground">
+                        Item:{" "}
+                        {catItems.find((item) => item.id === m.item_id)?.name ??
+                          "Other item"}
+                      </p>
+                    )}
                     <ModRow m={m} onChanged={refresh} />
                   </div>
                 ))}
@@ -451,7 +483,9 @@ function CategoryEditor({
           <input
             type="number"
             value={form.sort_order}
-            onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })}
+            onChange={(e) =>
+              setForm({ ...form, sort_order: Number(e.target.value) })
+            }
             className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2"
           />
         </label>
@@ -459,7 +493,9 @@ function CategoryEditor({
           <span className="text-muted-foreground">Description</span>
           <input
             value={form.description ?? ""}
-            onChange={(e) => setForm({ ...form, description: e.target.value || null })}
+            onChange={(e) =>
+              setForm({ ...form, description: e.target.value || null })
+            }
             className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2"
           />
         </label>
@@ -498,12 +534,16 @@ function CategoryEditor({
             if (
               !(await askConfirm({
                 title: `Delete ${cat.name}?`,
-                description: "This permanently removes the category and all of its menu items.",
+                description:
+                  "This permanently removes the category and all of its menu items.",
                 confirmLabel: "Delete category",
               }))
             )
               return;
-            const { error } = await supabase.from("menu_categories").delete().eq("id", cat.id);
+            const { error } = await supabase
+              .from("menu_categories")
+              .delete()
+              .eq("id", cat.id);
             if (error) return toast.error(error.message);
             toast.success("Deleted");
             onDeleted();
@@ -517,7 +557,15 @@ function CategoryEditor({
   );
 }
 
-function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: () => void }) {
+function ItemRow({
+  it,
+  mods,
+  onChanged,
+}: {
+  it: Item;
+  mods: Mod[];
+  onChanged: () => void;
+}) {
   const [form, setForm] = useState(it);
   const [priceText, setPriceText] = useState((it.price_cents / 100).toFixed(2));
   const [uploading, setUploading] = useState(false);
@@ -529,24 +577,45 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
   async function save(patch: Partial<Item>) {
     const next = { ...form, ...patch };
     setForm(next);
-    const { error } = await supabase.from("menu_items").update(patch).eq("id", it.id);
+    const { error } = await supabase
+      .from("menu_items")
+      .update(patch)
+      .eq("id", it.id);
     if (error) toast.error(error.message);
     else onChanged();
   }
 
   const [addingOptions, setAddingOptions] = useState(false);
   async function configureOptions(kind: "portion" | "deal") {
+    if (
+      kind === "portion" &&
+      /^(plain |regular )?(fries|chips)$/i.test(it.name.trim())
+    ) {
+      toast.error("Standard fries are sold in one size.");
+      return;
+    }
     if (addingOptions || it.active || it.price_cents <= 0 || form.active) {
-      toast.error("Save an approved price and hide the item before configuring options.");
+      toast.error(
+        "Save an approved price and hide the item before configuring options.",
+      );
       return;
     }
     const group = kind === "portion" ? "Portion" : "Included drink";
-    if (mods.some((m) => (m.group_name ?? "").trim().toLowerCase() === group.toLowerCase())) {
-      toast.error("This option group already exists. Edit its modifiers below.");
+    if (
+      mods.some(
+        (m) =>
+          (m.group_name ?? "").trim().toLowerCase() === group.toLowerCase(),
+      )
+    ) {
+      toast.error(
+        "This option group already exists. Edit its modifiers below.",
+      );
       return;
     }
     if (kind === "deal" && (it.price_cents > 600 || it.is_beverage)) {
-      toast.error("Use a food item priced at £6 or less for an included-drink meal deal.");
+      toast.error(
+        "Use a food item priced at £6 or less for an included-drink meal deal.",
+      );
       return;
     }
     setAddingOptions(true);
@@ -562,36 +631,53 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
         if (value == null) return;
         const raw = value.trim();
         const regular = Math.round(Number(raw) * 100);
-        if (!/^\d+(\.\d{1,2})?$/.test(raw) || !Number.isSafeInteger(regular) || regular < it.price_cents || regular > 100000) {
-          toast.error("Enter a valid Regular price at or above the saved Small price.");
+        if (
+          !/^\d+(\.\d{1,2})?$/.test(raw) ||
+          !Number.isSafeInteger(regular) ||
+          regular < it.price_cents ||
+          regular > 100000
+        ) {
+          toast.error(
+            "Enter a valid Regular price at or above the saved Small price.",
+          );
           return;
         }
         extra = regular - it.price_cents;
-      } else if (!(await askConfirm({
-        title: "Include water or squash?",
-        description: `Both drinks will be included at the saved meal price of ${money(it.price_cents)}. Confirm recipe costing, availability and allergen details before publishing.`,
-        confirmLabel: "Add included drinks",
-      }))) return;
-      const names = kind === "portion" ? ["Small", "Regular"] : ["Water", "Squash"];
-      const { error } = await supabase.from("menu_modifiers").insert(names.map((name, index) => ({
-        item_id: it.id,
-        name,
-        price_cents: index === 1 ? extra : 0,
-        sort_order: index + 1,
-        active: true,
-        is_veg: kind === "deal" || it.is_veg,
-        group_name: group,
-        group_type: "single",
-        required: true,
-        min_selections: 1,
-        max_selections: 1,
-        is_exclusive: true,
-      })));
+      } else if (
+        !(await askConfirm({
+          title: "Include water or squash?",
+          description: `Both drinks will be included at the saved meal price of ${money(it.price_cents)}. Confirm recipe costing, availability and allergen details before publishing.`,
+          confirmLabel: "Add included drinks",
+        }))
+      )
+        return;
+      const names =
+        kind === "portion" ? ["Small", "Regular"] : ["Water", "Squash"];
+      const { error } = await supabase.from("menu_modifiers").insert(
+        names.map((name, index) => ({
+          item_id: it.id,
+          name,
+          price_cents: index === 1 ? extra : 0,
+          sort_order: index + 1,
+          active: true,
+          is_veg: kind === "deal" || it.is_veg,
+          group_name: group,
+          group_type: "single",
+          required: true,
+          min_selections: 1,
+          max_selections: 1,
+          is_exclusive: true,
+        })),
+      );
       if (error) throw error;
-      toast.success("Options saved. Review the item before making it available.");
+      toast.success(
+        "Options saved. Review the item before making it available.",
+      );
       onChanged();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to save options.");
+      toast.error(
+        error instanceof Error ? error.message : "Unable to save options.",
+      );
     } finally {
       setAddingOptions(false);
     }
@@ -623,7 +709,11 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
       <div className="space-y-1">
         <label className="group relative grid h-24 w-24 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-muted text-muted-foreground">
           {form.image_url ? (
-            <img src={form.image_url} alt={form.name} className="h-full w-full object-cover" />
+            <img
+              src={form.image_url}
+              alt={form.name}
+              className="h-full w-full object-cover"
+            />
           ) : (
             <span className="flex flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-wide">
               <ImageIcon className="h-5 w-5" /> Add photo
@@ -732,7 +822,9 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
             min={0}
             step={30}
             value={form.prep_seconds ?? 0}
-            onChange={(e) => setForm({ ...form, prep_seconds: Number(e.target.value) })}
+            onChange={(e) =>
+              setForm({ ...form, prep_seconds: Number(e.target.value) })
+            }
             onBlur={() => {
               const value = Math.max(0, Math.round(form.prep_seconds || 0));
               if (value !== it.prep_seconds) void save({ prep_seconds: value });
@@ -748,7 +840,9 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
             defaultValue={(form.cost_cents / 100).toFixed(2)}
             onBlur={(e) => {
               const raw = e.target.value.trim();
-              const value = raw ? Math.max(0, Math.round(Number(raw) * 100)) : 0;
+              const value = raw
+                ? Math.max(0, Math.round(Number(raw) * 100))
+                : 0;
               if (Number.isFinite(value) && value !== it.cost_cents) {
                 void save({ cost_cents: value });
               }
@@ -780,7 +874,10 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
             })
           }
           onBlur={() => {
-            if (JSON.stringify(form.allergens ?? []) !== JSON.stringify(it.allergens ?? [])) {
+            if (
+              JSON.stringify(form.allergens ?? []) !==
+              JSON.stringify(it.allergens ?? [])
+            ) {
               void save({ allergens: form.allergens ?? [] });
             }
           }}
@@ -799,7 +896,10 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
             })
           }
           onBlur={() => {
-            if (JSON.stringify(form.dietary_tags ?? []) !== JSON.stringify(it.dietary_tags ?? [])) {
+            if (
+              JSON.stringify(form.dietary_tags ?? []) !==
+              JSON.stringify(it.dietary_tags ?? [])
+            ) {
               void save({ dietary_tags: form.dietary_tags ?? [] });
             }
           }}
@@ -808,9 +908,26 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
         />
         {!it.active && (
           <div className="flex flex-wrap gap-2 rounded-xl border border-border p-3 sm:col-span-2">
-            <button type="button" disabled={addingOptions} onClick={() => void configureOptions("portion")} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50">Configure Small / Regular</button>
-            <button type="button" disabled={addingOptions} onClick={() => void configureOptions("deal")} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50">Include water / squash</button>
-            <p className="w-full text-xs text-muted-foreground">Set a verified base price while hidden. Review modifiers, portions, allergens and stock before publishing.</p>
+            <button
+              type="button"
+              disabled={addingOptions}
+              onClick={() => void configureOptions("portion")}
+              className="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50"
+            >
+              Configure Small / Regular
+            </button>
+            <button
+              type="button"
+              disabled={addingOptions}
+              onClick={() => void configureOptions("deal")}
+              className="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50"
+            >
+              Include water / squash
+            </button>
+            <p className="w-full text-xs text-muted-foreground">
+              Set a verified base price while hidden. Review modifiers,
+              portions, allergens and stock before publishing.
+            </p>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground sm:col-span-2">
@@ -818,7 +935,12 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
             type="button"
             onClick={() => {
               const next = !form.active;
-              if (next && (it.price_cents <= 0 || it.name === "New item")) { toast.error("Save an approved name and price before publishing."); return; }
+              if (next && (it.price_cents <= 0 || it.name === "New item")) {
+                toast.error(
+                  "Save an approved name and price before publishing.",
+                );
+                return;
+              }
               setForm({ ...form, active: next });
               save({ active: next });
             }}
@@ -900,7 +1022,9 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
             />
             Beverage
           </label>
-          <span className="ml-auto font-semibold text-foreground">{money(form.price_cents)}</span>
+          <span className="ml-auto font-semibold text-foreground">
+            {money(form.price_cents)}
+          </span>
         </div>
       </div>
 
@@ -910,12 +1034,16 @@ function ItemRow({ it, mods, onChanged }: { it: Item; mods: Mod[]; onChanged: ()
             if (
               !(await askConfirm({
                 title: `Delete ${it.name}?`,
-                description: "This permanently removes the item from every menu.",
+                description:
+                  "This permanently removes the item from every menu.",
                 confirmLabel: "Delete item",
               }))
             )
               return;
-            const { error } = await supabase.from("menu_items").delete().eq("id", it.id);
+            const { error } = await supabase
+              .from("menu_items")
+              .delete()
+              .eq("id", it.id);
             if (error) return toast.error(error.message);
             onChanged();
           }}
@@ -939,7 +1067,10 @@ function ModRow({ m, onChanged }: { m: Mod; onChanged: () => void }) {
 
   async function save(patch: Partial<Mod>) {
     setForm({ ...form, ...patch });
-    const { error } = await supabase.from("menu_modifiers").update(patch).eq("id", m.id);
+    const { error } = await supabase
+      .from("menu_modifiers")
+      .update(patch)
+      .eq("id", m.id);
     if (error) toast.error(error.message);
     else onChanged();
   }
@@ -1041,12 +1172,16 @@ function ModRow({ m, onChanged }: { m: Mod; onChanged: () => void }) {
           if (
             !(await askConfirm({
               title: `Delete ${m.name}?`,
-              description: "This permanently removes the modifier from linked menu items.",
+              description:
+                "This permanently removes the modifier from linked menu items.",
               confirmLabel: "Delete modifier",
             }))
           )
             return;
-          const { error } = await supabase.from("menu_modifiers").delete().eq("id", m.id);
+          const { error } = await supabase
+            .from("menu_modifiers")
+            .delete()
+            .eq("id", m.id);
           if (error) return toast.error(error.message);
           onChanged();
         }}

@@ -1,3 +1,4 @@
+import { MealDeckFee } from "@/components/mealdeck-fee";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +23,10 @@ import { SiteSwitcher } from "@/components/site-switcher";
 import { useSites } from "@/hooks/use-sites";
 import { money } from "@/lib/format";
 import { askPrompt } from "@/lib/confirm";
-import { getInventoryDashboard, type InventoryItem } from "@/lib/inventory.functions";
+import {
+  getInventoryDashboard,
+  type InventoryItem,
+} from "@/lib/inventory.functions";
 import {
   EXPENSE_CATEGORIES,
   PAYMENT_METHODS,
@@ -43,7 +47,8 @@ export const Route = createFileRoute("/admin/reports")({
       { title: "Financials & KPIs — Cafe1" },
       {
         name: "description",
-        content: "Manager KPIs, P&L, expenses, stock purchases and SumUp reconciliation.",
+        content:
+          "Manager KPIs, P&L, expenses, stock purchases and SumUp reconciliation.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -56,7 +61,11 @@ export const Route = createFileRoute("/admin/reports")({
 });
 
 type Section = "overview" | "expenses" | "purchases" | "sumup";
-type PurchaseLine = { inventory_item_id: string; quantity: string; unit_cost: string };
+type PurchaseLine = {
+  inventory_item_id: string;
+  quantity: string;
+  unit_cost: string;
+};
 
 const CATEGORY_LABELS: Record<string, string> = {
   rent_rates: "Rent & rates",
@@ -105,7 +114,9 @@ function csvCell(value: unknown) {
 }
 function download(name: string, lines: Array<Array<unknown>>) {
   const csv = lines.map((row) => row.map(csvCell).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
+  const url = URL.createObjectURL(
+    new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }),
+  );
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -116,7 +127,13 @@ function download(name: string, lines: Array<Array<unknown>>) {
 }
 
 function FinancePage() {
-  const { sites, siteId, setSiteId, loading: sitesLoading, error: sitesError } = useSites();
+  const {
+    sites,
+    siteId,
+    setSiteId,
+    loading: sitesLoading,
+    error: sitesError,
+  } = useSites();
   const loadFinance = useServerFn(getFinanceDashboard);
   const loadInventory = useServerFn(getInventoryDashboard);
   const postExpense = useServerFn(saveExpense);
@@ -133,7 +150,7 @@ function FinancePage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   const fromDate = useMemo(() => startFor(days), [days]);
   const toDate = isoDate();
 
@@ -143,14 +160,18 @@ function FinancePage() {
     setLoading(true);
     try {
       const [finance, stock] = await Promise.all([
-        loadFinance({ data: { site_id: siteId, from_date: fromDate, to_date: toDate } }),
+        loadFinance({
+          data: { site_id: siteId, from_date: fromDate, to_date: toDate },
+        }),
         loadInventory({ data: { site_id: siteId } }),
       ]);
       setData(finance);
       setInventory(stock.items.filter((item) => item.active));
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load financials");
+      setError(
+        cause instanceof Error ? cause.message : "Could not load financials",
+      );
     } finally {
       setLoading(false);
     }
@@ -178,10 +199,14 @@ function FinancePage() {
       const rows = parseSumupExpenseCsv(await file.text());
       await run(async () => {
         const result = await postImport({ data: { site_id: siteId, rows } });
-        toast.info(`${result.imported} new · ${result.skipped} already imported`);
+        toast.info(
+          `${result.imported} new · ${result.skipped} already imported`,
+        );
       }, "SumUp expense report imported");
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Could not read the CSV");
+      toast.error(
+        cause instanceof Error ? cause.message : "Could not read the CSV",
+      );
     }
     if (fileInput.current) fileInput.current.value = "";
   }
@@ -189,7 +214,11 @@ function FinancePage() {
   function exportManagement() {
     if (!data) return;
     download(`cafe1-management-${fromDate}-${toDate}.csv`, [
-      ["Cafe1 management P&L", data.site?.legal_name ?? "", `${fromDate} to ${toDate}`],
+      [
+        "Cafe1 management P&L",
+        data.site?.legal_name ?? "",
+        `${fromDate} to ${toDate}`,
+      ],
       ["Metric", "GBP / value"],
       ["Sales income", (data.sales_income_cents / 100).toFixed(2)],
       ["Cost of goods sold", (data.cogs_cents / 100).toFixed(2)],
@@ -250,10 +279,13 @@ function FinancePage() {
               <BadgePoundSterling className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="font-display text-2xl font-bold sm:text-3xl">Financials & KPIs</h1>
+              <h1 className="font-display text-2xl font-bold sm:text-3xl">
+                Financials & KPIs
+              </h1>
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                Management P&amp;L, stock purchasing, expenses and SumUp reconciliation. Gross
-                amounts are used because Café 1 is not VAT registered.
+                Management P&amp;L, stock purchasing, expenses and SumUp
+                reconciliation. Gross amounts are used because Café 1 is not VAT
+                registered.
               </p>
             </div>
           </div>
@@ -272,13 +304,12 @@ function FinancePage() {
               className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-card"
               aria-label="Refresh"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw
+                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+              />
             </button>
           </div>
         </header>
-
-
-
 
         <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
           {(
@@ -305,7 +336,8 @@ function FinancePage() {
             <p className="font-semibold">Financial dashboard is not ready</p>
             <p className="mt-1">{error}</p>
             <p className="mt-2">
-              Apply the Phase 33 migration and sign in with manager authenticator MFA (AAL2).
+              Apply the Phase 33 migration and sign in with manager
+              authenticator MFA (AAL2).
             </p>
           </div>
         )}
@@ -315,7 +347,15 @@ function FinancePage() {
           </div>
         ) : null}
         {data && section === "overview" && (
-          <Overview data={data} days={days} setDays={setDays} exportCsv={exportManagement} />
+          <>
+            <MealDeckFee />
+            <Overview
+              data={data}
+              days={days}
+              setDays={setDays}
+              exportCsv={exportManagement}
+            />
+          </>
         )}
         {data && section === "expenses" && (
           <Expenses
@@ -346,8 +386,14 @@ function FinancePage() {
               subtitle="Pulls official SumUp payouts, deductions and processing fees. Repeating a sync updates existing references; it never duplicates fees."
             >
               <div className="grid gap-3 sm:grid-cols-3">
-                <Metric label="Paid out" value={money(data.sumup.paid_out_cents)} />
-                <Metric label="Deductions" value={money(data.sumup.deductions_cents)} />
+                <Metric
+                  label="Paid out"
+                  value={money(data.sumup.paid_out_cents)}
+                />
+                <Metric
+                  label="Deductions"
+                  value={money(data.sumup.deductions_cents)}
+                />
                 <Metric label="Fees" value={money(data.sumup.fees_cents)} />
               </div>
               <button
@@ -355,18 +401,27 @@ function FinancePage() {
                 onClick={() =>
                   void run(
                     () =>
-                      postSync({ data: { site_id: siteId, from_date: fromDate, to_date: toDate } }),
+                      postSync({
+                        data: {
+                          site_id: siteId,
+                          from_date: fromDate,
+                          to_date: toDate,
+                        },
+                      }),
                     "SumUp settlements and fees reconciled",
                   )
                 }
                 className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50"
               >
-                <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
+                <RefreshCw
+                  className={`h-4 w-4 ${busy ? "animate-spin" : ""}`}
+                />
                 Sync {days} days
               </button>
               <p className="mt-3 text-xs text-muted-foreground">
-                The SumUp API key needs <code>payouts.read</code>. Refund and chargeback deductions
-                are stored for settlement reconciliation, not double-posted as ordinary expenses.
+                The SumUp API key needs <code>payouts.read</code>. Refund and
+                chargeback deductions are stored for settlement reconciliation,
+                not double-posted as ordinary expenses.
               </p>
             </Panel>
             <Panel
@@ -376,7 +431,9 @@ function FinancePage() {
               <ol className="space-y-2 text-sm text-muted-foreground">
                 <li>1. SumUp Back Office → Transactions → Expenses.</li>
                 <li>2. Choose the period and select Export → CSV.</li>
-                <li>3. Import below. Identical rows are skipped automatically.</li>
+                <li>
+                  3. Import below. Identical rows are skipped automatically.
+                </li>
               </ol>
               <input
                 ref={fileInput}
@@ -397,9 +454,9 @@ function FinancePage() {
                 Choose SumUp expense CSV
               </button>
               <p className="mt-3 text-xs text-muted-foreground">
-                The CSV parser supports quoted descriptions, UK/ISO dates, VAT shown by SumUp,
-                payment method, operator and bill number. VAT is retained only as invoice
-                information and is not reclaimed.
+                The CSV parser supports quoted descriptions, UK/ISO dates, VAT
+                shown by SumUp, payment method, operator and bill number. VAT is
+                retained only as invoice information and is not reclaimed.
               </p>
             </Panel>
           </section>
@@ -446,7 +503,9 @@ function Panel({
   return (
     <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
       <h2 className="font-display text-lg font-bold">{title}</h2>
-      {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+      {subtitle && (
+        <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+      )}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -465,7 +524,9 @@ function Overview({
 }) {
   const max = Math.max(1, ...data.daily.map((row) => row.income_cents));
   const costCoverage = data.sold_lines
-    ? Math.round(((data.sold_lines - data.zero_cost_lines) * 100) / data.sold_lines)
+    ? Math.round(
+        ((data.sold_lines - data.zero_cost_lines) * 100) / data.sold_lines,
+      )
     : 100;
   return (
     <>
@@ -549,13 +610,18 @@ function Overview({
                 </span>
                 <div
                   className="w-full rounded-t-md bg-primary"
-                  style={{ height: `${Math.max(2, (row.income_cents / max) * 145)}px` }}
+                  style={{
+                    height: `${Math.max(2, (row.income_cents / max) * 145)}px`,
+                  }}
                 />
                 <span className="max-w-full truncate text-[9px] text-muted-foreground">
-                  {new Date(`${row.date}T12:00:00`).toLocaleDateString("en-GB", {
-                    weekday: "narrow",
-                    day: days > 7 ? undefined : "numeric",
-                  })}
+                  {new Date(`${row.date}T12:00:00`).toLocaleDateString(
+                    "en-GB",
+                    {
+                      weekday: "narrow",
+                      day: days > 7 ? undefined : "numeric",
+                    },
+                  )}
                 </span>
                 <span className="text-[9px] font-semibold text-destructive">
                   {row.expenses_cents ? `-${money(row.expenses_cents)}` : ""}
@@ -586,8 +652,8 @@ function Overview({
           </dl>
           {data.zero_cost_lines > 0 && (
             <p className="mt-3 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-800">
-              {data.zero_cost_lines} sold line(s) have no cost. Complete recipes or item costs
-              before relying on gross margin.
+              {data.zero_cost_lines} sold line(s) have no cost. Complete recipes
+              or item costs before relying on gross margin.
             </p>
           )}
         </Panel>
@@ -595,9 +661,19 @@ function Overview({
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Panel title="Income bridge">
           <dl className="space-y-2 text-sm">
-            <MoneyRow label="Customer income kept" value={data.customer_income_cents} />
-            <MoneyRow label="HMCTS voucher claims" value={data.voucher_income_cents} />
-            <MoneyRow label="Total sales income" value={data.sales_income_cents} strong />
+            <MoneyRow
+              label="Customer income kept"
+              value={data.customer_income_cents}
+            />
+            <MoneyRow
+              label="HMCTS voucher claims"
+              value={data.voucher_income_cents}
+            />
+            <MoneyRow
+              label="Total sales income"
+              value={data.sales_income_cents}
+              strong
+            />
             <MoneyRow label="Refunds" value={-data.refunds_cents} />
             <MoneyRow label="Discounts given" value={-data.discounts_cents} />
           </dl>
@@ -606,26 +682,37 @@ function Overview({
           {data.expense_categories.length ? (
             <div className="space-y-2">
               {data.expense_categories.map((row) => (
-                <div key={row.category} className="flex items-center justify-between text-sm">
+                <div
+                  key={row.category}
+                  className="flex items-center justify-between text-sm"
+                >
                   <span>
                     {CATEGORY_LABELS[row.category] ?? row.category}{" "}
-                    <span className="text-xs text-muted-foreground">×{row.count}</span>
+                    <span className="text-xs text-muted-foreground">
+                      ×{row.count}
+                    </span>
                   </span>
-                  <span className="font-semibold">{money(row.amount_cents)}</span>
+                  <span className="font-semibold">
+                    {money(row.amount_cents)}
+                  </span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">No posted expenses in this period.</p>
+            <p className="text-sm text-muted-foreground">
+              No posted expenses in this period.
+            </p>
           )}
         </Panel>
       </div>
       <p className="mt-4 rounded-2xl border border-border bg-secondary/50 p-4 text-xs text-muted-foreground">
-        <strong>Accounting scope:</strong> this is an operational management P&amp;L, not statutory
-        accounts or a tax return. Income includes customer consideration plus valid HMCTS voucher
-        claims. Stock receipts increase inventory and flow into cost of goods when items sell; they
-        are not also posted as operating expenses. Payroll, depreciation, accruals and corporation
-        tax are included only when entered or handled by your accountant.
+        <strong>Accounting scope:</strong> this is an operational management
+        P&amp;L, not statutory accounts or a tax return. Income includes
+        customer consideration plus valid HMCTS voucher claims. Stock receipts
+        increase inventory and flow into cost of goods when items sell; they are
+        not also posted as operating expenses. Payroll, depreciation, accruals
+        and corporation tax are included only when entered or handled by your
+        accountant.
       </p>
     </>
   );
@@ -694,7 +781,8 @@ function Expenses({
             description: form.description,
             amount_cents: poundsToPence(form.amount),
             tax_included_cents: poundsToPence(form.tax),
-            payment_method: form.payment_method as (typeof PAYMENT_METHODS)[number],
+            payment_method:
+              form.payment_method as (typeof PAYMENT_METHODS)[number],
             invoice_reference: form.invoice_reference,
             receipt_reference: form.receipt_reference,
             notes: form.notes,
@@ -724,7 +812,9 @@ function Expenses({
               required
               type="date"
               value={form.expense_date}
-              onChange={(e) => setForm({ ...form, expense_date: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, expense_date: e.target.value })
+              }
             />
           </Field>
           <Field label="Category">
@@ -742,7 +832,9 @@ function Expenses({
           <Field label="Supplier (optional)">
             <select
               value={form.supplier_id}
-              onChange={(e) => setForm({ ...form, supplier_id: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, supplier_id: e.target.value })
+              }
             >
               <option value="">No supplier</option>
               {data.suppliers.map((s) => (
@@ -757,7 +849,9 @@ function Expenses({
               required
               minLength={2}
               value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
               placeholder="What was purchased?"
             />
           </Field>
@@ -783,7 +877,9 @@ function Expenses({
           <Field label="Payment method">
             <select
               value={form.payment_method}
-              onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, payment_method: e.target.value })
+              }
             >
               {PAYMENT_METHODS.map((value) => (
                 <option key={value} value={value}>
@@ -796,13 +892,17 @@ function Expenses({
             <Field label="Invoice">
               <input
                 value={form.invoice_reference}
-                onChange={(e) => setForm({ ...form, invoice_reference: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, invoice_reference: e.target.value })
+                }
               />
             </Field>
             <Field label="Receipt reference">
               <input
                 value={form.receipt_reference}
-                onChange={(e) => setForm({ ...form, receipt_reference: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, receipt_reference: e.target.value })
+                }
               />
             </Field>
           </div>
@@ -850,18 +950,26 @@ function Expenses({
               {data.recent_expenses.map((row) => (
                 <tr key={row.id} className="border-t border-border">
                   <td className="py-3">
-                    {new Date(`${row.expense_date}T12:00:00`).toLocaleDateString("en-GB")}
+                    {new Date(
+                      `${row.expense_date}T12:00:00`,
+                    ).toLocaleDateString("en-GB")}
                   </td>
                   <td>
                     <p className="font-semibold">{row.description}</p>
                     <p className="text-xs text-muted-foreground">
                       {row.supplier_name || row.source}
-                      {row.invoice_reference ? ` · ${row.invoice_reference}` : ""}
+                      {row.invoice_reference
+                        ? ` · ${row.invoice_reference}`
+                        : ""}
                     </p>
                   </td>
                   <td>{CATEGORY_LABELS[row.category] ?? row.category}</td>
-                  <td>{PAYMENT_LABELS[row.payment_method] ?? row.payment_method}</td>
-                  <td className="text-right font-semibold">{money(row.amount_cents)}</td>
+                  <td>
+                    {PAYMENT_LABELS[row.payment_method] ?? row.payment_method}
+                  </td>
+                  <td className="text-right font-semibold">
+                    {money(row.amount_cents)}
+                  </td>
                   <td className="text-right">
                     <button
                       aria-label="Void expense"
@@ -876,7 +984,10 @@ function Expenses({
                           });
                           if (reason)
                             await run(
-                              () => postVoid({ data: { expense_id: row.id, reason } }),
+                              () =>
+                                postVoid({
+                                  data: { expense_id: row.id, reason },
+                                }),
                               "Expense voided",
                             );
                         })()
@@ -942,12 +1053,19 @@ function Purchases({
     { inventory_item_id: "", quantity: "", unit_cost: "" },
   ]);
   const estimated =
-    lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unit_cost || 0), 0) +
+    lines.reduce(
+      (sum, line) =>
+        sum + Number(line.quantity || 0) * Number(line.unit_cost || 0),
+      0,
+    ) +
     Number(form.delivery_cost || 0) -
     Number(form.discount || 0);
   async function addSupplier(event: React.FormEvent) {
     event.preventDefault();
-    await run(() => postSupplier({ data: { site_id: siteId, ...supplier } }), "Supplier saved");
+    await run(
+      () => postSupplier({ data: { site_id: siteId, ...supplier } }),
+      "Supplier saved",
+    );
     setSupplier({
       name: "",
       contact_name: "",
@@ -971,7 +1089,8 @@ function Purchases({
             invoice_date: form.invoice_date,
             delivery_cost_cents: poundsToPence(form.delivery_cost),
             discount_cents: poundsToPence(form.discount),
-            payment_method: form.payment_method as (typeof PAYMENT_METHODS)[number],
+            payment_method:
+              form.payment_method as (typeof PAYMENT_METHODS)[number],
             payment_status: form.payment_status as "paid" | "unpaid",
             note: form.note,
             lines: lines.map((line) => ({
@@ -1018,20 +1137,29 @@ function Purchases({
               <input
                 required
                 value={supplier.name}
-                onChange={(e) => setSupplier({ ...supplier, name: e.target.value })}
+                onChange={(e) =>
+                  setSupplier({ ...supplier, name: e.target.value })
+                }
               />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="Contact">
                 <input
                   value={supplier.contact_name}
-                  onChange={(e) => setSupplier({ ...supplier, contact_name: e.target.value })}
+                  onChange={(e) =>
+                    setSupplier({ ...supplier, contact_name: e.target.value })
+                  }
                 />
               </Field>
               <Field label="Account ref">
                 <input
                   value={supplier.account_reference}
-                  onChange={(e) => setSupplier({ ...supplier, account_reference: e.target.value })}
+                  onChange={(e) =>
+                    setSupplier({
+                      ...supplier,
+                      account_reference: e.target.value,
+                    })
+                  }
                 />
               </Field>
             </div>
@@ -1040,13 +1168,17 @@ function Purchases({
                 <input
                   type="email"
                   value={supplier.email}
-                  onChange={(e) => setSupplier({ ...supplier, email: e.target.value })}
+                  onChange={(e) =>
+                    setSupplier({ ...supplier, email: e.target.value })
+                  }
                 />
               </Field>
               <Field label="Phone">
                 <input
                   value={supplier.phone}
-                  onChange={(e) => setSupplier({ ...supplier, phone: e.target.value })}
+                  onChange={(e) =>
+                    setSupplier({ ...supplier, phone: e.target.value })
+                  }
                 />
               </Field>
             </div>
@@ -1063,7 +1195,9 @@ function Purchases({
             <select
               required
               value={form.supplier_id}
-              onChange={(e) => setForm({ ...form, supplier_id: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, supplier_id: e.target.value })
+              }
             >
               <option value="">Choose supplier</option>
               {data.suppliers.map((s) => (
@@ -1077,7 +1211,9 @@ function Purchases({
             <Field label="Invoice number">
               <input
                 value={form.invoice_number}
-                onChange={(e) => setForm({ ...form, invoice_number: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, invoice_number: e.target.value })
+                }
               />
             </Field>
             <Field label="Invoice date">
@@ -1085,7 +1221,9 @@ function Purchases({
                 required
                 type="date"
                 value={form.invoice_date}
-                onChange={(e) => setForm({ ...form, invoice_date: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, invoice_date: e.target.value })
+                }
               />
             </Field>
           </div>
@@ -1094,7 +1232,10 @@ function Purchases({
               Stock lines
             </p>
             {lines.map((line, index) => (
-              <div key={index} className="grid grid-cols-[minmax(0,1fr)_72px_90px_36px] gap-1.5">
+              <div
+                key={index}
+                className="grid grid-cols-[minmax(0,1fr)_72px_90px_36px] gap-1.5"
+              >
                 <select
                   required
                   aria-label={`Stock item ${index + 1}`}
@@ -1102,7 +1243,9 @@ function Purchases({
                   onChange={(e) =>
                     setLines(
                       lines.map((v, i) =>
-                        i === index ? { ...v, inventory_item_id: e.target.value } : v,
+                        i === index
+                          ? { ...v, inventory_item_id: e.target.value }
+                          : v,
                       ),
                     )
                   }
@@ -1122,7 +1265,9 @@ function Purchases({
                   value={line.quantity}
                   onChange={(e) =>
                     setLines(
-                      lines.map((v, i) => (i === index ? { ...v, quantity: e.target.value } : v)),
+                      lines.map((v, i) =>
+                        i === index ? { ...v, quantity: e.target.value } : v,
+                      ),
                     )
                   }
                 />
@@ -1134,7 +1279,9 @@ function Purchases({
                   value={line.unit_cost}
                   onChange={(e) =>
                     setLines(
-                      lines.map((v, i) => (i === index ? { ...v, unit_cost: e.target.value } : v)),
+                      lines.map((v, i) =>
+                        i === index ? { ...v, unit_cost: e.target.value } : v,
+                      ),
                     )
                   }
                 />
@@ -1152,7 +1299,10 @@ function Purchases({
             <button
               type="button"
               onClick={() =>
-                setLines([...lines, { inventory_item_id: "", quantity: "", unit_cost: "" }])
+                setLines([
+                  ...lines,
+                  { inventory_item_id: "", quantity: "", unit_cost: "" },
+                ])
               }
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary"
             >
@@ -1165,7 +1315,9 @@ function Purchases({
               <input
                 inputMode="decimal"
                 value={form.delivery_cost}
-                onChange={(e) => setForm({ ...form, delivery_cost: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, delivery_cost: e.target.value })
+                }
               />
             </Field>
             <Field label="Discount £">
@@ -1180,7 +1332,9 @@ function Purchases({
             <Field label="Payment method">
               <select
                 value={form.payment_method}
-                onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, payment_method: e.target.value })
+                }
               >
                 {PAYMENT_METHODS.map((v) => (
                   <option key={v} value={v}>
@@ -1192,7 +1346,9 @@ function Purchases({
             <Field label="Payment status">
               <select
                 value={form.payment_status}
-                onChange={(e) => setForm({ ...form, payment_status: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, payment_status: e.target.value })
+                }
               >
                 <option value="unpaid">Unpaid / credit</option>
                 <option value="paid">Paid</option>
@@ -1200,10 +1356,15 @@ function Purchases({
             </Field>
           </div>
           <Field label="Notes">
-            <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+            <input
+              value={form.note}
+              onChange={(e) => setForm({ ...form, note: e.target.value })}
+            />
           </Field>
           <div className="flex items-center justify-between rounded-xl bg-secondary p-3">
-            <span className="text-sm text-muted-foreground">Calculated invoice total</span>
+            <span className="text-sm text-muted-foreground">
+              Calculated invoice total
+            </span>
             <strong>{money(Math.max(0, Math.round(estimated * 100)))}</strong>
           </div>
           <button
@@ -1225,12 +1386,17 @@ function Purchases({
               className="flex items-center justify-between gap-3 rounded-xl border border-border p-3"
             >
               <div>
-                <p className="font-semibold">{row.supplier_name || "Supplier"}</p>
+                <p className="font-semibold">
+                  {row.supplier_name || "Supplier"}
+                </p>
                 <p className="text-xs text-muted-foreground">
                   {row.invoice_date
-                    ? new Date(`${row.invoice_date}T12:00:00`).toLocaleDateString("en-GB")
+                    ? new Date(
+                        `${row.invoice_date}T12:00:00`,
+                      ).toLocaleDateString("en-GB")
                     : "No invoice date"}
-                  {row.invoice_number ? ` · ${row.invoice_number}` : ""} · {row.line_count} line(s)
+                  {row.invoice_number ? ` · ${row.invoice_number}` : ""} ·{" "}
+                  {row.line_count} line(s)
                 </p>
               </div>
               <div className="text-right">
@@ -1254,7 +1420,13 @@ function Purchases({
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactElement }) {
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactElement;
+}) {
   return (
     <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
       <span>{label}</span>
