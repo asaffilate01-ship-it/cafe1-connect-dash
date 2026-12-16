@@ -1574,6 +1574,8 @@ export type Database = {
           jury_room: string | null
           loyalty_awarded: boolean
           loyalty_free_drinks_used: number
+          pricing_snapshot: Json | null
+          pricing_voucher_reservation_token: string | null
           loyalty_stamps_pending: number
           notes_manual: boolean
           operator_id: string | null
@@ -1653,6 +1655,8 @@ export type Database = {
           jury_room?: string | null
           loyalty_awarded?: boolean
           loyalty_free_drinks_used?: number
+          pricing_snapshot?: Json | null
+          pricing_voucher_reservation_token?: string | null
           loyalty_stamps_pending?: number
           notes_manual?: boolean
           operator_id?: string | null
@@ -1732,6 +1736,8 @@ export type Database = {
           jury_room?: string | null
           loyalty_awarded?: boolean
           loyalty_free_drinks_used?: number
+          pricing_snapshot?: Json | null
+          pricing_voucher_reservation_token?: string | null
           loyalty_stamps_pending?: number
           notes_manual?: boolean
           operator_id?: string | null

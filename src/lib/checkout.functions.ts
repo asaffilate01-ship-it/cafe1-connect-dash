@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -18,7 +19,13 @@ export const getEmailDiscount = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: identity, error } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     const email = identity?.user?.email?.trim().toLowerCase();
-    if (error || !identity?.user?.email_confirmed_at || !email || email !== data.email.trim().toLowerCase()) return null;
+    if (
+      error ||
+      !identity?.user?.email_confirmed_at ||
+      !email ||
+      email !== data.email.trim().toLowerCase()
+    )
+      return null;
     const { data: rows } = await supabaseAdmin.rpc("get_customer_discount", { _email: email });
     const row = (rows ?? [])[0];
     await recordAttempt("promo", ident, Boolean(row));
@@ -27,9 +34,7 @@ export const getEmailDiscount = createServerFn({ method: "POST" })
           percent: row.percent ?? 0,
           label: row.label ?? null,
           discount_type: (row.discount_type ?? "percent") as
-            | "percent"
-            | "fixed_amount"
-            | "free_delivery",
+            "percent" | "fixed_amount" | "free_delivery",
           amount_cents: row.amount_cents ?? 0,
         }
       : null;
@@ -50,13 +55,22 @@ export const validatePromo = createServerFn({ method: "POST" })
     const { checkThrottle, recordAttempt, requestIdentity } = await import("./rate-limit.server");
     const ident = requestIdentity();
     const gate = await checkThrottle("promo", ident);
-    if (!gate.allowed) return { valid: false as const, message: gate.message ?? "Too many attempts." };
+    if (!gate.allowed)
+      return { valid: false as const, message: gate.message ?? "Too many attempts." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const authorization = getRequest()?.headers.get("authorization") ?? "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    let verifiedEmail: string | undefined;
+    if (token && token.split(".").length === 3) {
+      const { data: identity, error } = await supabaseAdmin.auth.getUser(token);
+      if (!error && identity?.user?.email_confirmed_at)
+        verifiedEmail = identity.user.email?.trim().toLowerCase();
+    }
     const { data: rows, error } = await supabaseAdmin.rpc("validate_promo_code", {
       _code: data.code.trim().toUpperCase(),
       _subtotal_cents: data.subtotal_cents,
       _order_type: data.order_type,
-      _email: data.email?.trim() || undefined,
+      _email: verifiedEmail,
     });
     if (error) throw new Error(error.message);
     const row = (rows ?? [])[0];
@@ -69,6 +83,7 @@ export const validatePromo = createServerFn({ method: "POST" })
       code: row.code,
       discount_cents: row.discount_cents ?? 0,
       discount_type: row.discount_type,
+      discount_value: row.discount_value,
       message: row.message,
     };
   });

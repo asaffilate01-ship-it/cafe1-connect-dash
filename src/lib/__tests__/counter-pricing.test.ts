@@ -12,9 +12,9 @@ describe("calculateCounterDue", () => {
     ).toEqual({
       subtotalCents: 1000,
       voucherCents: 571,
-      discountCents: 43,
+      discountCents: 23,
       manualDiscountCents: 0,
-      dueCents: 386,
+      dueCents: 406,
     });
   });
 

@@ -20,12 +20,12 @@ export function tierForPoints(points: number): RewardTier | null {
 
 /** Tiers the customer can afford with their balance and this order value. */
 export function affordableTiers(balance: number, payableCents: number): RewardTier[] {
-  return REWARD_TIERS.filter((t) => balance >= t.points && payableCents > 0);
+  return REWARD_TIERS.filter((t) => balance >= t.points && payableCents >= t.value_cents);
 }
 
-/** Cash value actually applied — never more than the amount still payable. */
+/** Rewards require the full tier value; never spend points for a clipped reward. */
 export function rewardDiscountCents(points: number, payableCents: number): number {
   const tier = tierForPoints(points);
   if (!tier) return 0;
-  return Math.max(0, Math.min(tier.value_cents, Math.max(0, payableCents)));
+  return payableCents >= tier.value_cents ? tier.value_cents : 0;
 }

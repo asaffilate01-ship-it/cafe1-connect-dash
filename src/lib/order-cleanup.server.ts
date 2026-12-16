@@ -67,7 +67,7 @@ export async function purgeStaleUnpaidOrders(): Promise<number> {
   const { data: stale } = await supabaseAdmin
     .from("orders")
     .select(
-      "id, source, created_at, total_cents, sumup_reference, promo_code, sumup_checkout_id, voucher_holder_id, voucher_cents, customer_id, loyalty_free_drinks_used, account_id, payment_method",
+      "id, source, created_at, total_cents, sumup_reference, promo_code, sumup_checkout_id, voucher_holder_id, voucher_cents, customer_id, loyalty_free_drinks_used, account_id, payment_method, pricing_snapshot",
     )
     .eq("status", "pending_payment")
     .eq("payment_status", "pending")
@@ -135,26 +135,38 @@ export async function purgeStaleUnpaidOrders(): Promise<number> {
       if (activeAttempt) continue;
     }
 
-    await supabaseAdmin.from("voucher_redemptions").delete().eq("order_id", order.id);
-    if (order.voucher_holder_id && order.voucher_cents > 0) {
-      const { data: holder } = await supabaseAdmin
-        .from("voucher_holders")
-        .select("code")
-        .eq("id", order.voucher_holder_id)
-        .maybeSingle();
-      if (holder) {
-        await supabaseAdmin.from("voucher_events").insert({
-          holder_id: order.voucher_holder_id,
-          code: holder.code,
-          event: "release",
-          amount_cents: order.voucher_cents,
-          order_id: order.id,
-          detail: "Payment abandoned after provider reconciliation",
-        });
+    // New pricing orders release their rewards/promo exactly once in the
+    // pending -> failed database transition. Keep legacy recovery unchanged.
+    const transactionalPricing =
+      !!order.pricing_snapshot &&
+      typeof order.pricing_snapshot === "object" &&
+      !Array.isArray(order.pricing_snapshot) &&
+      order.pricing_snapshot.version === "court-pricing-v1";
+    // Only legacy orders use the previous non-transactional cleanup. The
+    // new trigger releases the attached voucher only after the locked order
+    // transition succeeds.
+    if (!transactionalPricing || order.source === "counter") {
+      await supabaseAdmin.from("voucher_redemptions").delete().eq("order_id", order.id);
+      if (order.voucher_holder_id && order.voucher_cents > 0) {
+        const { data: holder } = await supabaseAdmin
+          .from("voucher_holders")
+          .select("code")
+          .eq("id", order.voucher_holder_id)
+          .maybeSingle();
+        if (holder) {
+          await supabaseAdmin.from("voucher_events").insert({
+            holder_id: order.voucher_holder_id,
+            code: holder.code,
+            event: "release",
+            amount_cents: order.voucher_cents,
+            order_id: order.id,
+            detail: "Payment abandoned after provider reconciliation",
+          });
+        }
       }
     }
 
-    if (order.promo_code) {
+    if (!transactionalPricing && order.promo_code) {
       const { data: promo } = await supabaseAdmin
         .from("promo_codes")
         .select("id, uses")
@@ -169,7 +181,7 @@ export async function purgeStaleUnpaidOrders(): Promise<number> {
       }
     }
 
-    if (order.customer_id && order.loyalty_free_drinks_used > 0) {
+    if (!transactionalPricing && order.customer_id && order.loyalty_free_drinks_used > 0) {
       const { data: profile } = await supabaseAdmin
         .from("profiles")
         .select("free_drinks_available, free_drinks_redeemed")

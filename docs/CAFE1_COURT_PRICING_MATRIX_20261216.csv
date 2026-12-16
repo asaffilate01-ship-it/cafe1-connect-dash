@@ -1,0 +1,11 @@
+Scheme,Website review implementation,Till review implementation,Rule,Outstanding
+Juror allowance,Server locked reserve/attach,Same reserve/attach transaction,571p or authorised 1217p from existing daily ledger; food-first,Approve allocation and confirm full real DB tests
+10% juror discount,Shared quote,SQL food-first plus expected total,Remaining eligible food only; no drinks/no retail stack,Approve paid modifiers classification
+Judges tabs,Issued code/room preserved with locked limit,Existing house-tab charge guarded,No retail vouchers or loyalty; account credit lock,Approve account pricing/room scope
+Staff member,Verified linked account; greatest single saving,Manual operator discount only; customer identity not wired,No new rates; approved internal delivery independent,Confirm court staff vs employees and trusted customer handoff
+Meal deals,Existing catalogue deal/portion/modifiers,SQL same deal definition,Protect complete selected deal against retail discount,Approve treatment of upgrades
+Promo,Verified identity where restricted; transactional chosen use,No customer promo UI or identity handoff yet,Do not combine with second benefit,Complete trusted till workflow
+Points,Full-tier use and balance debit; personal spend earn,No customer points redemption or earn yet,50=250p 100=600p 200=1300p; one point per personal merchandise pound,Approve earn/reversal policy and till handoff
+Free drinks,Standalone base only; atomic reward debit,No customer free drink redemption or earn yet,10 fully paid standalone drinks then free base drink,Approve priority and till handoff
+Manual operator discount,Not available,Reasoned audited non-deal amount,No stacking with voucher/tab,Confirm operator limits and approvals
+Refunds and claims,Original funding snapshot for new orders,Original funding snapshot for new orders,No historical repricing or claim submission,Implement approved line returns and locked claim adjustments
