@@ -10,6 +10,8 @@ await db.exec(`
 create role service_role; create role authenticated;create role anon;
 create schema auth;create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create function public.has_role(uuid,text) returns bool language sql as $$select $1='${actor}' and $2='admin'$$;
+revoke execute on function public.has_role(uuid,text) from public,anon;
+grant execute on function public.has_role(uuid,text) to authenticated;
 create schema cafe1_inbound;
 create table cafe1_inbound.hot_drinks(menu_id uuid primary key);
 create table cafe1_inbound.packaging(site_id uuid,kind text,item_id uuid unique);

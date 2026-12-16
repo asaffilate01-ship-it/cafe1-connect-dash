@@ -1,7 +1,11 @@
 -- A browser filter alone cannot keep private meals out of the public API.
-create policy cafe1_private_meals on public.menu_items as restrictive for select to anon,authenticated
+create policy cafe1_guest_meals on public.menu_items as restrictive for select to anon
+using (not juror_menu);
+create policy cafe1_guest_options on public.menu_modifiers as restrictive for select to anon
+using (item_id is null or exists(select 1 from public.menu_items m where m.id=item_id));
+create policy cafe1_private_meals on public.menu_items as restrictive for select to authenticated
 using (not juror_menu or public.has_role(auth.uid(),'admin') or public.has_role(auth.uid(),'staff'));
-create policy cafe1_private_options on public.menu_modifiers as restrictive for select to anon,authenticated
+create policy cafe1_private_options on public.menu_modifiers as restrictive for select to authenticated
 using (item_id is null or exists(select 1 from public.menu_items m where m.id=item_id)
  or public.has_role(auth.uid(),'admin') or public.has_role(auth.uid(),'staff'));
 grant select(id,active,juror_menu,allergens) on public.menu_items to anon,authenticated;

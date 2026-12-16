@@ -19,46 +19,29 @@ const snapshot = z.object({
     )
     .max(300),
 });
-export async function hubriseSummary(
-  location: string,
-  order: string,
-  token: string,
-  send = fetch,
-) {
-  if (
-    !token ||
-    !identifier.safeParse(location).success ||
-    !identifier.safeParse(order).success
-  )
+export async function hubriseSummary(location: string, order: string, token: string, send = fetch) {
+  if (!token || !identifier.safeParse(location).success || !identifier.safeParse(order).success)
     throw Error("Invalid connection");
-  const res = await send(
-    "https://api.hubrise.com/v1/locations/" + location + "/orders/" + order,
-    {
-      headers: { "X-Access-Token": token },
-      redirect: "error",
-      signal: AbortSignal.timeout(4500),
-    },
-  );
+  const res = await send("https://api.hubrise.com/v1/locations/" + location + "/orders/" + order, {
+    headers: { "X-Access-Token": token },
+    redirect: "error",
+    signal: AbortSignal.timeout(4500),
+  });
   if (!res.ok) throw Error("Order unavailable");
   const x = snapshot.parse(await res.json());
-  if (x.id !== order || x.location_id !== location)
-    throw Error("Order mismatch");
+  if (x.id !== order || x.location_id !== location) throw Error("Order mismatch");
   const lines = x.items.filter((i) => !i.deleted);
-  const source = (x.channel || x.created_by)
-    .toLowerCase()
-    .replace(/[^a-z]/g, "");
+  const source = (x.channel || x.created_by).toLowerCase().replace(/[^a-z]/g, "");
   const provider =
-    ["ubereats", "deliveroo", "justeat"].find(
-      (k) => source === k || source === k + "bridge",
-    ) ?? "unknown";
+    ["ubereats", "deliveroo", "justeat"].find((k) => source === k || source === k + "bridge") ??
+    "unknown";
   return {
     provider,
     status: x.status,
     total: x.total,
     lines: lines.length,
     needsMapping: lines.some(
-      (i) =>
-        !i.sku_ref || !!i.options?.length || !/^\d+(\.0+)?$/.test(i.quantity),
+      (i) => !i.sku_ref || !!i.options?.length || !/^\d+(\.0+)?$/.test(i.quantity),
     ),
   };
 }
@@ -71,11 +54,7 @@ export function chatReply(site: "cafe1" | "mealdeck", input: string) {
       url
     );
   }
-  if (
-    ["menu", "delivery", "pickup", "collection", "dine in", "dine-in"].includes(
-      cmd,
-    )
-  ) {
+  if (["menu", "delivery", "pickup", "collection", "dine in", "dine-in"].includes(cmd)) {
     if (site === "mealdeck" && cmd.startsWith("dine"))
       return "For dine-in, use Café 1 at https://cafe1stalbans.co.uk/menu";
     return site === "mealdeck"
@@ -92,6 +71,7 @@ export async function whatsapp(
   env: Record<string, string | undefined>,
   reserve: Reserve,
   send = fetch,
+  menu?: (site: "cafe1" | "mealdeck", input: string) => Promise<string | null>,
 ) {
   const key = env.CAFE1_META_SECRET,
     verify = env.CAFE1_META_VERIFY,
@@ -101,8 +81,7 @@ export async function whatsapp(
     return new Response(null, { status: 503 });
   if (request.method === "GET") {
     const p = new URL(request.url).searchParams;
-    return p.get("hub.mode") === "subscribe" &&
-      p.get("hub.verify_token") === verify
+    return p.get("hub.mode") === "subscribe" && p.get("hub.verify_token") === verify
       ? new Response(p.get("hub.challenge"), {
           headers: { "Content-Type": "text/plain" },
         })
@@ -134,17 +113,12 @@ export async function whatsapp(
     return new Response(null, { status: 401 });
   try {
     const payload = JSON.parse(raw.toString());
-    if (payload.object !== "whatsapp_business_account")
-      return new Response(null, { status: 422 });
+    if (payload.object !== "whatsapp_business_account") return new Response(null, { status: 422 });
     for (const e of payload.entry)
       for (const c of e.changes) {
         if (c.field !== "messages") continue;
         const phone = c.value.metadata?.phone_number_id;
-        if (
-          !phone ||
-          !/^\d+$/.test(phone) ||
-          env.CAFE1_META_PHONE === env.MEALDECK_STA_META_PHONE
-        )
+        if (!phone || !/^\d+$/.test(phone) || env.CAFE1_META_PHONE === env.MEALDECK_STA_META_PHONE)
           continue;
         const site =
           phone === env.CAFE1_META_PHONE
@@ -167,6 +141,7 @@ export async function whatsapp(
             .update(phone + "." + msg.id)
             .digest("hex");
           if (!(await reserve(hash))) continue;
+          const responseText = menu ? await menu(site, msg.text.body).catch(() => null) : null;
           const res = await send(
             "https://graph.facebook.com/" + version + "/" + phone + "/messages",
             {
@@ -180,7 +155,7 @@ export async function whatsapp(
                 to: msg.from,
                 type: "text",
                 text: {
-                  body: chatReply(site, msg.text.body),
+                  body: responseText ?? chatReply(site, msg.text.body),
                   preview_url: false,
                 },
               }),

@@ -78,6 +78,7 @@ const CreateOrderSchema = z.object({
     .string()
     .regex(/^\d{6}$/)
     .optional(),
+  court_number:z.string().regex(/^[1-9]\d{0,2}$/).optional(),
   jury_room: z.string().max(60).optional(),
   /** Jury Lounge orders: settle at the Café 1 counter instead of paying online. */
   pay_at_counter: z.boolean().optional().default(false),
@@ -332,6 +333,8 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       "Juror voucher orders cannot be charged to another account tab.",
     );
   const courtRoom = jurorOrder ? approvedJuryRoom(data.jury_room) : null;
+  if(data.court_number && (!courtRoom || courtRoom.id==="crown-lounge" || data.type!=="delivery")) throw Error("Select a jury room for handover to the usher.");
+  if(courtRoom && (data.court_location || (data.type==="dine_in" && courtRoom.id!=="crown-lounge") || (data.pay_at_counter && (data.type!=="dine_in" || courtRoom.id!=="crown-lounge")))) throw Error("Check the court handover point and payment choice.");
   if (data.jury_room && !jurorOrder) {
     throw new Error("A verified Juror ID is required to select a jury room.");
   }
@@ -833,24 +836,24 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       customer_email: data.customer_email || null,
       type: data.type,
       address_line1:
-        courtRoom && data.type === "delivery"
+        courtRoom
           ? courtRoom.venue.address_line1
           : data.address_line1 || null,
-      address_line2: data.address_line2 || null,
+      address_line2: courtRoom?null:data.address_line2 || null,
       city: courtRoom ? courtRoom.venue.city : data.city || null,
       postcode:
-        courtRoom && data.type === "delivery"
+        courtRoom
           ? courtRoom.venue.postcode
           : data.postcode || null,
-      delivery_notes: data.delivery_notes || null,
+      delivery_notes: courtRoom ? (data.court_number ? "Usher · Court "+data.court_number : null) : data.delivery_notes || null,
       jury_room: data.jury_room || null,
       court_location: judgeHandle ? "Judges room" : data.court_location || null,
       ...(judgeHandle ? { pos_terminal: "judge" } : {}),
       staff_member_id,
       staff_discount_cents,
       juror_discount_cents: juror_discount,
-      company_name: data.company_name || null,
-      table_number: data.table_number || null,
+      company_name: courtRoom?null:data.company_name || null,
+      table_number: courtRoom?null:data.table_number || null,
       schedule_mode: data.schedule_mode,
       scheduled_for:
         data.schedule_mode === "scheduled"
@@ -1118,7 +1121,7 @@ export const setOrderFulfilment = createServerFn({ method: "POST" })
         table_number:
           data.type === "dine_in" ? (data.table_number ?? null) : null,
       })
-      .eq("id", data.order_id);
+      .eq("id", data.order_id).is("jury_room",null).is("court_location",null).select("id").single();
     if (error) throw new Error(error.message);
     return { ok: true };
   });

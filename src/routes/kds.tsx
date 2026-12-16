@@ -208,7 +208,9 @@ const CHANNEL: Record<
 function channelOf(t: {
   source: string | null;
   pos_terminal: string | null;
+  jury_room?: string|null;
 }): ChannelKey {
+  if(t.jury_room)return "jury";
   const src = (t.source ?? "").toLowerCase();
   if (src === "deliveroo") return "deliveroo";
   if (src === "just_eat" || src === "justeat") return "just_eat";
@@ -1991,12 +1993,12 @@ function KDS() {
                       setReassignFor(reassignFor === t.id ? null : t.id)
                     }
                     className="flex min-h-9 items-center justify-center gap-1 rounded-full border border-border px-2 py-1 text-[11px] sm:min-h-0 sm:text-[10px] font-bold uppercase tracking-wide text-muted-foreground hover:border-primary hover:text-primary"
-                    disabled={t.pos_terminal === "judge"}
+                    disabled={t.pos_terminal === "judge" || !!t.jury_room || !!t.court_location}
                     aria-expanded={reassignFor === t.id}
                     title="Move this ticket to a different area"
                   >
                     <Shuffle className="h-3 w-3" aria-hidden="true" />
-                    {t.pos_terminal === "judge" ? "Room locked" : "Move area"}
+                    {t.pos_terminal === "judge" || t.jury_room || t.court_location ? "Room locked" : "Move area"}
                   </button>
                   <button
                     type="button"
@@ -2018,7 +2020,7 @@ function KDS() {
                     Move failed — {moveState[t.id]}
                   </p>
                 )}
-                {t.pos_terminal !== "judge" && reassignFor === t.id && (
+                {t.pos_terminal !== "judge" && !t.jury_room && !t.court_location && reassignFor === t.id && (
                   <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-slate-50 p-2">
                     {REASSIGN_CHANNELS.map((key) => {
                       const target = CHANNEL[key];
@@ -2079,7 +2081,7 @@ function KDS() {
                     TABLE {t.table_number}
                   </p>
                 )}
-                {t.pos_terminal !== "judge" && (
+                {t.pos_terminal !== "judge" && !t.jury_room && !t.court_location && (
                   <button
                     onClick={() => markDineIn(t.id, t.type)}
                     className="kds-hide-tablet mt-1 rounded-full bg-black/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide hover:bg-black/25"
@@ -2147,6 +2149,7 @@ function KDS() {
                     <p className="font-display text-base font-black uppercase leading-tight">
                       {t.jury_room ?? t.court_location}
                     </p>
+                    {t.jury_room && /^Usher · Court [1-9]\d{0,2}$/.test(t.delivery_notes??"") && <p className="text-lg font-black">{t.delivery_notes}</p>}
                   </div>
                 )}
               {!t.jury_room &&

@@ -30,6 +30,7 @@ import {
   JUROR_FOOD_DISCOUNT_PERCENT,
   jurorFoodDiscount,
   approvedJuryRoom,
+  JUROR_APPROVED_ROOMS,
   JUROR_DELIVERY_VENUES,
   isCourtDeliveryAddress,
 } from "@/lib/juror";
@@ -360,6 +361,27 @@ function Checkout() {
     };
   }, [user, fetchMyStaff, fetchCourtLocations]);
 
+  // Court voucher: the juror's HMCTS Juror ID is also their voucher code.
+  const [voucherInput, setVoucherInput] = useState("");
+  const [voucherPin, setVoucherPin] = useState("");
+  const [voucher, setVoucher] = useState<null | {
+    code: string;
+    pin: string;
+    remaining_cents: number;
+    allocated_cents: number;
+    attendance_required: boolean;
+    attendance_verified: boolean;
+    opted_in: boolean;
+  }>(null);
+  const [beverageIds, setBeverageIds] = useState<string[]>([]);
+  const [voucherBusy, setVoucherBusy] = useState(false);
+  const [juryRoom, setJuryRoom] = useState(ctx?.jury_room ?? "");
+  // Jury Lounge orders: verified jurors may settle at the Café 1 counter.
+  const jurorMenuId =
+    jurySessionActive?.juror_id ?? jurySessionActive?.code ?? null;
+  const [courtNumber,setCourtNumber]=useState("");
+  const selectedRoom=approvedJuryRoom(juryRoom.trim() || ctx?.jury_room);
+  const internalJury=!!(jurorMenuId||voucher)&&!!selectedRoom;
   const baseDelivery = settings?.delivery_fee_cents ?? 299;
   const freeThreshold = settings?.free_delivery_threshold_cents ?? null;
   const freeDeliveryByThreshold =
@@ -368,6 +390,7 @@ function Checkout() {
   const freeDeliveryByMember = emailDiscount?.discount_type === "free_delivery";
   const delivery =
     mode === "delivery" &&
+    !internalJury &&
     !freeDeliveryByThreshold &&
     !freeDeliveryByPromo &&
     !freeDeliveryByMember &&
@@ -412,26 +435,8 @@ function Checkout() {
     loyaltyDiscount + promoDiscount + freeDrinkDiscount,
   );
   const grossTotal = Math.max(0, subtotal - discount) + delivery;
-  // Court voucher: the juror's HMCTS Juror ID is also their voucher code.
-  const [voucherInput, setVoucherInput] = useState("");
-  const [voucherPin, setVoucherPin] = useState("");
-  const [voucher, setVoucher] = useState<null | {
-    code: string;
-    pin: string;
-    remaining_cents: number;
-    allocated_cents: number;
-    attendance_required: boolean;
-    attendance_verified: boolean;
-    opted_in: boolean;
-  }>(null);
-  const [beverageIds, setBeverageIds] = useState<string[]>([]);
-  const [voucherBusy, setVoucherBusy] = useState(false);
-  const [juryRoom, setJuryRoom] = useState(ctx?.jury_room ?? "");
-  // Jury Lounge orders: verified jurors may settle at the Café 1 counter.
-  const jurorMenuId =
-    jurySessionActive?.juror_id ?? jurySessionActive?.code ?? null;
   const counterEligible =
-    !!jurorMenuId && !onTab && (!!ctx?.jury_room || !!juryRoom.trim());
+    !!jurorMenuId && !onTab && selectedRoom?.id==="crown-lounge" && mode==="dine_in";
   const [payAtCounter, setPayAtCounter] = useState(false);
   useEffect(() => {
     if (!counterEligible && payAtCounter) setPayAtCounter(false);
@@ -574,7 +579,7 @@ function Checkout() {
     }
     if (jurorMenuId || voucher) {
       const courtRoom = approvedJuryRoom(juryRoom.trim() || ctx?.jury_room);
-      if (!courtRoom || mode === "collection") {
+      if (!courtRoom || mode === "collection" || (mode==="dine_in" && courtRoom.id!=="crown-lounge")) {
         toast.error(
           "Juror meals are only served in approved Jury Lounges and Jury Rooms.",
         );
@@ -618,7 +623,8 @@ function Checkout() {
           address_line1: mode === "delivery" ? form.address_line1 : undefined,
           city: mode === "delivery" ? form.city : undefined,
           postcode: mode === "delivery" ? form.postcode : undefined,
-          delivery_notes: tabSession?.judicial
+          court_number: internalJury && selectedRoom?.id!=="crown-lounge" && courtNumber ? courtNumber:undefined,
+          delivery_notes: internalJury || tabSession?.judicial
             ? undefined
             : form.delivery_notes || undefined,
           table_number:
@@ -895,6 +901,21 @@ function Checkout() {
             )}
           </div>
 
+          {(jurorMenuId || voucher) && <section className="space-y-3 rounded-2xl border bg-card p-5">
+            <label className="block font-semibold">Where should we bring your meal?
+            <select className="mt-2 block min-h-12 w-full rounded-xl border bg-background p-2" value={selectedRoom?.label??""} onChange={e=>{
+              setJuryRoom(e.target.value);setCourtNumber("");
+              const target=approvedJuryRoom(e.target.value);
+              if(target)setForm(f=>({...f,address_line1:target.venue.address_line1,city:target.venue.city,postcode:target.venue.postcode}));
+            }}>
+              <option disabled value="">Choose a court location</option>
+              {JUROR_APPROVED_ROOMS.filter(room=>mode==="delivery"||room.id==="crown-lounge").map(room=><option key={room.id} value={room.label}>{room.label}</option>)}
+            </select></label>
+            {selectedRoom && selectedRoom.id!=="crown-lounge" && <label className="block">Court number if the usher has asked for it
+            <input className="mt-2 block h-12 w-full rounded-xl border px-3" inputMode="numeric" maxLength={3} value={courtNumber} onChange={e=>{if(/^(?:[1-9]\d{0,2})?$/.test(e.target.value))setCourtNumber(e.target.value)}}/>
+            <span className="text-sm text-muted-foreground">Leave blank unless requested. Do not enter case details.</span></label>}
+            <p className="text-sm">Café 1 staff will bring your order. No delivery charge.</p>
+          </section>}
           {jurorMenuId ? (
             <div className="rounded-2xl border border-primary/30 bg-primary/5 p-5">
               <p className="font-semibold">Juror-only checkout</p>
@@ -1294,19 +1315,6 @@ function Checkout() {
                   </button>
                 </div>
               ) : null}
-              {voucher && (
-                <label className="mt-2 block">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    Jury room / court room (for delivery)
-                  </span>
-                  <input
-                    value={juryRoom}
-                    onChange={(e) => setJuryRoom(e.target.value)}
-                    placeholder="e.g. Jury Room 2"
-                    className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
-                  />
-                </label>
-              )}
               {voucher ? null : (
                 <>
                   <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_110px_auto]">
