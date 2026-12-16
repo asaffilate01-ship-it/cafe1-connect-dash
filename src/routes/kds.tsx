@@ -1991,11 +1991,12 @@ function KDS() {
                       setReassignFor(reassignFor === t.id ? null : t.id)
                     }
                     className="flex min-h-9 items-center justify-center gap-1 rounded-full border border-border px-2 py-1 text-[11px] sm:min-h-0 sm:text-[10px] font-bold uppercase tracking-wide text-muted-foreground hover:border-primary hover:text-primary"
+                    disabled={t.pos_terminal === "judge"}
                     aria-expanded={reassignFor === t.id}
                     title="Move this ticket to a different area"
                   >
                     <Shuffle className="h-3 w-3" aria-hidden="true" />
-                    Move area
+                    {t.pos_terminal === "judge" ? "Room locked" : "Move area"}
                   </button>
                   <button
                     type="button"
@@ -2017,7 +2018,7 @@ function KDS() {
                     Move failed — {moveState[t.id]}
                   </p>
                 )}
-                {reassignFor === t.id && (
+                {t.pos_terminal !== "judge" && reassignFor === t.id && (
                   <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-slate-50 p-2">
                     {REASSIGN_CHANNELS.map((key) => {
                       const target = CHANNEL[key];
@@ -2061,10 +2062,12 @@ function KDS() {
                       );
                     })()}
                     <span className="truncate">
-                      {t.source === "sumup_pos" && t.type === "collection"
-                        ? "TAKEAWAY"
-                        : (TYPE_LABEL[t.type] ??
-                          t.type.replace("_", " ").toUpperCase())}
+                      {t.pos_terminal === "judge"
+                        ? "JUDGES’ ROOM"
+                        : t.source === "sumup_pos" && t.type === "collection"
+                          ? "TAKEAWAY"
+                          : (TYPE_LABEL[t.type] ??
+                            t.type.replace("_", " ").toUpperCase())}
                     </span>
                   </p>
                   <p className="shrink-0 text-[11px] font-black leading-none">
@@ -2076,15 +2079,17 @@ function KDS() {
                     TABLE {t.table_number}
                   </p>
                 )}
-                <button
-                  onClick={() => markDineIn(t.id, t.type)}
-                  className="kds-hide-tablet mt-1 rounded-full bg-black/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide hover:bg-black/25"
-                  title="Switch this ticket between dine in and pickup"
-                >
-                  {t.type === "dine_in"
-                    ? "Change to pickup"
-                    : "Mark as dine in"}
-                </button>
+                {t.pos_terminal !== "judge" && (
+                  <button
+                    onClick={() => markDineIn(t.id, t.type)}
+                    className="kds-hide-tablet mt-1 rounded-full bg-black/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide hover:bg-black/25"
+                    title="Switch this ticket between dine in and pickup"
+                  >
+                    {t.type === "dine_in"
+                      ? "Change to pickup"
+                      : "Mark as dine in"}
+                  </button>
+                )}
               </div>
               <p className="mt-1.5 text-xs font-black uppercase tracking-wide text-foreground">
                 {t.customer_name}

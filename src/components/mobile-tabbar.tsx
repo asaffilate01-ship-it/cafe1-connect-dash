@@ -1,3 +1,4 @@
+import { useCafeHome } from "@/hooks/use-cafe-home";
 import { renovating } from "@/lib/renovation";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, UtensilsCrossed, ShoppingBag, User } from "lucide-react";
@@ -9,6 +10,10 @@ import { useSession } from "@/hooks/use-auth";
  * Hidden on tablets/desktop and on staff surfaces (admin/kds/driver/pos).
  */
 export function MobileTabBar() {
+  const home = useCafeHome();
+  const demo = useRouterState({
+    select: (s) => s.location.searchStr.includes("demo=order"),
+  });
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useSession();
   const c = useCart();
@@ -16,11 +21,11 @@ export function MobileTabBar() {
 
   const hidden =
     /^(\/(platform|admin|kds|driver|pos|till|display|print|pay))/.test(path);
-  if (path === "/january" || hidden || (path === "/" && renovating()))
+  if ((path === "/january" && demo) || hidden || (path === "/" && renovating()))
     return null;
 
   const tabs = [
-    { to: "/", label: "Home", Icon: Home, exact: true },
+    { to: home, label: "Home", Icon: Home, exact: true },
     { to: "/menu", label: "Menu", Icon: UtensilsCrossed },
     { to: "/cart", label: "Basket", Icon: ShoppingBag, badge: count },
     {

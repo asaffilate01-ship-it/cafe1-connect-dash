@@ -2,11 +2,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { MapPin, Phone, Mail, Clock, ArrowUpRight } from "lucide-react";
 import { localBusinessJsonLd } from "@/lib/nap";
-import { breadcrumbJsonLd, canonicalLink, jsonLdScript, seoMeta, webPageJsonLd } from "@/lib/seo";
+import {
+  breadcrumbJsonLd,
+  canonicalLink,
+  jsonLdScript,
+  seoMeta,
+  webPageJsonLd,
+} from "@/lib/seo";
 
 const title = "Contact Café 1 St Albans | Hours, Address & Directions";
 const description =
-  "Find Café 1 at St Albans Crown Court, Bricket Road, AL1 3JU. Open Monday–Friday 8:30am–4:30pm; delivery 9:00am–4:00pm. Call 01727 753228.";
+  "Find Café 1 at St Albans Crown Court, Bricket Road, AL1 3JU. Open Monday–Friday 9am–4pm, excluding bank holidays. Call 01727 753228.";
 
 const STORE = {
   lat: 51.7522619,
@@ -23,8 +29,12 @@ export const Route = createFileRoute("/contact")({
     meta: seoMeta({ title, description, path: "/contact" }),
     links: [canonicalLink("/contact")],
     scripts: [
-      jsonLdScript(localBusinessJsonLd("https://cafe1stalbans.co.uk/icon-512.png")),
-      jsonLdScript(webPageJsonLd({ name: title, description, path: "/contact" })),
+      jsonLdScript(
+        localBusinessJsonLd("https://cafe1stalbans.co.uk/icon-512.png"),
+      ),
+      jsonLdScript(
+        webPageJsonLd({ name: title, description, path: "/contact" }),
+      ),
       jsonLdScript(
         breadcrumbJsonLd([
           { name: "Home", path: "/" },
@@ -43,7 +53,7 @@ function Contact() {
     {
       icon: Clock,
       label: "Open",
-      value: "Mon–Fri · 8:30–16:30 (deliveries 9:00–16:00) · weekends and bank holidays closed",
+      value: "Mon–Fri · 9am–4pm · weekends and bank holidays closed",
     },
   ];
   return (
@@ -90,7 +100,10 @@ function Contact() {
             </div>
           </div>
           {rows.map((r) => (
-            <div key={r.label} className="card-3d card-3d-hover flex items-start gap-4 p-6">
+            <div
+              key={r.label}
+              className="card-3d card-3d-hover flex items-start gap-4 p-6"
+            >
               <span className="icon-3d-soft h-12 w-12 shrink-0">
                 <r.icon className="h-5 w-5" />
               </span>

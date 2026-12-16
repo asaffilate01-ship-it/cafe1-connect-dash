@@ -42,7 +42,7 @@ export function Renovation() {
               href="/january"
               className="mt-6 inline-flex rounded-full bg-[#a5261c] px-6 py-3 font-semibold text-white"
             >
-              Preview January menu →
+              Preview Café 1 website →
             </a>
           )}
         </div>

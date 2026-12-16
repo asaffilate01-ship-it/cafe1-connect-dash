@@ -42,7 +42,7 @@ import {
 import hero from "@/assets/cafe1-hero.webp";
 import { CAFE_RANGES, rangeLabel, type CafeRangeId } from "@/lib/cafe-ranges";
 import { allChecked, lineKey } from "@/lib/line-checks";
-import { commissionPence, consumption } from "@/lib/st-albans";
+import { consumption } from "@/lib/st-albans";
 import "./january.css";
 
 const examples: Record<CafeRangeId, [string, number, string, boolean?]> = {
@@ -61,7 +61,7 @@ const examples: Record<CafeRangeId, [string, number, string, boolean?]> = {
   nusara: ["Vegetable noodles", 495, "Lunch"],
   "rise-n-griddle": ["Breakfast muffin", 375, "Breakfast"],
 };
-const sources = ["Café 1", "MealDeck", "Jury voucher", "Judges’ tab"] as const;
+const sources = ["Café 1", "Jury voucher", "Judges’ tab"] as const;
 type Source = (typeof sources)[number];
 type Row = {
   id: string;
@@ -91,9 +91,8 @@ export function January() {
   const [done, finish] = useState(false);
   const [failed, fail] = useState(false);
   const top = useRef<HTMLHeadingElement>(null);
-  const jury = source === sources[2],
-    judge = source === sources[3],
-    meal = source === sources[1];
+  const jury = source === sources[1],
+    judge = source === sources[2];
   const count = items.reduce((n, i) => n + i.qty, 0);
   const subtotal = items.reduce((n, i) => n + i.price * i.qty, 0);
   const delivery = mode === "Delivery" && !jury && !judge ? 350 : 0;
@@ -223,23 +222,34 @@ export function January() {
               </div>
               <img src={hero} alt="A selection of Café 1 lunches" />
             </section>
-            <div className="jan-select">
-              {sources.map((s) => (
-                <button
-                  key={s}
-                  aria-pressed={source === s}
-                  disabled={count > 0 && source !== s}
-                  onClick={() => reset(s)}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-            {count > 0 && (
-              <button className="jan-link" onClick={() => reset(source)}>
-                Clear basket to change service
-              </button>
-            )}
+            <nav className="jan-links" aria-label="Café navigation">
+              <a href="#flavours">Browse menus ↓</a>
+              <details>
+                <summary>Court services</summary>
+                <div className="jan-select">
+                  {sources.map((s) => (
+                    <button
+                      key={s}
+                      aria-pressed={source === s}
+                      disabled={count > 0 && source !== s}
+                      onClick={(e) => {
+                        e.currentTarget
+                          .closest("details")
+                          ?.removeAttribute("open");
+                        reset(s);
+                      }}
+                    >
+                      {s === "Café 1" ? "Public menu" : s}
+                    </button>
+                  ))}
+                </div>
+                {count > 0 && (
+                  <button className="jan-link" onClick={() => reset(source)}>
+                    Clear basket to change service
+                  </button>
+                )}
+              </details>
+            </nav>
             {jury ? (
               <section className="jan-box">
                 <b>Sample juror already verified</b>
@@ -263,12 +273,8 @@ export function January() {
                 Sample judge code verified · Judges room only · Weekly statement
               </p>
             ) : null}
-            <h2>
-              {jury
-                ? "Jury meal deals"
-                : meal
-                  ? "MealDeck St Albans"
-                  : "Explore the menus"}
+            <h2 id="flavours">
+              {jury ? "Jury meal deals" : "Our brands @ Café 1"}
             </h2>
             {!jury && (
               <div className="jan-select jan-filter">
@@ -289,8 +295,7 @@ export function January() {
               {CAFE_RANGES.filter((r) =>
                 jury
                   ? ["souvano", "classics", "pastarivo"].includes(r.id)
-                  : (!meal || r.id !== "classics") &&
-                    (filter === "All" || examples[r.id][2] === filter),
+                  : filter === "All" || examples[r.id][2] === filter,
               ).map((r) => {
                 const [name, price] = examples[r.id];
                 const qty = items.find((i) => i.id === r.id)?.qty;
@@ -311,7 +316,7 @@ export function January() {
                         />
                       )}
                     </div>
-                    <b>{meal ? r.name : rangeLabel(r)}</b>
+                    <b>{rangeLabel(r)}</b>
                     <p>{name}</p>
                     <button
                       className="jan-add"
@@ -363,10 +368,7 @@ export function January() {
               {stage === 1 &&
                 (!jury && !judge ? (
                   <div className="jan-select">
-                    {(meal
-                      ? ["Pickup", "Delivery"]
-                      : ["Pickup", "Delivery", "Dine in"]
-                    ).map((m) => (
+                    {["Pickup", "Delivery", "Dine in"].map((m) => (
                       <button
                         key={m}
                         aria-pressed={mode === m}
@@ -535,21 +537,6 @@ export function January() {
                         ([k, n]) => n + " × " + k.replace("-", " "),
                       ).join(", ")}
                     </p>
-                    {meal && delivery > 0 && (
-                      <p>
-                        MealDeck commission ·{" "}
-                        {money(
-                          commissionPence({
-                            source: "mealdeck",
-                            received: total,
-                            delivery,
-                            cardFee: 35,
-                            status: "delivered",
-                          }),
-                        )}{" "}
-                        after delivery and a sample £0.35 card fee.
-                      </p>
-                    )}
                     <button className="jan-pill" onClick={() => reset(source)}>
                       Start again
                     </button>

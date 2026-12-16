@@ -16,7 +16,7 @@ import {
 } from "@/lib/accounts.functions";
 import { money } from "@/lib/format";
 import { buildStatementPdf } from "@/lib/account-statement-pdf";
-import { ensureJudgeLogin } from "@/lib/judges.functions";
+import { londonDay } from "@/lib/judicial";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -60,8 +60,10 @@ function AccountsManager() {
   const create = useServerFn(createAccount);
   const update = useServerFn(updateAccount);
   const regen = useServerFn(regenerateAccountCode);
-  const provisionJudge = useServerFn(ensureJudgeLogin);
-  const [provisionBusy, setProvisionBusy] = useState(false);
+  const [judicial, setJudicial] = useState(false);
+  const [renew, setRenew] = useState<Account | null>(null);
+  const [renewBusy, setRenewBusy] = useState(false);
+  const [issued, setIssued] = useState("");
   const [rows, setRows] = useState<Account[]>([]);
   const [selected, setSelected] = useState<Account | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -94,35 +96,21 @@ function AccountsManager() {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
-              disabled={provisionBusy}
-              onClick={async () => {
-                const confirmed = await askConfirm({
-                  title: "Provision the shared judges' sign-in?",
-                  description:
-                    "This manager-only operation ensures the existing shared login exists. It does not create a personal judge identity or show the server-stored password.",
-                  confirmLabel: "Provision sign-in",
-                });
-                if (!confirmed) return;
-                setProvisionBusy(true);
-                try {
-                  await provisionJudge();
-                  toast.success("Judges' sign-in is provisioned.");
-                } catch {
-                  toast.error(
-                    "Could not provision judges' access. Check the server secret and manager role.",
-                  );
-                } finally {
-                  setProvisionBusy(false);
-                }
+              onClick={() => {
+                setJudicial(true);
+                setShowCreate(true);
               }}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold hover:border-primary disabled:opacity-60"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold"
             >
-              <Scale className="h-4 w-4" aria-hidden="true" />
-              {provisionBusy ? "Provisioning…" : "Judges' sign-in"}
+              <Scale className="size-4" />
+              New judge or recorder
             </button>
             <button
               type="button"
-              onClick={() => setShowCreate(true)}
+              onClick={() => {
+                setJudicial(false);
+                setShowCreate(true);
+              }}
               className="inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-brand"
             >
               <Plus className="h-4 w-4" aria-hidden="true" /> New account
@@ -182,13 +170,20 @@ function AccountsManager() {
                           )
                             return;
                           const res = await regen({ data: { id: a.id } });
-                          toast.success(`New code: ${res.code}`);
+                          setIssued(res.code);
                           void refresh();
                         }}
                         className="text-muted-foreground hover:text-primary"
                         title="Regenerate"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="text-xs font-semibold underline min-h-11"
+                        onClick={() => setRenew(a)}
+                      >
+                        Issue judge code
                       </button>
                     </div>
                   </td>
@@ -232,12 +227,99 @@ function AccountsManager() {
         />
       </div>
 
+      {renew && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
+          <form
+            className="max-w-md rounded-2xl bg-card p-6"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (renewBusy) return;
+              const date = String(new FormData(e.currentTarget).get("until"));
+              setRenewBusy(true);
+              try {
+                const result = await regen({
+                  data: { id: renew.id, judicial_until: date },
+                });
+                setRenew(null);
+                setIssued(result.code);
+                void refresh();
+              } catch {
+                toast.error(
+                  "The code was not confirmed. Check the tab before retrying.",
+                );
+              } finally {
+                setRenewBusy(false);
+              }
+            }}
+          >
+            <h2 className="font-display text-xl font-bold">
+              Issue a judge code for {renew.name}
+            </h2>
+            <p className="my-3">
+              This replaces the old code and restricts the account to the
+              Judges’ Room. The existing balance stays on this tab.
+            </p>
+            <label>
+              Last authorised day
+              <input
+                type="date"
+                name="until"
+                required
+                min={londonDay()}
+                className="my-2 block w-full rounded-xl border p-3"
+              />
+            </label>
+            <div className="mt-3 flex gap-4">
+              <button
+                disabled={renewBusy}
+                type="button"
+                onClick={() => setRenew(null)}
+              >
+                Cancel
+              </button>
+              <button
+                disabled={renewBusy}
+                className="rounded-full bg-primary p-3 text-primary-foreground"
+              >
+                Replace code
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {issued && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="New access code"
+            className="max-w-sm rounded-2xl bg-card p-6"
+          >
+            <h2 className="font-display text-2xl font-bold">
+              Private access code
+            </h2>
+            <p className="my-4 font-mono text-xl tracking-widest">{issued}</p>
+            <p>
+              Give this to the account holder privately. It won’t be shown
+              again. Judges use it at cafe1stalbans.co.uk/judges.
+            </p>
+            <button
+              autoFocus
+              className="mt-4 rounded-full bg-primary px-6 py-3 text-primary-foreground"
+              onClick={() => setIssued("")}
+            >
+              Done
+            </button>
+          </section>
+        </div>
+      )}
       {showCreate && (
         <CreateAccountModal
+          judicial={judicial}
           onClose={() => setShowCreate(false)}
           onCreated={(a) => {
             setShowCreate(false);
-            toast.success(`Tab created — code ${a.access_code}`);
+            setIssued(a.access_code);
             void refresh();
           }}
           create={create}
@@ -417,11 +499,13 @@ function TabOrdersPanel({
 }
 
 function CreateAccountModal({
+  judicial,
   onClose,
   onCreated,
   create,
 }: {
   onClose: () => void;
+  judicial: boolean;
   onCreated: (a: { access_code: string }) => void;
   create: ReturnType<typeof useServerFn<typeof createAccount>>;
 }) {
@@ -470,29 +554,37 @@ function CreateAccountModal({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg space-y-3 rounded-2xl border border-border bg-card p-6 shadow-2xl"
       >
-        <h2 className="font-display text-xl font-bold">New tab account</h2>
+        <h2 className="font-display text-xl font-bold">
+          {judicial ? "Issue a judge or recorder code" : "New business tab"}
+        </h2>
         <input
           required
-          placeholder="Business / account name"
+          placeholder={
+            judicial ? "Judge or recorder name" : "Business / account name"
+          }
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           className="h-11 w-full rounded-xl border border-border bg-background px-4"
         />
-        <label className="block text-sm font-semibold">
-          Judge or recorder · final authorised day
-          <input
-            type="date"
-            value={form.judicial_until}
-            onChange={(e) =>
-              setForm({ ...form, judicial_until: e.target.value })
-            }
-            className="mt-1 block min-h-11 w-full rounded-xl border px-3"
-          />
-          <span className="text-xs font-normal">
-            Leave blank for ordinary accounts. A date restricts orders to the
-            judges room.
-          </span>
-        </label>
+        {judicial && (
+          <label className="block text-sm font-semibold">
+            Last authorised day
+            <input
+              type="date"
+              required
+              min={londonDay()}
+              value={form.judicial_until}
+              onChange={(e) =>
+                setForm({ ...form, judicial_until: e.target.value })
+              }
+              className="mt-1 block min-h-11 w-full rounded-xl border px-3"
+            />
+            <span className="text-xs font-normal">
+              Orders can only go to the Judges’ Room. This code expires after
+              the date above.
+            </span>
+          </label>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <input
             placeholder="Contact person"

@@ -43,11 +43,10 @@ export function CafeRanges() {
           id="cafe-ranges"
           className="font-display text-3xl font-bold sm:text-4xl"
         >
-          Find your flavour
+          Our brands @ Café 1
         </h2>
         <p className="mt-2 text-muted-foreground">
-          Distinct menus, one Café 1 basket. Choose a kitchen and customise your
-          order.
+          Mix dishes from different brands in one basket. Customise your order.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
