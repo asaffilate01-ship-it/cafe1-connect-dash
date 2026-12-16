@@ -284,3 +284,10 @@ export const getJurorDailyStatus = createServerFn({ method: "POST" })
       return { found: false as const, message: "Daily balance unavailable. Please try again." };
     }
   });
+
+export const readJuryMenu = createServerFn({method:"POST"})
+.validator((d:unknown)=>z.object({code:z.string().trim().min(3).max(40)}).parse(d))
+.handler(async({data})=>{
+ const {juryCatalogue}=await import("./jury-catalogue.server");
+ return juryCatalogue(data.code);
+});

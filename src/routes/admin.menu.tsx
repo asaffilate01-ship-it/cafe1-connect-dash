@@ -1,3 +1,4 @@
+import { SiteSetup } from "@/components/site-setup";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AdminNav } from "@/components/admin-nav";
@@ -248,6 +249,7 @@ function MenuManagerInner() {
         </div>
       </div>
 
+      {roles.includes("admin") && <SiteSetup />}
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 md:grid-cols-[260px_minmax(0,1fr)]">
         {/* Categories sidebar */}
         <aside className="h-fit rounded-2xl border border-border bg-card p-4 md:sticky md:top-4">

@@ -149,23 +149,28 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     throw new Error(
       "Choose a weekday between 9am and 4pm from 4 January 2027, excluding bank holidays.",
     );
+  const catalog = data.juror_id
+    ? await (await import("./jury-catalogue.server")).juryReader(data.juror_id)
+    : supabase;
   const ids = data.items.map((i) => i.menu_item_id);
-  const { data: menu, error: menuErr } = await supabase
+  const { data: menu, error: menuErr } = await catalog
     .from("menu_items")
     .select(
       "id,name,price_cents,active,category_id,loyalty_drink,is_beverage,juror_menu",
     )
+    .eq("site_id", "cafe1000-0000-4000-8000-000000000001")
     .in("id", ids);
   if (menuErr) throw new Error(menuErr.message);
   const menuRows = (menu ?? []) as OrderMenuRow[];
   if (menuRows.some((item) => item.juror_menu) && !data.juror_id) {
     throw new Error("Verify your Juror ID to order from the Jury Only menu.");
   }
+  if(data.juror_id && menuRows.some(item=>!item.juror_menu)) throw Error("Please choose only meals from the jury menu for this order.");
   const categoryIds = [
     ...new Set(menuRows.map((item) => item.category_id).filter(Boolean)),
   ] as string[];
   const [itemModifiers, categoryModifiers] = await Promise.all([
-    supabase
+    catalog
       .from("menu_modifiers")
       .select(
         "id,name,price_cents,active,category_id,item_id,group_name,group_type,required,min_selections,max_selections,is_exclusive",
@@ -173,7 +178,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       .eq("active", true)
       .in("item_id", ids),
     categoryIds.length
-      ? supabase
+      ? catalog
           .from("menu_modifiers")
           .select(
             "id,name,price_cents,active,category_id,item_id,group_name,group_type,required,min_selections,max_selections,is_exclusive",
@@ -360,19 +365,6 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       }
     }
   }
-  if (data.juror_id) {
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
-    const { callOperationsRpc } = await import("./ops-rpc");
-    const rows = await callOperationsRpc<Array<{ ok: boolean }>>(
-      supabaseAdmin,
-      "cafe1_verify_juror_id",
-      { _code: data.juror_id },
-    );
-    if (!rows[0]?.ok)
-      throw new Error("Juror ID must be verified before ordering.");
-  }
-
   // Public delivery-only rules; approved internal court service has its own
   // location whitelist and does not require a residential postcode quote.
   if (

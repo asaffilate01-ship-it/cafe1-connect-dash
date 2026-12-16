@@ -1,13 +1,12 @@
+import { cart } from "@/lib/cart";
+import { tab } from "@/lib/tab";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { SiteHeader } from "@/components/site-header";
 import { GatedMenuList } from "@/components/gated-menu-list";
 import { OrderSetupGate } from "@/components/order-setup-gate";
-import {
-  getJurorDailyStatus,
-  verifyJurorIdForMenu,
-} from "@/lib/vouchers.functions";
+import { getJurorDailyStatus, verifyJurorIdForMenu } from "@/lib/vouchers.functions";
 import { jurySession, useJurySession } from "@/lib/jury-session";
 import { orderContext, useOrderContext } from "@/lib/order-context";
 import { JUROR_APPROVED_ROOMS, JUROR_DAILY_ALLOWANCE_CENTS } from "@/lib/juror";
@@ -17,7 +16,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/jury-menu")({
   validateSearch: (s: Record<string, unknown>) => ({
-    code: typeof s.code === "string" ? s.code : undefined,
+    code: undefined as string | undefined,
     room: typeof s.room === "string" ? s.room : undefined,
   }),
   head: () => ({
@@ -45,7 +44,7 @@ export const Route = createFileRoute("/jury-menu")({
 const ROOMS = JUROR_APPROVED_ROOMS;
 
 function JuryMenuPage() {
-  const { code: codeParam, room: roomParam } = Route.useSearch();
+  const { room: roomParam } = Route.useSearch();
   const session = useJurySession();
   const verifyJurorId = useServerFn(verifyJurorIdForMenu);
   const dailyStatus = useServerFn(getJurorDailyStatus);
@@ -55,7 +54,7 @@ function JuryMenuPage() {
     opted_in_today: boolean;
   }>(null);
 
-  const [code, setCode] = useState((codeParam ?? "").toUpperCase());
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ctx = useOrderContext();
@@ -84,10 +83,7 @@ function JuryMenuPage() {
     if (session && !ctx) setGateOpen(true);
   }, [session, ctx]);
 
-  const jurorFilter = useCallback(
-    (item: { juror_menu: boolean }) => item.juror_menu,
-    [],
-  );
+  const jurorFilter = useCallback((item: { juror_menu: boolean }) => item.juror_menu, []);
 
   async function verify(e: React.FormEvent) {
     e.preventDefault();
@@ -98,12 +94,13 @@ function JuryMenuPage() {
         data: { code: code.trim().toUpperCase() },
       });
       if (!res.ok || !res.code) {
-        setError(
-          res.message ||
-            "That Juror ID wasn't recognised. Please check it and try again.",
-        );
+        setError(res.message || "That Juror ID wasn't recognised. Please check it and try again.");
         return;
       }
+      cart.clear();
+      orderContext.clear();
+      tab.clear();
+      setCode("");
       jurySession.set({
         code: res.code,
         juror_id: res.code,
@@ -120,9 +117,7 @@ function JuryMenuPage() {
     }
   }
 
-  function chooseFulfilment(
-    kind: "lounge_counter" | (typeof ROOMS)[number]["id"],
-  ) {
+  function chooseFulfilment(kind: "lounge_counter" | (typeof ROOMS)[number]["id"]) {
     if (kind === "lounge_counter") {
       orderContext.set({
         mode: "dine_in",
@@ -155,45 +150,45 @@ function JuryMenuPage() {
               Jury only menu
             </p>
             <details className="my-4 rounded-xl border p-4 text-left text-sm">
-              <summary className="cursor-pointer font-bold">
-                How to use your jury voucher
-              </summary>
+              <summary className="cursor-pointer font-bold">How to use your jury voucher</summary>
               <ol className="ml-5 mt-3 list-decimal space-y-2">
                 <li>
-                  Enter your Juror ID here or on the café tablet. If you need
-                  help, show the ID privately at the till. Keep your PIN
-                  private.
+                  Enter your Juror ID here or on the café tablet. If you need help, show the ID
+                  privately at the till. Keep your PIN private.
                 </li>
                 <li>
-                  Choose your meal and check the included drink, allergens and
-                  any extras. Ask staff about allergies before ordering.
+                  Choose your meal and check the included drink, allergens and any extras. Ask staff
+                  about allergies before ordering.
                 </li>
                 <li>
-                  Select your approved court handover point. During
-                  deliberations, follow the usher’s instructions. Never enter
-                  case information or use a phone where prohibited.
+                  Select your approved court handover point. During deliberations, follow the
+                  usher’s instructions. Never enter case information or use a phone where
+                  prohibited.
                 </li>
                 <li>
-                  Check your allowance, enter your PIN privately and pay any
-                  balance. Keep the receipt and sign out on shared devices.
+                  Check your allowance, enter your PIN privately and pay any balance. Keep the
+                  receipt and sign out on shared devices.
                 </li>
                 <li>
-                  Tell the Jury Office which meals were funded when claiming
-                  expenses. Ask them about any remaining entitlement or
-                  corrected orders.
+                  Tell the Jury Office which meals were funded when claiming expenses. Ask them
+                  about any remaining entitlement or corrected orders.
                 </li>
               </ol>
             </details>
-            <h1 className="mt-2 font-display text-3xl font-black">
-              Open the jury menu
-            </h1>
+            <h1 className="mt-2 font-display text-3xl font-black">Open the jury menu</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Enter the Juror ID on your summons or jury sheet. Looking at the
-              menu costs nothing. You’ll need your private PIN to use a voucher.
+              Enter the Juror ID on your summons or jury sheet. Looking at the menu costs nothing.
+              You’ll need your private PIN to use a voucher.
             </p>
+            {(cart.get().items.length > 0 || tab.get()) && (
+              <p className="my-3 text-sm">
+                Opening the jury menu starts a fresh basket and closes any open tab.
+              </p>
+            )}
             <form onSubmit={verify} className="mt-6 space-y-3">
               <input
                 required
+                type="password"
                 autoFocus
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -202,11 +197,7 @@ function JuryMenuPage() {
                 placeholder="JUROR ID"
                 className="h-14 w-full rounded-2xl border border-border bg-background px-4 text-center font-mono text-xl tracking-[0.3em]"
               />
-              {error ? (
-                <p className="text-sm font-semibold text-destructive">
-                  {error}
-                </p>
-              ) : null}
+              {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
               <button
                 disabled={busy}
                 className="h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground shadow-brand disabled:opacity-60"
@@ -227,8 +218,7 @@ function JuryMenuPage() {
               >
                 View today's balance
               </Link>{" "}
-              or set up your PIN. Viewing this menu does not opt you in for
-              today.{" "}
+              or set up your PIN. Viewing this menu does not opt you in for today.{" "}
               <Link to="/menu" className="font-semibold text-primary">
                 Not a juror? Main menu
               </Link>
@@ -253,21 +243,18 @@ function JuryMenuPage() {
             JURY ONLY MENU — Café 1
           </h1>
           <p className="mt-3 text-primary-foreground/85">
-            Meals are provided <strong>only</strong> in the Jury Lounges and
-            Jury Rooms at St Albans Crown Court and St Albans Magistrates'
-            Court.
+            Meals are provided <strong>only</strong> in the Jury Lounges and Jury Rooms at St Albans
+            Crown Court and St Albans Magistrates' Court.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
             {session.code ? (
               <span className="rounded-full bg-white/15 px-3 py-1 font-mono">
-                {session.code}
+                ID ending {session.code.slice(-2)}
               </span>
             ) : null}
             <span className="rounded-full bg-white/15 px-3 py-1 font-semibold">
               {todayBalance
-                ? (todayBalance.opted_in_today
-                    ? "Used scheme today · "
-                    : "Not used today · ") +
+                ? (todayBalance.opted_in_today ? "Used scheme today · " : "Not used today · ") +
                   money(todayBalance.remaining_cents) +
                   " available"
                 : "Juror ID verified"}
@@ -275,6 +262,8 @@ function JuryMenuPage() {
             <button
               type="button"
               onClick={() => {
+                cart.clear();
+                orderContext.clear();
                 jurySession.clear();
                 toast.message("Signed out of the Jury Only menu");
               }}
@@ -284,9 +273,8 @@ function JuryMenuPage() {
             </button>
           </div>
           <p className="mt-3 text-xs text-primary-foreground/70">
-            Your voucher is only used when you spend it. The usual daily amount
-            is {money(JUROR_DAILY_ALLOWANCE_CENTS)}. Check your balance before
-            you order.
+            Your voucher is only used when you spend it. The usual daily amount is{" "}
+            {money(JUROR_DAILY_ALLOWANCE_CENTS)}. Check your balance before you order.
           </p>
         </div>
       </section>
@@ -300,9 +288,7 @@ function JuryMenuPage() {
           onClick={() => setGateOpen(true)}
           className="mt-2 inline-flex h-9 items-center rounded-full border border-primary px-4 text-xs font-bold text-primary hover:bg-primary/5"
         >
-          {ctx
-            ? "Change how you'd like your order"
-            : "How would you like your order?"}
+          {ctx ? "Change how you'd like your order" : "How would you like your order?"}
         </button>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <button

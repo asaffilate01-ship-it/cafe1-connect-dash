@@ -5,6 +5,7 @@ const files = [
   "20261216094600_marketplace_receipts",
   "20261216102000_shared_kitchen_checks",
   "20261216110500_service_controls",
+  "20261216123000_st_albans_operations",
 ];
 const preflight = `do $$ begin
  if to_regclass('public.cafe1_kitchen_checks') is not null or to_regnamespace('cafe1_inbound') is not null or to_regprocedure('public.cafe1_judicial_until(uuid)') is not null then

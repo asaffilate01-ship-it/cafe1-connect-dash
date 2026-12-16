@@ -1,3 +1,6 @@
+import { useServerFn } from "@tanstack/react-start";
+import { useJurySession } from "@/lib/jury-session";
+import { readJuryMenu } from "@/lib/vouchers.functions";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -18,6 +21,7 @@ type Item = {
   image_url: string | null;
   is_veg: boolean;
   juror_menu: boolean;
+  allergens?: string[];
 };
 
 /**
@@ -39,20 +43,45 @@ export function GatedMenuList({
   const count = cartState.items.reduce((a, i) => a + i.qty, 0);
   const total = cartState.items.reduce((a, i) => a + i.qty * i.price_cents, 0);
 
+  const jury = useJurySession();
+  const loadPrivate = useServerFn(readJuryMenu);
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["gated-menu", juryOnly],
+    queryKey: ["gated-menu", juryOnly, juryOnly ? jury?.verified_at : null],
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
+      if (juryOnly) {
+        const code = jury?.juror_id ?? jury?.code;
+        if (!code) throw Error("Juror ID required");
+        const [privateMenu, categories] = await Promise.all([
+          loadPrivate({ data: { code } }),
+          supabase.from("menu_categories").select("*").eq("active", true).order("sort_order"),
+        ]);
+        if (categories.error) throw Error("Menu unavailable.");
+        return {
+          cats: categories.data,
+          items: privateMenu.items as Item[],
+          mods: privateMenu.mods,
+        };
+      }
       const [cats, items, mods] = await Promise.all([
         supabase.from("menu_categories").select("*").eq("active", true).order("sort_order"),
         supabase
           .from("menu_items")
           .select(
-            "id, category_id, name, description, price_cents, image_url, is_veg, juror_menu, active, sort_order",
+            "id, category_id, name, description, price_cents, image_url, is_veg, juror_menu, allergens, active, sort_order",
           )
           .eq("active", true)
           .eq("juror_menu", juryOnly)
           .order("sort_order"),
-        supabase.from("menu_modifiers").select("id,item_id,category_id,name,description,price_cents,is_veg,group_name,group_type,required,min_selections,max_selections,is_exclusive,sort_order").eq("active", true).order("sort_order"),
+        supabase
+          .from("menu_modifiers")
+          .select(
+            "id,item_id,category_id,name,description,price_cents,is_veg,group_name,group_type,required,min_selections,max_selections,is_exclusive,sort_order",
+          )
+          .eq("active", true)
+          .order("sort_order"),
       ]);
       if (cats.error || items.error || mods.error) throw new Error("Menu unavailable.");
       return { cats: cats.data ?? [], items: (items.data ?? []) as Item[], mods: mods.data ?? [] };
@@ -86,7 +115,10 @@ export function GatedMenuList({
       );
   }, [data, q, filter]);
 
-  const optionsFor = (item: Item): Modifier[] => (data?.mods ?? []).filter((m) => m.item_id === item.id || (!m.item_id && m.category_id === item.category_id));
+  const optionsFor = (item: Item): Modifier[] =>
+    (data?.mods ?? []).filter(
+      (m) => m.item_id === item.id || (!m.item_id && m.category_id === item.category_id),
+    );
   return (
     <div className="pb-28">
       <div className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
@@ -105,7 +137,9 @@ export function GatedMenuList({
         {isLoading ? (
           <p className="py-16 text-center text-sm text-muted-foreground">Loading menu…</p>
         ) : isError ? (
-          <p role="alert" className="py-16 text-center text-sm">Menu temporarily unavailable. Please try again.</p>
+          <p role="alert" className="py-16 text-center text-sm">
+            Menu temporarily unavailable. Please try again.
+          </p>
         ) : sections.length === 0 ? (
           <p className="py-16 text-center text-sm text-muted-foreground">{emptyMessage}</p>
         ) : (
@@ -131,19 +165,40 @@ export function GatedMenuList({
                         {item.name}
                         {item.is_veg ? <Leaf className="h-3.5 w-3.5 text-green-600" /> : null}
                       </p>
+                      {item.allergens?.length ? (
+                        <p className="text-sm font-medium">
+                          Allergens · {item.allergens.join(", ")}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          Please ask the team about allergens before ordering.
+                        </p>
+                      )}
                       {item.description ? (
                         <p className="line-clamp-2 text-sm text-muted-foreground">
                           {item.description}
                         </p>
                       ) : null}
-                      <p className="mt-1 text-sm font-bold">{hasTwoPortions(optionsFor(item)) ? "From " : ""}{money(item.price_cents)}</p>
-                      {hasTwoPortions(optionsFor(item)) && <p className="text-xs text-muted-foreground">Small · Regular</p>}
-                      {isValueMealDeal(item.price_cents, optionsFor(item)) && <p className="text-xs font-semibold text-primary">Water or squash included</p>}
+                      <p className="mt-1 text-sm font-bold">
+                        {hasTwoPortions(optionsFor(item)) ? "From " : ""}
+                        {money(item.price_cents)}
+                      </p>
+                      {hasTwoPortions(optionsFor(item)) && (
+                        <p className="text-xs text-muted-foreground">Small · Regular</p>
+                      )}
+                      {isValueMealDeal(item.price_cents, optionsFor(item)) && (
+                        <p className="text-xs font-semibold text-primary">
+                          Water or squash included
+                        </p>
+                      )}
                     </div>
                     <button
                       type="button"
                       onClick={() => {
-                        if (optionsFor(item).length) { setCustomising(item); return; }
+                        if (optionsFor(item).length) {
+                          setCustomising(item);
+                          return;
+                        }
                         cart.add({
                           menu_item_id: item.id,
                           name: item.name,
@@ -151,7 +206,9 @@ export function GatedMenuList({
                         });
                         toast.success(`${item.name} added`);
                       }}
-                      aria-label={optionsFor(item).length ? `Customise ${item.name}` : `Add ${item.name}`}
+                      aria-label={
+                        optionsFor(item).length ? `Customise ${item.name}` : `Add ${item.name}`
+                      }
                       className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
                     >
                       <Plus className="h-5 w-5" />
@@ -164,7 +221,13 @@ export function GatedMenuList({
         )}
       </div>
 
-      {customising && <CustomiseSheet item={customising} mods={optionsFor(customising)} onClose={() => setCustomising(null)} />}
+      {customising && (
+        <CustomiseSheet
+          item={customising}
+          mods={optionsFor(customising)}
+          onClose={() => setCustomising(null)}
+        />
+      )}
       {count > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-4 backdrop-blur">
           <Link

@@ -14,10 +14,10 @@ import { tab, useTab } from "@/lib/tab";
 import { toast } from "sonner";
 import { useStoreStatus } from "@/hooks/use-store-status";
 import { buildScheduleSlots } from "@/lib/business";
-import { useOrderContext, describeContext } from "@/lib/order-context";
+import { orderContext, useOrderContext, describeContext } from "@/lib/order-context";
 import { OrderSetupGate } from "@/components/order-setup-gate";
 import { requiresOrderSetup } from "@/lib/menu-intent";
-import { useJurySession } from "@/lib/jury-session";
+import { jurySession, useJurySession } from "@/lib/jury-session";
 import { Settings2 } from "lucide-react";
 import { REWARD_TIERS, rewardDiscountCents } from "@/lib/loyalty-tiers";
 import { listAddresses } from "@/lib/addresses.functions";
@@ -655,6 +655,7 @@ function Checkout() {
         },
       });
       cart.clear();
+      if(jurorMenuId){jurySession.clear();orderContext.clear();}
       if (res.on_tab) {
         if (tabSession?.judicial) tab.clear();
         toast.success(`Added to ${tabSession?.name}'s tab`);
