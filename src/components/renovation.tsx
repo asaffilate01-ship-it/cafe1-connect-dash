@@ -15,7 +15,7 @@ export function Renovation() {
         </div>
       </div>
       <div className="relative min-h-64">
-        <img src={court} alt="St Albans Crown Court" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={court} alt="A selection of Café 1 lunches" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
       </div>
     </main>
   );
