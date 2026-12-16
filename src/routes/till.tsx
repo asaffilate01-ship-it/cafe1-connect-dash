@@ -50,6 +50,7 @@ import { isReaderOnline } from "@/lib/reader-status";
 import { JUROR_DAILY_ALLOWANCE_CENTS, JUROR_FOOD_DISCOUNT_PERCENT } from "@/lib/juror";
 import { money } from "@/lib/format";
 import { calculateCounterDue } from "@/lib/counter-pricing";
+import { isValueMealDeal } from "@/lib/cafe-ranges";
 import { askConfirm, askPrompt } from "@/lib/confirm";
 import { useCustomerDisplayStatus } from "@/hooks/use-customer-display-status";
 import {
@@ -218,6 +219,7 @@ type CounterBasketInput = {
   pos_terminal: Side;
   voucher_code?: string;
   voucher_pin?: string;
+  expected_total_cents?: number;
   items: Array<{
     menu_item_id: string;
     qty: number;
@@ -605,9 +607,23 @@ function Till() {
   const total = lines.reduce((s, l) => s + l.price_cents * l.qty, 0);
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const foodTotal = lines.reduce((s, l) => s + (l.is_beverage ? 0 : l.price_cents * l.qty), 0);
+  const eligibleTotal = lines.reduce((sum, line) => {
+    const item = items.find((i) => i.id === line.id);
+    if (!item) return sum; // fail closed for a stale catalogue until refreshed
+    const options = modifiers.filter(
+      (m) => m.item_id === item.id || (!m.item_id && m.category_id === item.category_id),
+    );
+    return (
+      sum +
+      (!item.is_beverage && isValueMealDeal(item.price_cents, options)
+        ? 0
+        : line.price_cents * line.qty)
+    );
+  }, 0);
   const pricing = calculateCounterDue({
     subtotalCents: total,
     foodSubtotalCents: foodTotal,
+    retailEligibleSubtotalCents: eligibleTotal,
     voucherRemainingCents: voucher?.remaining_cents,
     optedIn: !!voucher,
     manualDiscountType: manualDiscount?.type ?? null,
@@ -618,13 +634,17 @@ function Till() {
   const manualDiscountCents = pricing.manualDiscountCents;
   const due = pricing.dueCents;
   /** Sent with every counter order so the discount is priced and audited server-side. */
-  const manualDiscountArgs = manualDiscount
-    ? {
-        manual_discount_type: manualDiscount.type,
-        manual_discount_value: manualDiscount.value,
-        manual_discount_reason: manualDiscount.reason,
-      }
-    : {};
+  const manualDiscountArgs = useMemo(
+    () =>
+      manualDiscount && !voucher
+        ? {
+            manual_discount_type: manualDiscount.type,
+            manual_discount_value: manualDiscount.value,
+            manual_discount_reason: manualDiscount.reason,
+          }
+        : {},
+    [manualDiscount, voucher],
+  );
 
   // mirror the basket onto the customer-facing second screen (/display)
   useEffect(() => {
@@ -879,6 +899,7 @@ function Till() {
             voucher_code: voucher?.code,
             voucher_pin: voucher?.pin,
             ...manualDiscountArgs,
+            expected_total_cents: due,
             items: lines.map((line) => ({
               menu_item_id: line.id,
               qty: line.qty,
@@ -897,6 +918,7 @@ function Till() {
     [
       completeSale,
       create,
+      due,
       lines,
       manualDiscountArgs,
       name,
@@ -918,6 +940,8 @@ function Till() {
     async (account: { id: string; name: string }) => {
       if (!shift) return toast.error("Open a till shift first");
       if (!online) return toast.error("The till is offline — reconnect before charging a tab");
+      if (voucher || manualDiscount)
+        return toast.error("Remove the voucher or manual discount before charging a tab.");
       setBusy(true);
       try {
         const { match } = await findSimilar({
@@ -951,9 +975,7 @@ function Till() {
             type,
             table_number: table.trim() || undefined,
             pos_terminal: side,
-            voucher_code: voucher?.code,
-            voucher_pin: voucher?.pin,
-            ...manualDiscountArgs,
+            expected_total_cents: due,
             items: lines.map((line) => ({
               menu_item_id: line.id,
               qty: line.qty,
@@ -976,8 +998,9 @@ function Till() {
       chargeToAccount,
       completeSale,
       findSimilar,
+      due,
       lines,
-      manualDiscountArgs,
+      manualDiscount,
       online,
       prepareOrder,
       shift,
@@ -1905,6 +1928,7 @@ function Till() {
               ) : (
                 lines.length > 0 && (
                   <button
+                    disabled={!!voucher || eligibleTotal === 0}
                     onClick={() => setDiscountOpen(true)}
                     className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 text-xs font-bold uppercase tracking-wide text-amber-300 hover:border-amber-400 md:h-9"
                   >
@@ -1916,9 +1940,11 @@ function Till() {
           )}
           {discountOpen && (
             <ManualDiscountModal
-              dueCents={total - voucherApplied - jurorDiscount}
+              dueCents={eligibleTotal}
               onClose={() => setDiscountOpen(false)}
               onApply={(value) => {
+                if (voucher)
+                  return toast.error("Remove the court voucher before applying a manual discount.");
                 setManualDiscount(value);
                 setDiscountOpen(false);
               }}
@@ -2157,6 +2183,10 @@ function Till() {
                 label="House tab"
                 hint="Choose an account · bill now, settle later"
                 onClick={() => {
+                  if (voucher || manualDiscount)
+                    return toast.error(
+                      "Remove the voucher or manual discount before charging a tab.",
+                    );
                   setPayOpen(false);
                   setTabOpen(true);
                 }}
@@ -2203,6 +2233,7 @@ function Till() {
             voucher_code: voucher?.code,
             voucher_pin: voucher?.pin,
             ...manualDiscountArgs,
+            expected_total_cents: due,
             items: lines.map((line) => ({
               menu_item_id: line.id,
               qty: line.qty,
@@ -2227,6 +2258,12 @@ function Till() {
         <VoucherModal
           onClose={() => setVoucherOpen(false)}
           onApply={(v) => {
+            if (manualDiscount) {
+              setManualDiscount(null);
+              toast.info(
+                "Manual discount removed: court vouchers cannot be combined with retail discounts.",
+              );
+            }
             setVoucher(v);
             setVoucherOpen(false);
           }}

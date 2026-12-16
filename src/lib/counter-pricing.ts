@@ -1,12 +1,13 @@
-import { jurorFoodDiscount } from "@/lib/juror";
+import { JUROR_FOOD_DISCOUNT_PERCENT } from "@/lib/juror";
 
 export function calculateCounterDue(input: {
   subtotalCents: number;
   foodSubtotalCents: number;
   voucherRemainingCents?: number;
+  retailEligibleSubtotalCents?: number;
   /** Scheme members only: the 10% food discount needs an opted-in juror. */
   optedIn?: boolean;
-  /** Ad-hoc discount keyed in by the operator, applied last. */
+  /** A single manual retail benefit, only on non-deal items. */
   manualDiscountType?: "percent" | "fixed_amount" | null;
   manualDiscountValue?: number;
 }) {
@@ -22,15 +23,23 @@ export function calculateCounterDue(input: {
   const discountCents =
     input.voucherRemainingCents === undefined || input.optedIn === false
       ? 0
-      : jurorFoodDiscount(subtotalCents - voucherCents, foodSubtotalCents);
+      : Math.round(
+          (Math.max(0, foodSubtotalCents - voucherCents) * JUROR_FOOD_DISCOUNT_PERCENT) / 100,
+        );
   const beforeManual = Math.max(0, subtotalCents - voucherCents - discountCents);
+  const eligibleSubtotal = Math.min(
+    subtotalCents,
+    Math.max(0, Math.trunc(input.retailEligibleSubtotalCents ?? subtotalCents)),
+  );
   const rawManual =
-    input.manualDiscountType && (input.manualDiscountValue ?? 0) > 0
+    input.voucherRemainingCents === undefined &&
+    input.manualDiscountType &&
+    (input.manualDiscountValue ?? 0) > 0
       ? input.manualDiscountType === "percent"
-        ? Math.round((beforeManual * Math.min(100, input.manualDiscountValue ?? 0)) / 100)
+        ? Math.round((eligibleSubtotal * Math.min(100, input.manualDiscountValue ?? 0)) / 100)
         : Math.trunc(input.manualDiscountValue ?? 0)
       : 0;
-  const manualDiscountCents = Math.min(Math.max(0, rawManual), beforeManual);
+  const manualDiscountCents = Math.min(Math.max(0, rawManual), beforeManual, eligibleSubtotal);
   return {
     subtotalCents,
     voucherCents,

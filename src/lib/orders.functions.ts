@@ -8,6 +8,10 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { validateModifierSelection, type ModifierRule } from "./modifier-rules";
 import { statusAfterMarkPaid } from "./mark-paid";
+import { isValueMealDeal } from "./cafe-ranges";
+import { memberReduction, pricedUnits, quoteCheckoutPricing } from "./checkout-pricing";
+import type { Reduction } from "./court-pricing";
+import type { Json } from "@/integrations/supabase/types";
 
 function createServerSupabase(bearer?: string) {
   const url = process.env.SUPABASE_URL!;
@@ -90,6 +94,7 @@ const CreateOrderSchema = z.object({
   /** Loyalty reward tier the customer chose to spend on this order. */
   points_to_redeem: z.number().int().min(0).max(1000).optional().default(0),
   /** Signed-in delivery customers can store the address for next time. */
+  expected_total_cents: z.number().int().min(0).max(1_000_000).optional(),
   save_address: z.boolean().optional().default(false),
   address_label: z.string().trim().max(40).optional(),
 });
@@ -115,32 +120,24 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   } catch (e) {
     console.error("[orders] unpaid purge failed", e);
   }
-  const judgeHandle = data.account_code?.startsWith("J:")
-    ? data.account_code
-    : null;
+  const judgeHandle = data.account_code?.startsWith("J:") ? data.account_code : null;
   const authHeader =
-    partner || judgeHandle
-      ? ""
-      : (getRequest()?.headers.get("authorization") ?? "");
+    partner || judgeHandle ? "" : (getRequest()?.headers.get("authorization") ?? "");
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   const validToken = token && token.split(".").length === 3 ? token : "";
   const supabase = createServerSupabase(validToken || undefined);
   let userId: string | null = null;
-  let authEmail: string | null = null;
   let verifiedEmail: string | null = null;
   if (validToken) {
     const { data: u } = await supabase.auth.getUser(validToken);
     userId = u.user?.id ?? null;
-    authEmail = u.user?.email ?? null;
     verifiedEmail = u.user?.email_confirmed_at
-      ? (authEmail?.trim().toLowerCase() ?? null)
+      ? (u.user.email?.trim().toLowerCase() ?? null)
       : null;
   }
 
   const serviceTime =
-    data.schedule_mode === "scheduled"
-      ? new Date(data.scheduled_for ?? "")
-      : new Date();
+    data.schedule_mode === "scheduled" ? new Date(data.scheduled_for ?? "") : new Date();
   if (
     !Number.isFinite(serviceTime.getTime()) ||
     serviceTime.getTime() < Date.now() - 60000 ||
@@ -152,9 +149,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   const ids = data.items.map((i) => i.menu_item_id);
   const { data: menu, error: menuErr } = await supabase
     .from("menu_items")
-    .select(
-      "id,name,price_cents,active,category_id,loyalty_drink,is_beverage,juror_menu",
-    )
+    .select("id,name,price_cents,active,category_id,loyalty_drink,is_beverage,juror_menu")
     .in("id", ids);
   if (menuErr) throw new Error(menuErr.message);
   const menuRows = (menu ?? []) as OrderMenuRow[];
@@ -193,10 +188,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   const modById = new Map(modRows.map((m) => [m.id, m]));
 
   let subtotal = 0;
-  // Food (non-beverage) value — the juror scheme's 10% only applies to food.
-  let food_subtotal = 0;
-  // Base prices of every loyalty-eligible drink unit in this order (for "11th free").
-  const drinkUnitPrices: number[] = [];
+  const pricingItems: Parameters<typeof pricedUnits>[0] = [];
   const lines = data.items.map((i) => {
     const m = byId.get(i.menu_item_id);
     if (!m || !m.active) throw new Error(`Item unavailable`);
@@ -205,19 +197,14 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       throw new Error("The same add-on cannot be selected twice");
     }
     const applicable = modRows.filter(
-      (mod) =>
-        mod.item_id === m.id ||
-        (!mod.item_id && mod.category_id === m.category_id),
+      (mod) => mod.item_id === m.id || (!mod.item_id && mod.category_id === m.category_id),
     );
     const chosen = requestedIds.map((id) => {
       const mod = modById.get(id);
       if (
         !mod ||
         !mod.active ||
-        !(
-          mod.item_id === m.id ||
-          (!mod.item_id && mod.category_id === m.category_id)
-        )
+        !(mod.item_id === m.id || (!mod.item_id && mod.category_id === m.category_id))
       ) {
         throw new Error("An add-on you chose is no longer available");
       }
@@ -225,17 +212,18 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     });
     const modifierErrors = validateModifierSelection(applicable, requestedIds);
     if (modifierErrors.length) throw new Error(modifierErrors[0]);
-    const unit =
-      m.price_cents + chosen.reduce((s, mod) => s + mod.price_cents, 0);
+    const unit = m.price_cents + chosen.reduce((s, mod) => s + mod.price_cents, 0);
     subtotal += unit * i.qty;
-    if (!m.is_beverage) food_subtotal += unit * i.qty;
-    if (m.loyalty_drink) {
-      for (let n = 0; n < i.qty; n++) drinkUnitPrices.push(m.price_cents);
-    }
-    const noteParts = [
-      ...chosen.map((mod) => mod.name),
-      ...(i.notes ? [i.notes] : []),
-    ];
+    pricingItems.push({
+      id: m.id,
+      qty: i.qty,
+      unitCents: unit,
+      baseCents: m.price_cents,
+      beverage: m.is_beverage,
+      loyaltyDrink: m.loyalty_drink,
+      mealDeal: !m.is_beverage && isValueMealDeal(m.price_cents, applicable),
+    });
+    const noteParts = [...chosen.map((mod) => mod.name), ...(i.notes ? [i.notes] : [])];
     return {
       menu_item_id: m.id,
       name: m.name,
@@ -252,9 +240,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   ]);
 
   if (settings && !settings.accepting_orders) {
-    throw new Error(
-      settings.closed_message || "Sorry, we're not accepting orders right now.",
-    );
+    throw new Error(settings.closed_message || "Sorry, we're not accepting orders right now.");
   }
   if (settings && subtotal < (settings.min_order_cents ?? 0)) {
     const min = (settings.min_order_cents / 100).toFixed(2);
@@ -276,22 +262,18 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   let staff_member_id: string | null = null;
   let staff_discount_percent = 0;
   if (userId && verifiedEmail) {
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: staffRow, error: staffError } = await supabaseAdmin
       .from("court_staff_members")
       .select("id,status,discount_percent,email")
       .eq("user_id", userId)
       .eq("status", "approved")
       .maybeSingle();
-    if (staffError)
-      throw new Error("Unable to verify court staff eligibility.");
+    if (staffError) throw new Error("Unable to verify court staff eligibility.");
     if (staffRow && staffRow.email.trim().toLowerCase() === verifiedEmail) {
       staff_member_id = staffRow.id;
       staff_discount_percent = Number(
-        staffRow.discount_percent ??
-          settings?.court_staff_discount_percent ??
-          10,
+        staffRow.discount_percent ?? settings?.court_staff_discount_percent ?? 10,
       );
     }
   }
@@ -302,30 +284,23 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
         "Court delivery points are only available to approved court staff on delivery orders.",
       );
     }
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: locations, error } = await supabaseAdmin
       .from("court_delivery_locations")
       .select("id")
       .eq("label", data.court_location)
       .eq("active", true)
       .limit(1);
-    if (error || !locations?.length)
-      throw new Error("Choose an active court delivery point.");
+    if (error || !locations?.length) throw new Error("Choose an active court delivery point.");
   }
 
   // An online juror order is fulfilled only in an approved Jury Lounge/Room.
   // An ID-only menu session can order and pay personally without claiming.
-  const {
-    approvedJuryRoom,
-    isCourtDeliveryAddress,
-    JUROR_DELIVERY_RULE_MESSAGE,
-  } = await import("./juror");
+  const { approvedJuryRoom, isCourtDeliveryAddress, JUROR_DELIVERY_RULE_MESSAGE } =
+    await import("./juror");
   const jurorOrder = !!(data.voucher_code || data.juror_id);
   if (jurorOrder && data.account_code)
-    throw new Error(
-      "Juror voucher orders cannot be charged to another account tab.",
-    );
+    throw new Error("Juror voucher orders cannot be charged to another account tab.");
   const courtRoom = jurorOrder ? approvedJuryRoom(data.jury_room) : null;
   if (data.jury_room && !jurorOrder) {
     throw new Error("A verified Juror ID is required to select a jury room.");
@@ -334,12 +309,9 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     if (
       data.voucher_code &&
       data.juror_id &&
-      data.voucher_code.trim().toUpperCase() !==
-        data.juror_id.trim().toUpperCase()
+      data.voucher_code.trim().toUpperCase() !== data.juror_id.trim().toUpperCase()
     ) {
-      throw new Error(
-        "Your voucher must belong to the Juror ID used to open this menu.",
-      );
+      throw new Error("Your voucher must belong to the Juror ID used to open this menu.");
     }
     if (!courtRoom || data.type === "collection") {
       throw new Error(JUROR_DELIVERY_RULE_MESSAGE);
@@ -361,28 +333,20 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     }
   }
   if (data.juror_id) {
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { callOperationsRpc } = await import("./ops-rpc");
     const rows = await callOperationsRpc<Array<{ ok: boolean }>>(
       supabaseAdmin,
       "cafe1_verify_juror_id",
       { _code: data.juror_id },
     );
-    if (!rows[0]?.ok)
-      throw new Error("Juror ID must be verified before ordering.");
+    if (!rows[0]?.ok) throw new Error("Juror ID must be verified before ordering.");
   }
 
   // Public delivery-only rules; approved internal court service has its own
   // location whitelist and does not require a residential postcode quote.
-  if (
-    data.type === "delivery" &&
-    settings &&
-    !courtStaffDelivery &&
-    !courtRoom
-  ) {
-    const ds =
-      settings as unknown as import("./delivery.server").DeliverySettings;
+  if (data.type === "delivery" && settings && !courtStaffDelivery && !courtRoom) {
+    const ds = settings as unknown as import("./delivery.server").DeliverySettings;
     const { isWithinDeliveryWindow, formatWindow, checkDeliveryArea } =
       await import("./delivery.server");
     const when =
@@ -405,103 +369,74 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
         ? 0
         : baseDeliveryFee
       : 0;
-  if (staff_member_id || courtRoom) delivery_fee = 0;
-
-  // Validate and apply promo code (public RPC).
-  let promo_discount = 0;
-  let applied_promo: string | null = null;
-  let free_delivery_promo = false;
+  if (courtStaffDelivery || courtRoom) delivery_fee = 0;
+  const scheme = data.account_code ? "tab" : jurorOrder ? "juror" : "public";
+  if (scheme !== "public" && (data.promo_code || data.points_to_redeem)) {
+    throw new Error("Court voucher and tab orders cannot combine retail rewards.");
+  }
+  if (data.promo_code && data.points_to_redeem)
+    throw new Error("Choose either a promo or a points reward.");
+  const priced = pricedUnits(pricingItems);
+  const { supabaseAdmin: pricingAdmin } = await import("@/integrations/supabase/client.server");
+  let promo: Reduction | undefined;
+  let promoCode: string | null = null;
   if (data.promo_code) {
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
-    const { data: rows, error: pErr } = await supabaseAdmin.rpc(
-      "validate_promo_code",
-      {
-        _code: data.promo_code.trim().toUpperCase(),
-        _subtotal_cents: subtotal,
-        _order_type: data.type,
-        _email: (data.customer_email || authEmail || "").trim() || undefined,
-      },
-    );
-    if (pErr) throw new Error(pErr.message);
-    const row = (rows ?? [])[0];
-    if (!row || !row.valid)
-      throw new Error(row?.message || "That promo code isn't valid.");
-    applied_promo = row.code;
-    if (row.discount_type === "free_delivery") {
-      free_delivery_promo = true;
-      delivery_fee = 0;
-    } else {
-      promo_discount = Math.min(row.discount_cents ?? 0, subtotal);
-    }
-  }
-
-  // Approved-member discount: ONLY for people listed in the backend
-  // (Admin → Approved members). Each member can be set to a percentage, a
-  // fixed amount off, or free delivery. Simply being signed in earns points,
-  // not a discount.
-  let discount_percent = 0;
-  let member_fixed_discount = 0;
-  const discountEmail = verifiedEmail;
-  if (discountEmail) {
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
-    const { data: dRows } = await supabaseAdmin.rpc("get_customer_discount", {
-      _email: discountEmail,
+    const { data: rows, error } = await pricingAdmin.rpc("validate_promo_code", {
+      _code: data.promo_code.trim().toUpperCase(),
+      _subtotal_cents: subtotal,
+      _order_type: data.type,
+      _email: verifiedEmail ?? undefined,
     });
-    const member = (dRows ?? [])[0];
-    if (member?.discount_type === "fixed_amount") {
-      member_fixed_discount = Math.min(member.amount_cents ?? 0, subtotal);
-    } else if (member?.discount_type === "free_delivery") {
-      delivery_fee = 0;
-    } else if ((member?.percent ?? 0) > discount_percent) {
-      discount_percent = member?.percent ?? 0;
-    }
+    if (error) throw new Error(error.message);
+    const row = rows?.[0];
+    if (!row?.valid) throw new Error(row?.message || "That promo code isn't valid.");
+    promoCode = row.code;
+    promo = { type: row.discount_type, value: row.discount_value };
   }
-  if (staff_discount_percent > discount_percent)
-    discount_percent = staff_discount_percent;
-  const loyalty_discount =
-    Math.round(subtotal * (discount_percent / 100)) + member_fixed_discount;
-  const staff_discount_cents = staff_member_id ? loyalty_discount : 0;
-
-  // Coffee/tea loyalty: every 10 drinks earns a free one, auto-redeemed on the
-  // next order that contains an eligible drink. Registered customers only.
+  let member: Reduction | undefined;
+  if (scheme === "public" && verifiedEmail) {
+    const { data: rows, error } = await pricingAdmin.rpc("get_customer_discount", {
+      _email: verifiedEmail,
+    });
+    if (error) throw new Error("Unable to verify membership pricing.");
+    member = memberReduction(rows?.[0]);
+  }
+  let customer: Parameters<typeof quoteCheckoutPricing>[0]["customer"];
   let stamps_before = 0;
-  let free_drinks_available = 0;
-  let free_drinks_used = 0;
-  let free_drink_discount = 0;
-  if (userId) {
-    const { data: prof } = await supabase
+  if (userId && verifiedEmail && scheme !== "tab") {
+    const { data: profile, error } = await pricingAdmin
       .from("profiles")
-      .select("drink_stamps, free_drinks_available")
+      .select("loyalty_points,drink_stamps,free_drinks_available")
       .eq("id", userId)
       .maybeSingle();
-    stamps_before = prof?.drink_stamps ?? 0;
-    free_drinks_available = prof?.free_drinks_available ?? 0;
-    if (free_drinks_available > 0 && drinkUnitPrices.length > 0) {
-      const cheapestFirst = [...drinkUnitPrices].sort((a, b) => a - b);
-      free_drinks_used = Math.min(free_drinks_available, cheapestFirst.length);
-      free_drink_discount = cheapestFirst
-        .slice(0, free_drinks_used)
-        .reduce((s, p) => s + p, 0);
-    }
+    if (error) throw new Error("Could not verify loyalty balance.");
+    customer = {
+      verified: true,
+      pointsBalance: profile?.loyalty_points ?? 0,
+      freeDrinks: profile?.free_drinks_available ?? 0,
+    };
+    stamps_before = profile?.drink_stamps ?? 0;
   }
-
-  const discount = Math.min(
-    subtotal,
-    loyalty_discount + promo_discount + free_drink_discount,
-  );
-  // Drinks paid for on this order earn stamps (free ones don't).
-  const stamps_earned = Math.max(0, drinkUnitPrices.length - free_drinks_used);
-  const stamps_total = stamps_before + stamps_earned;
-  const new_free_drinks = Math.floor(stamps_total / 10);
-  const drink_stamps_after = stamps_total % 10;
-  const free_drinks_after =
-    free_drinks_available - free_drinks_used + new_free_drinks;
-  const total = Math.max(0, subtotal - discount) + delivery_fee;
-  const points_earned = userId
-    ? Math.floor(Math.max(0, subtotal - discount) / 100) * POINTS_PER_POUND
-    : 0;
+  const tip_cents = data.account_code ? 0 : Math.max(0, Math.min(TIP_MAX_CENTS, data.tip_cents));
+  const pricingFacts = {
+    lines: priced,
+    scheme,
+    deliveryCents: delivery_fee,
+    tipCents: tip_cents,
+    staff: staff_member_id
+      ? { type: "percent" as const, value: staff_discount_percent }
+      : undefined,
+    member,
+    promo,
+    points: data.points_to_redeem,
+    customer,
+  } as const;
+  // Validate selected rewards before taking any voucher hold.
+  const estimate = quoteCheckoutPricing(pricingFacts);
+  const total =
+    estimate.subtotalCents +
+    estimate.deliveryCents -
+    (estimate.benefitSource === "points" ? 0 : estimate.retailDiscountCents);
   const reference = `WEBSITE-ORDER-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const { randomBytes, randomUUID } = await import("node:crypto");
   const { hashTrackingToken } = await import("./order-access.server");
@@ -517,14 +452,11 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   let voucher_holder_id: string | null = null;
   let voucher_holder_name: string | null = null;
   let voucher_reservation_token: string | null = null;
-  let voucher_opted_in = false;
   {
     const vCode = (data.voucher_code || "").trim();
     if (vCode) {
-      if (!data.voucher_pin)
-        throw new Error("Enter the six-digit voucher PIN.");
-      const { supabaseAdmin } =
-        await import("@/integrations/supabase/client.server");
+      if (!data.voucher_pin) throw new Error("Enter the six-digit voucher PIN.");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { callOperationsRpc } = await import("./ops-rpc");
       voucher_reservation_token = randomUUID();
       const reserved = await callOperationsRpc<
@@ -538,7 +470,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       >(supabaseAdmin, "reserve_juror_voucher", {
         _code: vCode,
         _pin: data.voucher_pin,
-        _amount_cents: total,
+        _amount_cents: subtotal,
         _reservation_token: voucher_reservation_token,
         _channel: "online",
       });
@@ -550,181 +482,94 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       // A successful voucher reservation (including 0 after an earlier paid
       // redemption today) qualifies for this purchase's food-only discount.
       // A PIN setup or ID/menu browse never qualifies on its own.
-      voucher_opted_in = true;
     }
   }
 
   async function releaseVoucher() {
     if (!voucher_reservation_token || voucher_cents <= 0) return;
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { callOperationsRpc } = await import("./ops-rpc");
-    await callOperationsRpc<boolean>(
-      supabaseAdmin,
-      "release_juror_voucher_reservation",
-      {
-        _reservation_token: voucher_reservation_token,
-        _reason: "Online checkout did not complete",
-      },
-    );
+    await callOperationsRpc<boolean>(supabaseAdmin, "release_juror_voucher_reservation", {
+      _reservation_token: voucher_reservation_token,
+      _reason: "Online checkout did not complete",
+    });
     voucher_reservation_token = null;
   }
 
-  // Juror scheme benefit: 10% off food (drinks excluded) on anything payable
-  // above the daily allowance. The voucher is always applied first.
-  const { JUROR_FOOD_DISCOUNT_PERCENT } = await import("./juror");
-  let juror_discount = 0;
-  let payable = Math.max(0, total - voucher_cents);
-  if (
-    voucher_holder_id &&
-    voucher_opted_in &&
-    payable > 0 &&
-    food_subtotal > 0
-  ) {
-    juror_discount = Math.round(
-      (Math.min(food_subtotal, payable) * JUROR_FOOD_DISCOUNT_PERCENT) / 100,
-    );
-    payable = Math.max(0, payable - juror_discount);
-  }
-
-  // Loyalty points redemption — signed-in customers only, never on a tab.
-  // Points are spent atomically so the same balance can't be used twice.
-  let points_redeemed = 0;
-  let points_discount = 0;
-  if (
-    userId &&
-    !data.account_code &&
-    data.points_to_redeem > 0 &&
-    payable > 0
-  ) {
-    const { rewardDiscountCents, tierForPoints } =
-      await import("./loyalty-tiers");
-    const tier = tierForPoints(data.points_to_redeem);
-    if (!tier) throw new Error("That rewards option isn't available.");
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
-    const { data: spent, error: spendErr } = await supabaseAdmin.rpc(
-      "spend_loyalty_points",
-      {
-        _user_id: userId,
-        _points: tier.points,
-      },
-    );
-    if (spendErr) {
-      await releaseVoucher();
-      await refundPoints();
-      throw new Error(spendErr.message);
+  // Requote using the actual locked allowance, never the client's balance.
+  let quote: ReturnType<typeof quoteCheckoutPricing>;
+  try {
+    quote = voucher_holder_id
+      ? quoteCheckoutPricing({ ...pricingFacts, reservedCents: voucher_cents })
+      : estimate;
+    if (
+      data.expected_total_cents !== undefined &&
+      data.expected_total_cents !== quote.customerDueCents
+    ) {
+      throw new Error(
+        "Your basket price or allowance changed. Review your total before ordering again.",
+      );
     }
-    if (!spent) {
-      await releaseVoucher();
-      await refundPoints();
-      throw new Error("You don't have enough points for that reward yet.");
-    }
-    points_redeemed = tier.points;
-    points_discount = rewardDiscountCents(tier.points, payable);
-    payable = Math.max(0, payable - points_discount);
+  } catch (error) {
+    await releaseVoucher();
+    throw error;
   }
-
-  async function refundPoints() {
-    if (!userId || points_redeemed <= 0) return;
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.rpc("refund_loyalty_points", {
-      _user_id: userId,
-      _points: points_redeemed,
-    });
-    points_redeemed = 0;
-    points_discount = 0;
-  }
-
-  // Gratuity is added after every discount and is never covered by a voucher.
-  const tip_cents = data.account_code
-    ? 0
-    : Math.max(0, Math.min(TIP_MAX_CENTS, Math.trunc(data.tip_cents ?? 0)));
-  payable = payable + tip_cents;
+  const payable = quote.customerDueCents;
+  delivery_fee = quote.deliveryCents;
+  const points_redeemed = quote.pointsSpent;
+  const points_discount = quote.benefitSource === "points" ? quote.retailDiscountCents : 0;
+  const discount = quote.retailDiscountCents - points_discount;
+  const staff_discount_cents = quote.benefitSource === "staff" ? quote.retailDiscountCents : 0;
+  const applied_promo = quote.benefitSource === "promo" ? promoCode : null;
+  const promo_discount = applied_promo ? quote.retailDiscountCents : 0;
+  const juror_discount = quote.jurorDiscountCents;
+  const points_earned = quote.pointsToAwardOnSettlement;
+  const stamps_earned = quote.stampsToAwardOnSettlement;
+  const free_drinks_used = quote.freeDrinksUsed;
+  const stamps_total = stamps_before + stamps_earned;
+  const drink_stamps_after = stamps_total % 10;
+  const free_drinks_after =
+    (customer?.freeDrinks ?? 0) - free_drinks_used + Math.floor(stamps_total / 10);
 
   // Charge to a house-account tab if a valid code is supplied.
   let account_id: string | null = null;
   if (data.account_code) {
-    const { supabaseAdmin: sbAdmin } =
-      await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
     const { issuedCode } = await import("./judicial-session.server");
-    const accessCode = judgeHandle
-      ? issuedCode(judgeHandle)
-      : data.account_code.trim();
-    const { checkThrottle, recordAttempt, requestIdentity } =
-      await import("./rate-limit.server");
+    const accessCode = judgeHandle ? issuedCode(judgeHandle) : data.account_code.trim();
+    const { checkThrottle, recordAttempt, requestIdentity } = await import("./rate-limit.server");
     const identity = requestIdentity();
     if (!(await checkThrottle("account", identity)).allowed)
       throw Error("Please wait before checking your code again.");
-    const { data: rows, error: acctErr } = await sbAdmin.rpc(
-      "verify_account_code",
-      {
-        _code: accessCode,
-      },
-    );
+    const { data: rows, error: acctErr } = await sbAdmin.rpc("verify_account_code", {
+      _code: accessCode,
+    });
     if (acctErr) {
       await releaseVoucher();
-      await refundPoints();
       throw new Error(acctErr.message);
     }
     const row = (rows ?? [])[0];
     await recordAttempt("account", identity, !!row);
     if (!row) {
       await releaseVoucher();
-      await refundPoints();
-      throw new Error(
-        "That tab access code isn't valid or is no longer active.",
-      );
+      throw new Error("That tab access code isn't valid or is no longer active.");
     }
     const { callOperationsRpc } = await import("./ops-rpc");
-    const until = await callOperationsRpc<string | null>(
-      sbAdmin,
-      "cafe1_judicial_until",
-      { _account: row.id },
-    );
+    const until = await callOperationsRpc<string | null>(sbAdmin, "cafe1_judicial_until", {
+      _account: row.id,
+    });
     if (until || judgeHandle) {
       const { activeJudge, roomOnly } = await import("./judicial");
-      if (
-        !judgeHandle ||
-        !activeJudge(accessCode, until, serviceTime) ||
-        !roomOnly(data)
-      )
-        throw Error(
-          "An active judge code and delivery to the Judges’ Room are required.",
-        );
+      if (!judgeHandle || !activeJudge(accessCode, until, serviceTime) || !roomOnly(data))
+        throw Error("An active judge code and delivery to the Judges’ Room are required.");
       data.customer_name = row.name;
       data.customer_email = "";
       data.customer_phone = "";
     }
     account_id = row.id;
 
-    // Enforce the account's credit limit against the unsettled balance.
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
-    const { data: acct } = await supabaseAdmin
-      .from("accounts")
-      .select("credit_limit_cents")
-      .eq("id", account_id)
-      .maybeSingle();
-    if (acct?.credit_limit_cents) {
-      const { data: openOrders } = await supabaseAdmin
-        .from("orders")
-        .select("total_cents")
-        .eq("account_id", account_id)
-        .eq("payment_status", "on_account");
-      const outstanding = (openOrders ?? []).reduce(
-        (s, o) => s + o.total_cents,
-        0,
-      );
-      if (outstanding + payable > acct.credit_limit_cents) {
-        await releaseVoucher();
-        await refundPoints();
-        throw new Error(
-          `This tab has reached its credit limit of £${(acct.credit_limit_cents / 100).toFixed(2)}. Please settle the outstanding balance first.`,
-        );
-      }
-    }
+    // The database serialises this charge with till charges and uses the
+    // same outstanding balance/credits calculation, including a zero limit.
   }
 
   if (
@@ -748,8 +593,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   let pay_at_counter = false;
   if (data.pay_at_counter && !account_id && data.juror_id && data.jury_room) {
     try {
-      const { supabaseAdmin } =
-        await import("@/integrations/supabase/client.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { callOperationsRpc } = await import("./ops-rpc");
       const rows = await callOperationsRpc<{ ok: boolean }>(
         supabaseAdmin,
@@ -762,7 +606,6 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     }
     if (!pay_at_counter) {
       await releaseVoucher();
-      await refundPoints();
       throw new Error(
         "We couldn't confirm that Juror ID, so this order can't be paid at the counter.",
       );
@@ -775,13 +618,12 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       .join("; ");
     const sumupDescription = `WEBSITE ORDER — ${data.customer_name} — ${itemSummary}`;
     const compactSumupDescription =
-      sumupDescription.length > 500
-        ? `${sumupDescription.slice(0, 497)}...`
-        : sumupDescription;
+      sumupDescription.length > 500 ? `${sumupDescription.slice(0, 497)}...` : sumupDescription;
     try {
-      const publicAppUrl = (
-        process.env["PUBLIC_APP_URL"] ?? "https://cafe1stalbans.co.uk"
-      ).replace(/\/+$/, "");
+      const publicAppUrl = (process.env["PUBLIC_APP_URL"] ?? "https://cafe1stalbans.co.uk").replace(
+        /\/+$/,
+        "",
+      );
       const co = await createSumUpCheckout({
         reference,
         amount_cents: payable,
@@ -797,7 +639,6 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     } catch (e) {
       console.error("[SumUp] checkout create failed", e);
       await releaseVoucher();
-      await refundPoints();
       throw new Error(
         "We couldn't start the card payment. Please try again in a moment, or contact us if it keeps failing.",
       );
@@ -805,35 +646,19 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   }
 
   // Voucher covers the whole order (and it isn't on a tab) — nothing to charge.
-  const fully_covered =
-    !account_id && payable === 0 && (voucher_cents > 0 || points_discount > 0);
+  const fully_covered = !account_id && payable === 0;
 
   // Guest checkout: anon can INSERT but not SELECT orders (PII protection), so
   // the row is written with the privileged server client after all validation.
-  const { supabaseAdmin: sbWrite } =
-    await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin: sbWrite } = await import("@/integrations/supabase/client.server");
 
-  // Claim the promo use atomically BEFORE the order exists, so a limited code
-  // can never go past max_uses when several people check out at once.
-  if (applied_promo) {
-    const { data: claimed, error: claimErr } = await sbWrite.rpc(
-      "consume_promo_use",
-      {
-        _code: applied_promo,
-      },
-    );
-    if (claimErr) throw new Error(claimErr.message);
-    if (!claimed)
-      throw new Error("That promo code has just reached its usage limit.");
-  }
-
+  // The additive pricing migration locks and consumes selected rewards/promo
+  // within the order INSERT, rolling back on insufficient balance.
   const { data: order, error: orderErr } = await sbWrite
     .from("orders")
     .insert({
       id: order_id,
-      ...(partner
-        ? { source: "mealdeck", idempotency_key: partner.attempt }
-        : {}),
+      ...(partner ? { source: "mealdeck", idempotency_key: partner.attempt } : {}),
       customer_id: userId,
       account_id,
       customer_name: data.customer_name,
@@ -847,9 +672,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       address_line2: data.address_line2 || null,
       city: courtRoom ? courtRoom.venue.city : data.city || null,
       postcode:
-        courtRoom && data.type === "delivery"
-          ? courtRoom.venue.postcode
-          : data.postcode || null,
+        courtRoom && data.type === "delivery" ? courtRoom.venue.postcode : data.postcode || null,
       delivery_notes: data.delivery_notes || null,
       jury_room: data.jury_room || null,
       court_location: judgeHandle ? "Judges room" : data.court_location || null,
@@ -860,10 +683,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       company_name: data.company_name || null,
       table_number: data.table_number || null,
       schedule_mode: data.schedule_mode,
-      scheduled_for:
-        data.schedule_mode === "scheduled"
-          ? (data.scheduled_for ?? null)
-          : null,
+      scheduled_for: data.schedule_mode === "scheduled" ? (data.scheduled_for ?? null) : null,
       subtotal_cents: subtotal,
       delivery_fee_cents: delivery_fee,
       discount_cents: discount,
@@ -872,17 +692,37 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       points_discount_cents: points_discount,
       voucher_cents,
       voucher_holder_id,
+      pricing_voucher_reservation_token: voucher_cents > 0 ? voucher_reservation_token : null,
       points_earned,
       loyalty_stamps_pending: stamps_earned,
+      loyalty_free_drinks_used: free_drinks_used,
+      pricing_snapshot: {
+        version: "court-pricing-v1",
+        scheme,
+        promoTerms: promo ?? null,
+        ...quote,
+        ...(account_id
+          ? {
+              customerDueCents: 0,
+              tabChargeCents: payable,
+              lines: quote.lines.map((l) => ({
+                ...l,
+                tabCents: l.personalCents,
+                personalCents: 0,
+              })),
+            }
+          : {}),
+      } as Json,
       total_cents: payable,
       sumup_reference: reference,
       sumup_checkout_id: checkout_id,
       tracking_token_hash,
       promo_code: applied_promo,
-      promo_discount_cents: free_delivery_promo ? 0 : promo_discount,
+      promo_discount_cents: promo_discount,
       ...(account_id
         ? {
             payment_status: "on_account" as const,
+            payment_method: "account",
             status: "preparing" as const,
           }
         : {}),
@@ -890,44 +730,28 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
         ? {
             payment_status: "pending" as const,
             status: "preparing" as const,
-            payment_method: "counter",
+            // Pending counter settlement uses the existing default method;
+            // the operator records the actual cash/card tender at settlement.
           }
         : {}),
       ...(fully_covered
-        ? { payment_status: "paid" as const, status: "paid" as const }
+        ? {
+            payment_status: "paid" as const,
+            status: "paid" as const,
+            ...(voucher_cents > 0 ? { payment_method: "voucher" } : {}),
+          }
         : {}),
-      ...(account_id || fully_covered ? { loyalty_awarded: true } : {}),
+      ...(account_id ? { loyalty_awarded: true } : {}),
     })
     .select()
     .single();
   if (orderErr) {
     await releaseVoucher();
-    await refundPoints();
     throw new Error(orderErr.message);
   }
 
-  // Attach the reserved voucher redemption to this order for the court report.
-  if (voucher_holder_id && voucher_cents > 0 && voucher_reservation_token) {
-    try {
-      const { supabaseAdmin } =
-        await import("@/integrations/supabase/client.server");
-      const { callOperationsRpc } = await import("./ops-rpc");
-      const attached = await callOperationsRpc<boolean>(
-        supabaseAdmin,
-        "attach_juror_voucher_reservation",
-        {
-          _reservation_token: voucher_reservation_token,
-          _order_id: order.id,
-        },
-      );
-      if (!attached) throw new Error("Voucher reservation was not attached");
-    } catch (e) {
-      console.error("[vouchers] could not attach redemption to order", e);
-      throw new Error(
-        "The voucher could not be attached to this order. Please try again.",
-      );
-    }
-  }
+  // The migration attaches the voucher hold within the order INSERT.
+  // No second request can leave an order accepted without its funded share.
 
   const { error: itemsErr } = await sbWrite
     .from("order_items")
@@ -938,21 +762,11 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     forgetJudge();
   }
   // Remember the delivery address for signed-in customers who asked us to.
-  if (
-    userId &&
-    data.save_address &&
-    data.type === "delivery" &&
-    data.address_line1 &&
-    data.city
-  ) {
+  if (userId && data.save_address && data.type === "delivery" && data.address_line1 && data.city) {
     try {
       await sbWrite.from("customer_addresses").insert({
         user_id: userId,
-        label: (
-          data.address_label ||
-          data.company_name ||
-          "Saved address"
-        ).slice(0, 40),
+        label: (data.address_label || data.company_name || "Saved address").slice(0, 40),
         company_name: data.company_name || null,
         address_line1: data.address_line1,
         address_line2: data.address_line2 || null,
@@ -965,43 +779,9 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     }
   }
 
-  // Promo usage was already claimed atomically above (consume_promo_use).
-
-  // Loyalty rewards are only granted once the order is actually paid.
-  // Free drinks being redeemed are deducted immediately so the same free
-  // drink can't be spent twice while a payment is in flight.
-  const settled_now = !!account_id || fully_covered;
-  if (userId && (settled_now || free_drinks_used > 0)) {
-    const { data: prof } = await supabase
-      .from("profiles")
-      .select(
-        "loyalty_points, lifetime_points, free_drinks_redeemed, drink_stamps, free_drinks_available",
-      )
-      .eq("id", userId)
-      .maybeSingle();
-    await supabase
-      .from("profiles")
-      .update(
-        settled_now
-          ? {
-              loyalty_points: (prof?.loyalty_points ?? 0) + points_earned,
-              lifetime_points: (prof?.lifetime_points ?? 0) + points_earned,
-              drink_stamps: drink_stamps_after,
-              free_drinks_available: free_drinks_after,
-              free_drinks_redeemed:
-                (prof?.free_drinks_redeemed ?? 0) + free_drinks_used,
-            }
-          : {
-              // unpaid: no points, no new stamps — only the redemption is held
-              free_drinks_available: Math.max(
-                0,
-                (prof?.free_drinks_available ?? 0) - free_drinks_used,
-              ),
-              free_drinks_redeemed:
-                (prof?.free_drinks_redeemed ?? 0) + free_drinks_used,
-            },
-      )
-      .eq("id", userId);
+  if (fully_covered) {
+    const { awardLoyaltyForOrder } = await import("./loyalty.server");
+    await awardLoyaltyForOrder(order.id);
   }
 
   return {
@@ -1052,9 +832,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       status: data.status,
       ...(data.status === "ready" ? { ready_at: now } : {}),
       ...(data.status === "out_for_delivery" ? { picked_up_at: now } : {}),
-      ...(data.status === "delivered" || data.status === "completed"
-        ? { delivered_at: now }
-        : {}),
+      ...(data.status === "delivered" || data.status === "completed" ? { delivered_at: now } : {}),
     };
     if (data.status === "ready") {
       const { data: lines, error: readError } = await context.supabase
@@ -1064,10 +842,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       if (readError || !lines || !allChecked(lines, data.checked ?? []))
         throw new Error("Order changed. Check all current items first.");
     }
-    let change = context.supabase
-      .from("orders")
-      .update(patch)
-      .eq("id", data.order_id);
+    let change = context.supabase.from("orders").update(patch).eq("id", data.order_id);
     if (data.status === "ready") change = change.eq("status", "preparing");
     if (data.status === "completed") change = change.eq("status", "ready");
     const { error } = await change.select("id").single();
@@ -1123,8 +898,7 @@ export const setOrderFulfilment = createServerFn({ method: "POST" })
       .from("orders")
       .update({
         type: data.type,
-        table_number:
-          data.type === "dine_in" ? (data.table_number ?? null) : null,
+        table_number: data.type === "dine_in" ? (data.table_number ?? null) : null,
       })
       .eq("id", data.order_id);
     if (error) throw new Error(error.message);
@@ -1205,13 +979,10 @@ export const setOrderChannel = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     // Call through the client object so the SDK retains its internal REST
     // context. Aliasing or binding `rpc` can leave that context undefined.
-    const { error } = await context.supabase.rpc(
-      "cafe1_reassign_order_channel",
-      {
-        _order_id: data.order_id,
-        _channel: data.channel,
-      },
-    );
+    const { error } = await context.supabase.rpc("cafe1_reassign_order_channel", {
+      _order_id: data.order_id,
+      _channel: data.channel,
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -1273,10 +1044,7 @@ export const markPaidManually = createServerFn({ method: "POST" })
     };
     if (data.method) patch.payment_method = data.method;
 
-    const { error } = await context.supabase
-      .from("orders")
-      .update(patch)
-      .eq("id", data.order_id);
+    const { error } = await context.supabase.from("orders").update(patch).eq("id", data.order_id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -1284,9 +1052,7 @@ export const markPaidManually = createServerFn({ method: "POST" })
 export const assignDriver = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z
-      .object({ order_id: z.string().uuid(), driver_id: z.string().uuid() })
-      .parse(d),
+    z.object({ order_id: z.string().uuid(), driver_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase

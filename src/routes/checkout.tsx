@@ -19,16 +19,20 @@ import { OrderSetupGate } from "@/components/order-setup-gate";
 import { requiresOrderSetup } from "@/lib/menu-intent";
 import { useJurySession } from "@/lib/jury-session";
 import { Settings2 } from "lucide-react";
-import { REWARD_TIERS, rewardDiscountCents } from "@/lib/loyalty-tiers";
-import { listAddresses } from "@/lib/addresses.functions";
+import { REWARD_TIERS } from "@/lib/loyalty-tiers";
+import { isValueMealDeal } from "@/lib/cafe-ranges";
 import {
-  getMyCourtStaff,
-  listCourtLocations,
-} from "@/lib/court-staff.functions";
+  memberReduction,
+  pricedUnits,
+  quoteCheckoutPricing,
+  retailEligibleCents,
+} from "@/lib/checkout-pricing";
+import type { Reduction } from "@/lib/court-pricing";
+import { listAddresses } from "@/lib/addresses.functions";
+import { getMyCourtStaff, listCourtLocations } from "@/lib/court-staff.functions";
 import {
   JUROR_CODE_KEY,
   JUROR_FOOD_DISCOUNT_PERCENT,
-  jurorFoodDiscount,
   approvedJuryRoom,
   JUROR_DELIVERY_VENUES,
   isCourtDeliveryAddress,
@@ -72,12 +76,8 @@ function Checkout() {
   const [gateOpen, setGateOpen] = useState(false);
   const [requestedMode, setMode] = useState<Mode>(ctx?.mode ?? "collection");
   const mode: Mode = tabSession?.judicial ? "dine_in" : requestedMode;
-  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>(
-    ctx?.schedule_mode ?? "asap",
-  );
-  const [scheduledFor, setScheduledFor] = useState<string>(
-    ctx?.scheduled_for ?? "",
-  );
+  const [scheduleMode, setScheduleMode] = useState<ScheduleMode>(ctx?.schedule_mode ?? "asap");
+  const [scheduledFor, setScheduledFor] = useState<string>(ctx?.scheduled_for ?? "");
   const timeSlots = useMemo(
     () => buildScheduleSlots({ hours, holidays, settings, mode }),
     [hours, holidays, settings, mode],
@@ -86,7 +86,8 @@ function Checkout() {
   const [promo, setPromo] = useState<null | {
     code: string;
     discount_cents: number;
-    discount_type: string;
+    discount_type: Reduction["type"];
+    discount_value: number;
     message: string | null;
   }>(null);
   const [promoBusy, setPromoBusy] = useState(false);
@@ -114,11 +115,7 @@ function Checkout() {
 
   // Clear a scheduled slot that no longer matches opening hours / delivery window.
   useEffect(() => {
-    if (
-      scheduledFor &&
-      timeSlots.length &&
-      !timeSlots.some((s) => s.value === scheduledFor)
-    ) {
+    if (scheduledFor && timeSlots.length && !timeSlots.some((s) => s.value === scheduledFor)) {
       setScheduledFor("");
     }
   }, [timeSlots, scheduledFor]);
@@ -147,8 +144,7 @@ function Checkout() {
   }, [ctx]);
 
   useEffect(() => {
-    if (!tabSession?.judicial && requiresOrderSetup(ctx, c.items.length))
-      setGateOpen(true);
+    if (!tabSession?.judicial && requiresOrderSetup(ctx, c.items.length)) setGateOpen(true);
   }, [c.items.length, ctx, tabSession?.judicial]);
 
   async function verifyPostcode(pc: string) {
@@ -186,9 +182,7 @@ function Checkout() {
     discount_type: "percent" | "fixed_amount" | "free_delivery";
     amount_cents: number;
   }>(null);
-  const emailForDiscount = user?.email_confirmed_at
-    ? (user.email ?? "").trim().toLowerCase()
-    : "";
+  const emailForDiscount = user?.email_confirmed_at ? (user.email ?? "").trim().toLowerCase() : "";
   useEffect(() => {
     if (!emailForDiscount || !emailForDiscount.includes("@")) {
       setEmailDiscount(null);
@@ -251,7 +245,10 @@ function Checkout() {
       cancelled = true;
     };
   }, [user, fetchAddresses]);
-  const [drinkItemIds, setDrinkItemIds] = useState<string[]>([]);
+  const [pricingMeta, setPricingMeta] = useState<
+    Record<string, { beverage: boolean; loyaltyDrink: boolean; mealDeal: boolean }>
+  >({});
+  const [pricedCatalogueKey, setPricedCatalogueKey] = useState("");
   const cartItemIds = c.items.map((i) => i.menu_item_id).join(",");
   useEffect(() => {
     if (!user) {
@@ -283,40 +280,60 @@ function Checkout() {
     };
   }, [user]);
   useEffect(() => {
-    const ids = cartItemIds ? cartItemIds.split(",") : [];
-    if (!ids.length) {
-      setDrinkItemIds([]);
-      return;
-    }
+    const ids = [...new Set(cartItemIds ? cartItemIds.split(",") : [])];
+    if (!ids.length) return;
     let cancelled = false;
-    supabase
-      .from("menu_items")
-      .select("id")
-      .in("id", ids)
-      .eq("loyalty_drink", true)
-      .then(({ data }) => {
-        if (!cancelled) setDrinkItemIds((data ?? []).map((r) => r.id));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cartItemIds]);
-
-  useEffect(() => {
-    const ids = cartItemIds ? cartItemIds.split(",") : [];
-    if (!ids.length) {
-      setBeverageIds([]);
-      return;
-    }
-    let cancelled = false;
-    supabase
-      .from("menu_items")
-      .select("id")
-      .in("id", ids)
-      .eq("is_beverage", true)
-      .then(({ data }) => {
-        if (!cancelled) setBeverageIds((data ?? []).map((r) => r.id));
-      });
+    void (async () => {
+      const { data: items, error } = await supabase
+        .from("menu_items")
+        .select("id,category_id,price_cents,is_beverage,loyalty_drink")
+        .in("id", ids);
+      if (error || !items || items.length !== ids.length) return;
+      const categories = [
+        ...new Set(items.map((i) => i.category_id).filter((i): i is string => !!i)),
+      ];
+      const [itemOptions, categoryOptions] = await Promise.all([
+        supabase
+          .from("menu_modifiers")
+          .select(
+            "item_id,category_id,name,group_name,group_type,required,min_selections,max_selections,price_cents",
+          )
+          .eq("active", true)
+          .in("item_id", ids),
+        categories.length
+          ? supabase
+              .from("menu_modifiers")
+              .select(
+                "item_id,category_id,name,group_name,group_type,required,min_selections,max_selections,price_cents",
+              )
+              .eq("active", true)
+              .is("item_id", null)
+              .in("category_id", categories)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (cancelled || itemOptions.error || categoryOptions.error) return;
+      const options = [...(itemOptions.data ?? []), ...(categoryOptions.data ?? [])];
+      setPricingMeta(
+        Object.fromEntries(
+          items.map((i) => [
+            i.id,
+            {
+              beverage: i.is_beverage,
+              loyaltyDrink: i.loyalty_drink,
+              mealDeal:
+                !i.is_beverage &&
+                isValueMealDeal(
+                  i.price_cents,
+                  options.filter(
+                    (m) => m.item_id === i.id || (!m.item_id && m.category_id === i.category_id),
+                  ),
+                ),
+            },
+          ]),
+        ),
+      );
+      setPricedCatalogueKey(cartItemIds);
+    })();
     return () => {
       cancelled = true;
     };
@@ -329,28 +346,29 @@ function Checkout() {
   const fetchMyStaff = useServerFn(getMyCourtStaff);
   const fetchCourtLocations = useServerFn(listCourtLocations);
   const [staffDiscountPercent, setStaffDiscountPercent] = useState(0);
-  const [courtLocations, setCourtLocations] = useState<
-    { id: string; label: string }[]
-  >([]);
+  const [courtLocations, setCourtLocations] = useState<{ id: string; label: string }[]>([]);
   const [courtLocation, setCourtLocation] = useState("");
-  const staffApproved = staffDiscountPercent > 0;
+  const [staffApproved, setStaffApproved] = useState(false);
   useEffect(() => {
     if (!user) {
       setStaffDiscountPercent(0);
+      setStaffApproved(false);
       setCourtLocations([]);
       return;
     }
+    setStaffApproved(false);
+    setStaffDiscountPercent(0);
+    setCourtLocations([]);
     let cancelled = false;
     void (async () => {
       try {
         const res = await fetchMyStaff({ data: undefined });
         if (cancelled || res.member?.status !== "approved") return;
+        setStaffApproved(true);
         setStaffDiscountPercent(res.discount_percent);
         const locs = await fetchCourtLocations();
         if (!cancelled)
-          setCourtLocations(
-            locs.locations.map((l) => ({ id: l.id, label: l.label })),
-          );
+          setCourtLocations(locs.locations.map((l) => ({ id: l.id, label: l.label })));
       } catch {
         // Not a scheme member — normal pricing applies.
       }
@@ -364,54 +382,7 @@ function Checkout() {
   const freeThreshold = settings?.free_delivery_threshold_cents ?? null;
   const freeDeliveryByThreshold =
     mode === "delivery" && !!freeThreshold && subtotal >= (freeThreshold ?? 0);
-  const freeDeliveryByPromo = promo?.discount_type === "free_delivery";
-  const freeDeliveryByMember = emailDiscount?.discount_type === "free_delivery";
-  const delivery =
-    mode === "delivery" &&
-    !freeDeliveryByThreshold &&
-    !freeDeliveryByPromo &&
-    !freeDeliveryByMember &&
-    !staffApproved
-      ? baseDelivery
-      : 0;
   const onTab = !!tabSession;
-  // Discounts are only for approved members set up in the admin dashboard.
-  // A member is set up with a percentage, a fixed amount off, or free delivery.
-  const memberFixedDiscount =
-    emailDiscount?.discount_type === "fixed_amount"
-      ? Math.min(emailDiscount.amount_cents, subtotal)
-      : 0;
-  const discountPercent = Math.max(
-    emailDiscount?.discount_type === "percent" ? emailDiscount.percent : 0,
-    staffDiscountPercent,
-  );
-  const loyaltyDiscount =
-    Math.round(subtotal * (discountPercent / 100)) + memberFixedDiscount;
-  const promoDiscount =
-    promo && !freeDeliveryByPromo
-      ? Math.min(promo.discount_cents, subtotal)
-      : 0;
-  // Free drinks earned (every 11th) auto-apply to the cheapest eligible drinks.
-  const drinkUnitPrices = c.items
-    .filter((i) => drinkItemIds.includes(i.menu_item_id))
-    .flatMap((i) => Array.from({ length: i.qty }, () => i.base_price_cents))
-    .sort((a, b) => a - b);
-  const freeDrinksUsed = Math.min(
-    stamps?.free_drinks_available ?? 0,
-    drinkUnitPrices.length,
-  );
-  const freeDrinkDiscount = drinkUnitPrices
-    .slice(0, freeDrinksUsed)
-    .reduce((s, p) => s + p, 0);
-  const stampsAfter =
-    ((stamps?.drink_stamps ?? 0) +
-      Math.max(0, drinkUnitPrices.length - freeDrinksUsed)) %
-    10;
-  const discount = Math.min(
-    subtotal,
-    loyaltyDiscount + promoDiscount + freeDrinkDiscount,
-  );
-  const grossTotal = Math.max(0, subtotal - discount) + delivery;
   // Court voucher: the juror's HMCTS Juror ID is also their voucher code.
   const [voucherInput, setVoucherInput] = useState("");
   const [voucherPin, setVoucherPin] = useState("");
@@ -424,14 +395,11 @@ function Checkout() {
     attendance_verified: boolean;
     opted_in: boolean;
   }>(null);
-  const [beverageIds, setBeverageIds] = useState<string[]>([]);
   const [voucherBusy, setVoucherBusy] = useState(false);
   const [juryRoom, setJuryRoom] = useState(ctx?.jury_room ?? "");
   // Jury Lounge orders: verified jurors may settle at the Café 1 counter.
-  const jurorMenuId =
-    jurySessionActive?.juror_id ?? jurySessionActive?.code ?? null;
-  const counterEligible =
-    !!jurorMenuId && !onTab && (!!ctx?.jury_room || !!juryRoom.trim());
+  const jurorMenuId = jurySessionActive?.juror_id ?? jurySessionActive?.code ?? null;
+  const counterEligible = !!jurorMenuId && !onTab && (!!ctx?.jury_room || !!juryRoom.trim());
   const [payAtCounter, setPayAtCounter] = useState(false);
   useEffect(() => {
     if (!counterEligible && payAtCounter) setPayAtCounter(false);
@@ -476,9 +444,7 @@ function Checkout() {
         });
       }
     } catch {
-      setVoucherError(
-        "Sorry, we couldn't check that voucher code just now. Please try again.",
-      );
+      setVoucherError("Sorry, we couldn't check that voucher code just now. Please try again.");
     } finally {
       setVoucherBusy(false);
     }
@@ -486,49 +452,103 @@ function Checkout() {
   // Fraud control: voucher codes are never remembered between orders — the
   // juror keys the code in every time. Purge anything stored by older builds.
   useEffect(() => {
-    if (typeof window !== "undefined")
-      window.localStorage.removeItem(JUROR_CODE_KEY);
+    if (typeof window !== "undefined") window.localStorage.removeItem(JUROR_CODE_KEY);
   }, []);
 
-  const voucherApplied = voucher
-    ? Math.min(voucher.remaining_cents, grossTotal)
-    : 0;
-  const foodSubtotal = c.items.reduce(
-    (s, i) =>
-      s + (beverageIds.includes(i.menu_item_id) ? 0 : i.price_cents * i.qty),
-    0,
+  const courtScheme = onTab ? "tab" : jurorMenuId || voucher ? "juror" : "public";
+  const retailAllowed = courtScheme === "public";
+  const pricingReady =
+    pricedCatalogueKey === cartItemIds && c.items.every((i) => !!pricingMeta[i.menu_item_id]);
+  const previewLines = pricedUnits(
+    c.items.map((i) => ({
+      id: i.menu_item_id,
+      qty: i.qty,
+      unitCents: i.price_cents,
+      baseCents: i.base_price_cents,
+      ...(pricingMeta[i.menu_item_id] ?? { beverage: false, loyaltyDrink: false, mealDeal: false }),
+    })),
   );
-  const jurorDiscount = voucher
-    ? jurorFoodDiscount(Math.max(0, grossTotal - voucherApplied), foodSubtotal)
-    : 0;
-  const total = Math.max(0, grossTotal - voucherApplied - jurorDiscount);
-  const pointsDiscount =
-    user && !onTab ? rewardDiscountCents(pointsToRedeem, total) : 0;
-  const afterPoints = Math.max(0, total - pointsDiscount);
+  const eligibleSubtotal = retailEligibleCents(previewLines);
+  const courtDelivery =
+    courtScheme === "juror" && !!approvedJuryRoom(juryRoom.trim() || ctx?.jury_room);
+  const standardDelivery =
+    mode === "delivery" &&
+    !freeDeliveryByThreshold &&
+    !courtDelivery &&
+    !(staffApproved && courtLocation)
+      ? baseDelivery
+      : 0;
+  const selectedPoints = retailAllowed && !promo ? pointsToRedeem : 0;
+  const facts = {
+    lines: previewLines,
+    scheme: courtScheme,
+    deliveryCents: standardDelivery,
+    staff: staffApproved ? { type: "percent" as const, value: staffDiscountPercent } : undefined,
+    member: memberReduction(emailDiscount),
+    promo:
+      retailAllowed && promo
+        ? { type: promo.discount_type, value: promo.discount_value }
+        : undefined,
+    points: selectedPoints,
+    customer: emailForDiscount
+      ? { verified: true, pointsBalance, freeDrinks: stamps?.free_drinks_available ?? 0 }
+      : undefined,
+    reservedCents: voucher ? Math.min(voucher.remaining_cents, subtotal) : undefined,
+  } as const;
+  let preview: ReturnType<typeof quoteCheckoutPricing> | undefined;
+  let pricingError = "";
+  if (pricingReady && previewLines.length) {
+    try {
+      preview = quoteCheckoutPricing(facts);
+    } catch (error) {
+      pricingError = error instanceof Error ? error.message : "Could not calculate this basket.";
+    }
+  }
+  const voucherApplied = preview?.voucherCents ?? 0;
+  const jurorDiscount = preview?.jurorDiscountCents ?? 0;
+  const delivery = preview?.deliveryCents ?? standardDelivery;
+  const loyaltyDiscount =
+    preview?.benefitSource === "staff" || preview?.benefitSource === "member"
+      ? preview.retailDiscountCents
+      : 0;
+  const discountPercent =
+    preview?.benefitSource === "staff"
+      ? staffDiscountPercent
+      : emailDiscount?.discount_type === "percent"
+        ? emailDiscount.percent
+        : 0;
+  const promoDiscount = preview?.benefitSource === "promo" ? preview.retailDiscountCents : 0;
+  const freeDrinkDiscount =
+    preview?.benefitSource === "free-drink" ? preview.retailDiscountCents : 0;
+  const freeDrinksUsed = preview?.freeDrinksUsed ?? 0;
+  const stampsAfter =
+    ((stamps?.drink_stamps ?? 0) + (preview?.stampsToAwardOnSettlement ?? 0)) % 10;
+  const freeDeliveryByPromo =
+    preview?.benefitSource === "promo" && preview.deliveryReductionCents > 0;
+  const pointsDiscount = preview?.benefitSource === "points" ? preview.retailDiscountCents : 0;
+  const discount = (preview?.retailDiscountCents ?? 0) - pointsDiscount;
+  const grossTotal = subtotal - discount + delivery;
+  const total = grossTotal - voucherApplied - jurorDiscount;
+  const afterPoints = preview?.customerDueCents ?? total;
   const tipCents = onTab
     ? 0
     : tipPercent === "custom"
-      ? Math.max(
-          0,
-          Math.min(20000, Math.round(parseFloat(customTip || "0") * 100) || 0),
-        )
+      ? Math.max(0, Math.min(20000, Math.round(parseFloat(customTip || "0") * 100) || 0))
       : tipPercent
         ? Math.round((afterPoints * tipPercent) / 100)
         : 0;
   const finalTotal = afterPoints + tipCents;
-  const pointsEarn =
-    user && !onTab ? Math.floor(Math.max(0, subtotal - discount) / 100) : 0;
+  const pointsEarn = preview?.pointsToAwardOnSettlement ?? 0;
   const minOrder = settings?.min_order_cents ?? 0;
   const belowMin = minOrder > 0 && subtotal < minOrder;
   const storeBlocks =
-    !status.open &&
-    !(settings?.allow_preorder_when_closed && scheduleMode === "scheduled");
+    !status.open && !(settings?.allow_preorder_when_closed && scheduleMode === "scheduled");
   // Prevent unused import warning when navigate not used
   void navigate;
 
   async function applyPromo() {
     const code = promoInput.trim().toUpperCase();
-    if (!code) return;
+    if (!code || !retailAllowed) return;
     setPromoBusy(true);
     try {
       const row = await checkPromo({
@@ -541,8 +561,7 @@ function Checkout() {
       });
       if (!row.valid) {
         toast.error(
-          row.message ||
-            "Sorry, that promo code isn't valid. Please check it and try again.",
+          row.message || "Sorry, that promo code isn't valid. Please check it and try again.",
         );
         setPromo(null);
         return;
@@ -551,13 +570,13 @@ function Checkout() {
         code: row.code,
         discount_cents: row.discount_cents,
         discount_type: row.discount_type,
+        discount_value: row.discount_value,
         message: row.message,
       });
+      setPointsToRedeem(0);
       toast.success(row.message || "Promo applied");
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "That code isn't valid.",
-      );
+      toast.error(err instanceof Error ? err.message : "That code isn't valid.");
       setPromo(null);
     } finally {
       setPromoBusy(false);
@@ -567,6 +586,8 @@ function Checkout() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!c.items.length) return;
+    if (!pricingReady || !preview || pricingError)
+      return toast.error(pricingError || "Please wait for basket pricing.");
     if (!ctx && !tabSession?.judicial) {
       setGateOpen(true);
       toast.error("Choose pickup, delivery or dine-in before continuing.");
@@ -575,9 +596,7 @@ function Checkout() {
     if (jurorMenuId || voucher) {
       const courtRoom = approvedJuryRoom(juryRoom.trim() || ctx?.jury_room);
       if (!courtRoom || mode === "collection") {
-        toast.error(
-          "Juror meals are only served in approved Jury Lounges and Jury Rooms.",
-        );
+        toast.error("Juror meals are only served in approved Jury Lounges and Jury Rooms.");
         setGateOpen(true);
         return;
       }
@@ -586,18 +605,11 @@ function Checkout() {
         form.address_line1 &&
         !isCourtDeliveryAddress(form.address_line1, courtRoom.venue.postcode)
       ) {
-        toast.error(
-          "Please use the selected court Jury Lounge or Jury Room only.",
-        );
+        toast.error("Please use the selected court Jury Lounge or Jury Room only.");
         return;
       }
     }
-    if (
-      staffApproved &&
-      mode === "delivery" &&
-      courtLocations.length > 0 &&
-      !courtLocation
-    ) {
+    if (staffApproved && mode === "delivery" && courtLocations.length > 0 && !courtLocation) {
       toast.error("Choose the court location we should deliver to.");
       return;
     }
@@ -606,30 +618,20 @@ function Checkout() {
       const res = await place({
         data: {
           type: mode,
-          customer_name: jurorMenuId
-            ? "Juror"
-            : onTab
-              ? tabSession!.name
-              : form.customer_name,
+          customer_name: jurorMenuId ? "Juror" : onTab ? tabSession!.name : form.customer_name,
           customer_phone: jurorMenuId || onTab ? "" : form.customer_phone,
           customer_email: jurorMenuId || onTab ? "" : form.customer_email,
-          company_name:
-            mode === "delivery" ? form.company_name || undefined : undefined,
+          company_name: mode === "delivery" ? form.company_name || undefined : undefined,
           address_line1: mode === "delivery" ? form.address_line1 : undefined,
           city: mode === "delivery" ? form.city : undefined,
           postcode: mode === "delivery" ? form.postcode : undefined,
-          delivery_notes: tabSession?.judicial
-            ? undefined
-            : form.delivery_notes || undefined,
+          delivery_notes: tabSession?.judicial ? undefined : form.delivery_notes || undefined,
           table_number:
             !tabSession?.judicial && mode === "dine_in"
               ? form.table_number || undefined
               : undefined,
           schedule_mode: scheduleMode,
-          scheduled_for:
-            scheduleMode === "scheduled"
-              ? scheduledFor || undefined
-              : undefined,
+          scheduled_for: scheduleMode === "scheduled" ? scheduledFor || undefined : undefined,
           items: c.items.map((i) => ({
             menu_item_id: i.menu_item_id,
             qty: i.qty,
@@ -637,9 +639,10 @@ function Checkout() {
             modifier_ids: i.modifiers?.map((m) => m.id),
           })),
           account_code: tabSession?.code,
-          promo_code: promo?.code,
+          promo_code: retailAllowed ? promo?.code : undefined,
           tip_cents: tipCents,
-          points_to_redeem: pointsToRedeem,
+          points_to_redeem: selectedPoints,
+          expected_total_cents: finalTotal,
           save_address: !jurorMenuId && saveThisAddress && mode === "delivery",
           address_label: form.company_name || form.postcode || undefined,
           voucher_code: voucher?.code,
@@ -650,8 +653,7 @@ function Checkout() {
               : undefined,
           pay_at_counter: payAtCounter && counterEligible,
           juror_id: jurorMenuId ?? undefined,
-          court_location:
-            staffApproved && mode === "delivery" ? courtLocation : undefined,
+          court_location: staffApproved && mode === "delivery" ? courtLocation : undefined,
         },
       });
       cart.clear();
@@ -665,7 +667,9 @@ function Checkout() {
         });
       } else if (res.fully_covered) {
         toast.success(
-          `Paid in full by court voucher (${money(res.voucher_cents)})`,
+          res.voucher_cents > 0
+            ? `Paid in full by court voucher (${money(res.voucher_cents)})`
+            : "Order fully covered — no payment due.",
         );
         navigate({
           to: "/order/$orderId",
@@ -751,9 +755,7 @@ function Checkout() {
               <p className="font-semibold">
                 {settings?.closed_message || "We're currently closed."}
                 {status.nextOpenLabel && (
-                  <span className="ml-1 font-normal opacity-80">
-                    Opens {status.nextOpenLabel}.
-                  </span>
+                  <span className="ml-1 font-normal opacity-80">Opens {status.nextOpenLabel}.</span>
                 )}
               </p>
               {settings?.allow_preorder_when_closed && (
@@ -766,9 +768,7 @@ function Checkout() {
           {tabSession && (
             <div className="flex items-start justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4 text-sm">
               <div>
-                <p className="font-semibold text-primary">
-                  Charging to {tabSession.name}'s tab
-                </p>
+                <p className="font-semibold text-primary">Charging to {tabSession.name}'s tab</p>
                 <p className="mt-1 text-muted-foreground">
                   This order will be added to the running bill — no payment now.
                 </p>
@@ -795,8 +795,7 @@ function Checkout() {
                 >
                   Sign in or create an account
                 </Link>{" "}
-                to earn 1 point per £1 and save your details — or continue as
-                guest below.
+                to earn 1 point per £1 and save your details — or continue as guest below.
               </p>
             </div>
           )}
@@ -839,11 +838,7 @@ function Checkout() {
                         : "border-border bg-background hover:border-primary"
                     }`}
                   >
-                    {m === "collection"
-                      ? "Pickup"
-                      : m === "dine_in"
-                        ? "Dine in"
-                        : "Delivery"}
+                    {m === "collection" ? "Pickup" : m === "dine_in" ? "Dine in" : "Delivery"}
                   </button>
                 ))}
               </div>
@@ -875,9 +870,7 @@ function Checkout() {
                 className="mt-3 h-11 w-full rounded-xl border border-border bg-background px-4"
               >
                 <option value="">Select a time slot…</option>
-                {timeSlots.length === 0 && (
-                  <option disabled>No slots available</option>
-                )}
+                {timeSlots.length === 0 && <option disabled>No slots available</option>}
                 {timeSlots.map((s) => (
                   <option key={s.value} value={s.value}>
                     {s.label}
@@ -887,8 +880,7 @@ function Checkout() {
             )}
             {scheduleMode === "scheduled" && (
               <p className="mt-2 text-xs text-muted-foreground">
-                Slots follow our opening hours (Mon–Fri, closed weekends and
-                bank holidays)
+                Slots follow our opening hours (Mon–Fri, closed weekends and bank holidays)
                 {mode === "delivery" ? " and the delivery window." : "."}
               </p>
             )}
@@ -898,18 +890,16 @@ function Checkout() {
             <div className="rounded-2xl border border-primary/30 bg-primary/5 p-5">
               <p className="font-semibold">Juror-only checkout</p>
               <p className="mt-2 text-sm text-muted-foreground">
-                Your verified Juror ID and selected Jury Lounge/Room identify
-                the order. No personal name, phone number or email is required.
-                A private PIN is required only if you choose to redeem today's
-                funded voucher.
+                Your verified Juror ID and selected Jury Lounge/Room identify the order. No personal
+                name, phone number or email is required. A private PIN is required only if you
+                choose to redeem today's funded voucher.
               </p>
             </div>
           ) : onTab ? (
             <div className="rounded-2xl border border-border bg-card p-5">
               <p className="font-semibold">Your details</p>
               <p className="mt-2 text-sm text-muted-foreground">
-                This order is charged to {tabSession!.name}'s tab — no contact
-                details needed.
+                This order is charged to {tabSession!.name}'s tab — no contact details needed.
               </p>
             </div>
           ) : (
@@ -920,45 +910,38 @@ function Checkout() {
                   required
                   placeholder="Contact person's name"
                   value={form.customer_name}
-                  onChange={(e) =>
-                    setForm({ ...form, customer_name: e.target.value })
-                  }
+                  onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
                   className="h-11 rounded-xl border border-border bg-background px-4"
                 />
                 <input
                   required={!voucher}
                   placeholder={voucher ? "Phone (optional)" : "Phone"}
                   value={form.customer_phone}
-                  onChange={(e) =>
-                    setForm({ ...form, customer_phone: e.target.value })
-                  }
+                  onChange={(e) => setForm({ ...form, customer_phone: e.target.value })}
                   className="h-11 rounded-xl border border-border bg-background px-4"
                 />
                 <input
                   type="email"
                   placeholder="Email (optional)"
                   value={form.customer_email}
-                  onChange={(e) =>
-                    setForm({ ...form, customer_email: e.target.value })
-                  }
+                  onChange={(e) => setForm({ ...form, customer_email: e.target.value })}
                   className="h-11 rounded-xl border border-border bg-background px-4 sm:col-span-2"
                 />
                 {voucher && (
                   <p className="text-xs text-muted-foreground sm:col-span-2">
-                    With a court voucher code, only your name is required so we
-                    can label your order. Phone and email are optional.
+                    With a court voucher code, only your name is required so we can label your
+                    order. Phone and email are optional.
                   </p>
                 )}
                 {mode !== "delivery" && (
                   <p className="text-xs text-muted-foreground sm:col-span-2">
-                    We call orders out by name — please give your name and order
-                    number when you collect.
+                    We call orders out by name — please give your name and order number when you
+                    collect.
                   </p>
                 )}
                 {!user && (
                   <p className="text-xs text-muted-foreground sm:col-span-2">
-                    Checking out as a guest is fine. Sign in to earn 1 loyalty
-                    point per £1.
+                    Checking out as a guest is fine. Sign in to earn 1 loyalty point per £1.
                   </p>
                 )}
               </div>
@@ -971,8 +954,8 @@ function Checkout() {
               {staffApproved && courtLocations.length > 0 ? (
                 <div className="mt-3 space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    Court staff delivery — choose where we should bring your
-                    order. Delivery is free for scheme members.
+                    Court staff delivery — choose where we should bring your order. Delivery is free
+                    for scheme members.
                   </p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {courtLocations.map((l) => (
@@ -992,9 +975,7 @@ function Checkout() {
                   </div>
                   <input
                     value={form.delivery_notes}
-                    onChange={(e) =>
-                      setForm({ ...form, delivery_notes: e.target.value })
-                    }
+                    onChange={(e) => setForm({ ...form, delivery_notes: e.target.value })}
                     placeholder="Notes for the driver (optional)"
                     className="h-11 w-full rounded-xl border border-border bg-background px-4"
                   />
@@ -1002,15 +983,13 @@ function Checkout() {
               ) : voucher || jurorMenuId ? (
                 <div className="mt-3 space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    Juror orders are served only in the approved Jury Lounges
-                    and Jury Rooms. Choose your court:
+                    Juror orders are served only in the approved Jury Lounges and Jury Rooms. Choose
+                    your court:
                   </p>
                   {JUROR_DELIVERY_VENUES.map((v) => {
                     const selected =
-                      isCourtDeliveryAddress(
-                        form.address_line1,
-                        form.postcode,
-                      ) && form.address_line1 === v.address_line1;
+                      isCourtDeliveryAddress(form.address_line1, form.postcode) &&
+                      form.address_line1 === v.address_line1;
                     return (
                       <button
                         key={v.id}
@@ -1027,27 +1006,20 @@ function Checkout() {
                         className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm ${selected ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-background"}`}
                       >
                         <span>{v.label}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {v.postcode}
-                        </span>
+                        <span className="text-xs text-muted-foreground">{v.postcode}</span>
                       </button>
                     );
                   })}
                   <textarea
                     placeholder="Jury room / court room and any notes (optional)"
                     value={form.delivery_notes}
-                    onChange={(e) =>
-                      setForm({ ...form, delivery_notes: e.target.value })
-                    }
+                    onChange={(e) => setForm({ ...form, delivery_notes: e.target.value })}
                     className="min-h-20 w-full rounded-xl border border-border bg-background p-3"
                   />
-                  {!isCourtDeliveryAddress(
-                    form.address_line1,
-                    form.postcode,
-                  ) && (
+                  {!isCourtDeliveryAddress(form.address_line1, form.postcode) && (
                     <p className="text-xs text-destructive">
-                      Select your permitted jury-room location above. Collection
-                      outside jury areas is not available.
+                      Select your permitted jury-room location above. Collection outside jury areas
+                      is not available.
                     </p>
                   )}
                 </div>
@@ -1061,8 +1033,7 @@ function Checkout() {
                       <div className="grid gap-2 sm:grid-cols-2">
                         {savedAddresses.map((a) => {
                           const selected =
-                            form.address_line1 === a.address_line1 &&
-                            form.postcode === a.postcode;
+                            form.address_line1 === a.address_line1 && form.postcode === a.postcode;
                           return (
                             <button
                               key={a.id}
@@ -1074,17 +1045,14 @@ function Checkout() {
                                   address_line1: a.address_line1,
                                   city: a.city,
                                   postcode: a.postcode,
-                                  delivery_notes:
-                                    a.delivery_notes ?? f.delivery_notes,
+                                  delivery_notes: a.delivery_notes ?? f.delivery_notes,
                                 }));
                                 setSaveThisAddress(false);
                                 void verifyPostcode(a.postcode);
                               }}
                               className={`rounded-xl border px-4 py-3 text-left text-sm ${selected ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-background hover:border-primary"}`}
                             >
-                              <span className="block font-semibold">
-                                {a.label}
-                              </span>
+                              <span className="block font-semibold">{a.label}</span>
                               <span className="block text-xs text-muted-foreground">
                                 {a.address_line1}, {a.postcode}
                               </span>
@@ -1109,35 +1077,27 @@ function Checkout() {
                     <input
                       placeholder="Office / company name (optional)"
                       value={form.company_name}
-                      onChange={(e) =>
-                        setForm({ ...form, company_name: e.target.value })
-                      }
+                      onChange={(e) => setForm({ ...form, company_name: e.target.value })}
                       className="h-11 rounded-xl border border-border bg-background px-4"
                     />
                     <input
                       required
                       placeholder="Street address"
                       value={form.address_line1}
-                      onChange={(e) =>
-                        setForm({ ...form, address_line1: e.target.value })
-                      }
+                      onChange={(e) => setForm({ ...form, address_line1: e.target.value })}
                       className="h-11 rounded-xl border border-border bg-background px-4 sm:col-span-2"
                     />
                     <input
                       required
                       placeholder="City"
                       value={form.city}
-                      onChange={(e) =>
-                        setForm({ ...form, city: e.target.value })
-                      }
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
                       className="h-11 rounded-xl border border-border bg-background px-4"
                     />
                     <textarea
                       placeholder="Delivery notes — buzzer, floor, gate code (optional)"
                       value={form.delivery_notes}
-                      onChange={(e) =>
-                        setForm({ ...form, delivery_notes: e.target.value })
-                      }
+                      onChange={(e) => setForm({ ...form, delivery_notes: e.target.value })}
                       className="min-h-20 rounded-xl border border-border bg-background p-3 sm:col-span-2"
                     />
                   </div>
@@ -1156,16 +1116,13 @@ function Checkout() {
                 </>
               )}
               <p className="mt-3 text-xs text-muted-foreground">
-                We deliver up to ½ mile from{" "}
-                {settings?.delivery_origin_postcode ?? "AL1 3JU"}, between{" "}
-                {(settings?.delivery_open_time ?? "09:00").slice(0, 5)}–
-                {(settings?.delivery_close_time ?? "16:00").slice(0, 5)}.
-                Typical delivery time {settings?.delivery_minutes ?? 45} min.
+                We deliver up to ½ mile from {settings?.delivery_origin_postcode ?? "AL1 3JU"},
+                between {(settings?.delivery_open_time ?? "09:00").slice(0, 5)}–
+                {(settings?.delivery_close_time ?? "16:00").slice(0, 5)}. Typical delivery time{" "}
+                {settings?.delivery_minutes ?? 45} min.
               </p>
               {areaBusy && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Checking your postcode…
-                </p>
+                <p className="mt-2 text-xs text-muted-foreground">Checking your postcode…</p>
               )}
               {area && (
                 <p
@@ -1187,9 +1144,7 @@ function Checkout() {
                   {i.qty} × {i.name}
                   {i.modifiers?.length > 0 && (
                     <span className="block text-xs text-muted-foreground">
-                      {i.modifiers
-                        .map((m) => `${m.name}${m.is_veg ? " (Veg)" : ""}`)
-                        .join(" · ")}
+                      {i.modifiers.map((m) => `${m.name}${m.is_veg ? " (Veg)" : ""}`).join(" · ")}
                     </span>
                   )}
                 </span>
@@ -1197,7 +1152,7 @@ function Checkout() {
               </li>
             ))}
           </ul>
-          {!onTab && (
+          {retailAllowed && (
             <div className="mt-4 border-t border-border pt-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Promo code
@@ -1205,12 +1160,8 @@ function Checkout() {
               {promo ? (
                 <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 p-2 text-sm">
                   <div>
-                    <span className="font-mono font-bold text-primary">
-                      {promo.code}
-                    </span>
-                    <p className="text-xs text-muted-foreground">
-                      {promo.message}
-                    </p>
+                    <span className="font-mono font-bold text-primary">{promo.code}</span>
+                    <p className="text-xs text-muted-foreground">{promo.message}</p>
                   </div>
                   <button
                     type="button"
@@ -1227,9 +1178,7 @@ function Checkout() {
                 <div className="mt-2 flex gap-2">
                   <input
                     value={promoInput}
-                    onChange={(e) =>
-                      setPromoInput(e.target.value.toUpperCase())
-                    }
+                    onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                     placeholder="Enter code"
                     className="h-10 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-sm uppercase"
                   />
@@ -1272,9 +1221,7 @@ function Checkout() {
               {voucher ? (
                 <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 p-2 text-sm">
                   <div>
-                    <span className="font-mono font-bold text-primary">
-                      {voucher.code}
-                    </span>
+                    <span className="font-mono font-bold text-primary">{voucher.code}</span>
                     <p className="text-xs text-muted-foreground">
                       {money(voucher.remaining_cents)} left today
                     </p>
@@ -1322,9 +1269,7 @@ function Checkout() {
                       aria-label="Six-digit voucher PIN"
                       value={voucherPin}
                       onChange={(e) => {
-                        setVoucherPin(
-                          e.target.value.replace(/\D/g, "").slice(0, 6),
-                        );
+                        setVoucherPin(e.target.value.replace(/\D/g, "").slice(0, 6));
                         setVoucherError(null);
                       }}
                       inputMode="numeric"
@@ -1336,26 +1281,17 @@ function Checkout() {
                     <button
                       type="button"
                       onClick={applyVoucher}
-                      disabled={
-                        voucherBusy ||
-                        !voucherInput.trim() ||
-                        voucherPin.length !== 6
-                      }
+                      disabled={voucherBusy || !voucherInput.trim() || voucherPin.length !== 6}
                       className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
                     >
                       Apply
                     </button>
                   </div>
-                  {voucherError && (
-                    <p className="mt-1 text-xs text-destructive">
-                      {voucherError}
-                    </p>
-                  )}
+                  {voucherError && <p className="mt-1 text-xs text-destructive">{voucherError}</p>}
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Your HMCTS Juror ID is your voucher code. Enter it with your
-                    separate six-digit PIN. It is valid for 12 weeks but never
-                    on weekends or public holidays. Online use also requires
-                    today&apos;s jury-room attendance QR.
+                    Your HMCTS Juror ID is your voucher code. Enter it with your separate six-digit
+                    PIN. It is valid for 12 weeks but never on weekends or public holidays. Online
+                    use also requires today&apos;s jury-room attendance QR.
                   </p>
                 </>
               )}
@@ -1392,7 +1328,7 @@ function Checkout() {
             {loyaltyDiscount > 0 && (
               <div className="flex justify-between text-primary">
                 <span>
-                  {`${emailDiscount?.label || "Approved member discount"}${
+                  {`${preview?.benefitSource === "staff" ? "Court staff discount" : emailDiscount?.label || "Approved member discount"}${
                     discountPercent > 0 ? ` (${discountPercent}%)` : ""
                   }`}
                 </span>
@@ -1407,10 +1343,7 @@ function Checkout() {
             )}
             {freeDrinkDiscount > 0 && (
               <div className="flex justify-between text-primary">
-                <span>
-                  Free drink{freeDrinksUsed > 1 ? `s × ${freeDrinksUsed}` : ""}{" "}
-                  (loyalty)
-                </span>
+                <span>Free drink{freeDrinksUsed > 1 ? `s × ${freeDrinksUsed}` : ""} (loyalty)</span>
                 <span>−{money(freeDrinkDiscount)}</span>
               </div>
             )}
@@ -1418,18 +1351,14 @@ function Checkout() {
               <div className="flex justify-between">
                 <span className="text-muted-foreground">
                   Delivery
-                  {freeDeliveryByPromo || freeDeliveryByThreshold
-                    ? " (free)"
-                    : ""}
+                  {freeDeliveryByPromo || freeDeliveryByThreshold ? " (free)" : ""}
                 </span>
                 <span>{money(delivery)}</span>
               </div>
             )}
             {voucher && (
               <div className="!mt-3 rounded-xl border border-primary/40 bg-primary/10 p-3 text-xs">
-                <p className="font-semibold text-primary">
-                  Court voucher — {voucher.code}
-                </p>
+                <p className="font-semibold text-primary">Court voucher — {voucher.code}</p>
                 <p className="mt-1 text-muted-foreground">
                   {voucher.remaining_cents > 0
                     ? `${money(voucher.remaining_cents)} of today's ${money(voucher.allocated_cents)} allowance left.${voucherApplied < grossTotal ? ` You'll pay the ${money(total)} difference by card.` : " This order is fully covered."}`
@@ -1456,9 +1385,8 @@ function Checkout() {
             )}
             {voucher && !voucher.opted_in && (
               <p className="text-xs text-muted-foreground">
-                The {JUROR_FOOD_DISCOUNT_PERCENT}% food discount is for scheme
-                members only — opt in on the juror page or by scanning the QR
-                code in your jury room to qualify.
+                The {JUROR_FOOD_DISCOUNT_PERCENT}% food discount is for scheme members only — opt in
+                on the juror page or by scanning the QR code in your jury room to qualify.
               </p>
             )}
             {voucherApplied > 0 && (
@@ -1467,7 +1395,7 @@ function Checkout() {
                 <span>−{money(voucherApplied)}</span>
               </div>
             )}
-            {user && !onTab && (
+            {emailForDiscount && retailAllowed && (
               <div className="!mt-3 rounded-xl border border-border bg-background p-3">
                 <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <span>Points rewards</span>
@@ -1482,13 +1410,20 @@ function Checkout() {
                     No reward
                   </button>
                   {REWARD_TIERS.map((t) => {
-                    const affordable = pointsBalance >= t.points && total > 0;
+                    const affordable =
+                      pointsBalance >= t.points &&
+                      eligibleSubtotal >= t.value_cents &&
+                      pricingReady;
                     return (
                       <button
                         key={t.points}
                         type="button"
                         disabled={!affordable}
-                        onClick={() => setPointsToRedeem(t.points)}
+                        onClick={() => {
+                          setPromo(null);
+                          setPromoInput("");
+                          setPointsToRedeem(t.points);
+                        }}
                         className={`h-10 rounded-lg border text-xs font-semibold disabled:opacity-40 ${pointsToRedeem === t.points ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background"}`}
                       >
                         {t.points} pts · {t.label}
@@ -1497,8 +1432,8 @@ function Checkout() {
                   })}
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Earn 1 point per £1 spent. Points are only deducted when the
-                  order is placed.
+                  Earn 1 point per £1 spent. Points are only deducted when the order is placed. Meal
+                  deals are excluded, and only one retail benefit can apply.
                 </p>
               </div>
             )}
@@ -1537,9 +1472,7 @@ function Checkout() {
                     aria-label="Custom tip amount in pounds"
                     inputMode="decimal"
                     value={customTip}
-                    onChange={(e) =>
-                      setCustomTip(e.target.value.replace(/[^\d.]/g, ""))
-                    }
+                    onChange={(e) => setCustomTip(e.target.value.replace(/[^\d.]/g, ""))}
                     placeholder="Tip amount (£)"
                     className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
                   />
@@ -1572,21 +1505,27 @@ function Checkout() {
                 className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
               />
               <span>
-                <span className="font-semibold text-primary">
-                  Pay at the Café 1 counter
-                </span>
+                <span className="font-semibold text-primary">Pay at the Café 1 counter</span>
                 <span className="mt-1 block text-muted-foreground">
-                  Jury Lounge orders only. We start your order straight away and
-                  you settle at the counter by card or cash when you collect it.
+                  Jury Lounge orders only. We start your order straight away and you settle at the
+                  counter by card or cash when you collect it.
                 </span>
               </span>
             </label>
+          )}
+          {(!pricingReady || pricingError) && (
+            <p role="status" className="mt-3 text-sm text-destructive">
+              {pricingError || "Checking current menu prices…"}
+            </p>
           )}
           <button
             type="submit"
             form="checkout-form"
             disabled={
               busy ||
+              !pricingReady ||
+              !preview ||
+              !!pricingError ||
               belowMin ||
               storeBlocks ||
               (mode === "delivery" && !jurorMenuId && area?.ok === false)

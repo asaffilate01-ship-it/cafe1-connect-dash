@@ -25,6 +25,7 @@ const CounterBasketSchema = z.object({
     .string()
     .regex(/^\d{6}$/)
     .optional(),
+  expected_total_cents: z.number().int().min(0).max(1_000_000).optional(),
   items: z.array(CounterLineSchema).min(1).max(60),
   /** Ad-hoc discount keyed in at the till; always audited with a reason. */
   manual_discount_type: z.enum(["percent", "fixed_amount"]).optional(),
@@ -61,17 +62,23 @@ async function validateCounterModifierRules(
     .in("id", itemIds);
   if (menuError) throw new Error(menuError.message);
   const menuRows = (menu ?? []) as CounterMenuRow[];
-  const categories = [...new Set(menuRows.map((item) => item.category_id).filter(Boolean))] as string[];
+  const categories = [
+    ...new Set(menuRows.map((item) => item.category_id).filter(Boolean)),
+  ] as string[];
   const [byItem, byCategory] = await Promise.all([
     supabase
       .from("menu_modifiers")
-      .select("id,name,category_id,item_id,group_name,group_type,required,min_selections,max_selections,is_exclusive")
+      .select(
+        "id,name,category_id,item_id,group_name,group_type,required,min_selections,max_selections,is_exclusive",
+      )
       .eq("active", true)
       .in("item_id", itemIds),
     categories.length
       ? supabase
           .from("menu_modifiers")
-          .select("id,name,category_id,item_id,group_name,group_type,required,min_selections,max_selections,is_exclusive")
+          .select(
+            "id,name,category_id,item_id,group_name,group_type,required,min_selections,max_selections,is_exclusive",
+          )
           .eq("active", true)
           .in("category_id", categories)
           .is("item_id", null)
@@ -122,6 +129,7 @@ function rpcArgs(
     _manual_discount_type: data.manual_discount_type ?? null,
     _manual_discount_value: data.manual_discount_value ?? 0,
     _manual_discount_reason: data.manual_discount_reason ?? null,
+    _expected_total_cents: data.expected_total_cents ?? null,
   };
 }
 
@@ -165,7 +173,7 @@ export const prepareCounterOrder = createServerFn({ method: "POST" })
     await validateCounterModifierRules(context.supabase, data);
     const rows = await callOperationsRpc<CounterOrderResult[]>(
       context.supabase,
-      "prepare_counter_order_secure",
+      "prepare_counter_order_priced",
       rpcArgs(data, "reader"),
     );
     return firstResult(rows, "Could not prepare that counter order");
@@ -194,7 +202,7 @@ export const createCounterOrder = createServerFn({ method: "POST" })
     await validateCounterModifierRules(context.supabase, data);
     const rows = await callOperationsRpc<CounterOrderResult[]>(
       context.supabase,
-      "prepare_counter_order_secure",
+      "prepare_counter_order_priced",
       rpcArgs(
         data,
         data.payment_method === "cash" ? "cash" : "manual",
