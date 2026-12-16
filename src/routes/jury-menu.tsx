@@ -4,7 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { SiteHeader } from "@/components/site-header";
 import { GatedMenuList } from "@/components/gated-menu-list";
 import { OrderSetupGate } from "@/components/order-setup-gate";
-import { getJurorDailyStatus, verifyJurorIdForMenu } from "@/lib/vouchers.functions";
+import {
+  getJurorDailyStatus,
+  verifyJurorIdForMenu,
+} from "@/lib/vouchers.functions";
 import { jurySession, useJurySession } from "@/lib/jury-session";
 import { orderContext, useOrderContext } from "@/lib/order-context";
 import { JUROR_APPROVED_ROOMS, JUROR_DAILY_ALLOWANCE_CENTS } from "@/lib/juror";
@@ -46,7 +49,11 @@ function JuryMenuPage() {
   const session = useJurySession();
   const verifyJurorId = useServerFn(verifyJurorIdForMenu);
   const dailyStatus = useServerFn(getJurorDailyStatus);
-  const [todayBalance, setTodayBalance] = useState<null | { used_cents: number; remaining_cents: number; opted_in_today: boolean }>(null);
+  const [todayBalance, setTodayBalance] = useState<null | {
+    used_cents: number;
+    remaining_cents: number;
+    opted_in_today: boolean;
+  }>(null);
 
   const [code, setCode] = useState((codeParam ?? "").toUpperCase());
   const [busy, setBusy] = useState(false);
@@ -55,12 +62,21 @@ function JuryMenuPage() {
   const [gateOpen, setGateOpen] = useState(false);
 
   useEffect(() => {
-    if (!session?.code) { setTodayBalance(null); return; }
+    if (!session?.code) {
+      setTodayBalance(null);
+      return;
+    }
     let cancelled = false;
-    void dailyStatus({ data: { code: session.code } }).then((result) => {
-      if (!cancelled && result.found) setTodayBalance(result);
-    }).catch(() => { if (!cancelled) setTodayBalance(null); });
-    return () => { cancelled = true; };
+    void dailyStatus({ data: { code: session.code } })
+      .then((result) => {
+        if (!cancelled && result.found) setTodayBalance(result);
+      })
+      .catch(() => {
+        if (!cancelled) setTodayBalance(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [session?.code, dailyStatus]);
 
   // As soon as the Jury Only menu unlocks, ask how they'd like their order.
@@ -68,16 +84,24 @@ function JuryMenuPage() {
     if (session && !ctx) setGateOpen(true);
   }, [session, ctx]);
 
-  const jurorFilter = useCallback((item: { juror_menu: boolean }) => item.juror_menu, []);
+  const jurorFilter = useCallback(
+    (item: { juror_menu: boolean }) => item.juror_menu,
+    [],
+  );
 
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const res = await verifyJurorId({ data: { code: code.trim().toUpperCase() } });
+      const res = await verifyJurorId({
+        data: { code: code.trim().toUpperCase() },
+      });
       if (!res.ok || !res.code) {
-        setError(res.message || "That Juror ID wasn't recognised. Please check it and try again.");
+        setError(
+          res.message ||
+            "That Juror ID wasn't recognised. Please check it and try again.",
+        );
         return;
       }
       jurySession.set({
@@ -96,7 +120,9 @@ function JuryMenuPage() {
     }
   }
 
-  function chooseFulfilment(kind: "lounge_counter" | (typeof ROOMS)[number]["id"]) {
+  function chooseFulfilment(
+    kind: "lounge_counter" | (typeof ROOMS)[number]["id"],
+  ) {
     if (kind === "lounge_counter") {
       orderContext.set({
         mode: "dine_in",
@@ -128,11 +154,42 @@ function JuryMenuPage() {
             <p className="text-xs font-black uppercase tracking-[.25em] text-primary">
               Jury only menu
             </p>
-            <h1 className="mt-2 font-display text-3xl font-black">Confirm you're a juror</h1>
+            <details className="my-4 rounded-xl border p-4 text-left text-sm">
+              <summary className="cursor-pointer font-bold">
+                How to use your jury voucher
+              </summary>
+              <ol className="ml-5 mt-3 list-decimal space-y-2">
+                <li>
+                  Enter your Juror ID here or on the café tablet. If you need
+                  help, show the ID privately at the till. Keep your PIN
+                  private.
+                </li>
+                <li>
+                  Choose your meal and check the included drink, allergens and
+                  any extras. Ask staff about allergies before ordering.
+                </li>
+                <li>
+                  Select your approved court handover point. During
+                  deliberations, follow the usher’s instructions. Never enter
+                  case information or use a phone where prohibited.
+                </li>
+                <li>
+                  Check your allowance, enter your PIN privately and pay any
+                  balance. Keep the receipt and sign out on shared devices.
+                </li>
+                <li>
+                  Tell the Jury Office which meals were funded when claiming
+                  expenses. Ask them about any remaining entitlement or
+                  corrected orders.
+                </li>
+              </ol>
+            </details>
+            <h1 className="mt-2 font-display text-3xl font-black">
+              Open the jury menu
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              You've scanned the Jury Lounge QR code. This menu is only for jurors serving at St
-              Albans. Enter the HMCTS Juror ID on your summons or jury sheet to open it. We never
-              see your name or any personal details — no PIN is needed just to browse and order.
+              Enter the Juror ID on your summons or jury sheet. Looking at the
+              menu costs nothing. You’ll need your private PIN to use a voucher.
             </p>
             <form onSubmit={verify} className="mt-6 space-y-3">
               <input
@@ -140,10 +197,16 @@ function JuryMenuPage() {
                 autoFocus
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
+                aria-label="Juror ID"
+                autoComplete="off"
                 placeholder="JUROR ID"
                 className="h-14 w-full rounded-2xl border border-border bg-background px-4 text-center font-mono text-xl tracking-[0.3em]"
               />
-              {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
+              {error ? (
+                <p className="text-sm font-semibold text-destructive">
+                  {error}
+                </p>
+              ) : null}
               <button
                 disabled={busy}
                 className="h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground shadow-brand disabled:opacity-60"
@@ -155,12 +218,17 @@ function JuryMenuPage() {
               Need your daily allowance or spending PIN?{" "}
               <Link
                 to="/juror"
-                search={{ src: "jury_room", code: undefined, attendance: undefined }}
+                search={{
+                  src: "jury_room",
+                  code: undefined,
+                  attendance: undefined,
+                }}
                 className="font-semibold text-primary"
               >
                 View today's balance
               </Link>{" "}
-              or set up your PIN. Viewing this menu does not opt you in for today.{" "}
+              or set up your PIN. Viewing this menu does not opt you in for
+              today.{" "}
               <Link to="/menu" className="font-semibold text-primary">
                 Not a juror? Main menu
               </Link>
@@ -185,17 +253,23 @@ function JuryMenuPage() {
             JURY ONLY MENU — Café 1
           </h1>
           <p className="mt-3 text-primary-foreground/85">
-            Meals are provided <strong>only</strong> in the Jury Lounges and Jury Rooms at
-            St Albans Crown Court and St Albans Magistrates' Court.
+            Meals are provided <strong>only</strong> in the Jury Lounges and
+            Jury Rooms at St Albans Crown Court and St Albans Magistrates'
+            Court.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
             {session.code ? (
-              <span className="rounded-full bg-white/15 px-3 py-1 font-mono">{session.code}</span>
+              <span className="rounded-full bg-white/15 px-3 py-1 font-mono">
+                {session.code}
+              </span>
             ) : null}
             <span className="rounded-full bg-white/15 px-3 py-1 font-semibold">
               {todayBalance
-                ? (todayBalance.opted_in_today ? "Used scheme today · " : "Not used today · ") +
-                  money(todayBalance.remaining_cents) + " available"
+                ? (todayBalance.opted_in_today
+                    ? "Used scheme today · "
+                    : "Not used today · ") +
+                  money(todayBalance.remaining_cents) +
+                  " available"
                 : "Juror ID verified"}
             </span>
             <button
@@ -210,10 +284,9 @@ function JuryMenuPage() {
             </button>
           </div>
           <p className="mt-3 text-xs text-primary-foreground/70">
-            Entering your Juror ID or viewing the menu does not opt you in. Use your
-            allowance on an eligible sitting day and you participate for that day only.
-            You can see used and available amounts on the juror page. The standard daily
-            allowance is {money(JUROR_DAILY_ALLOWANCE_CENTS)}; a separate PIN is used to secure redemption.
+            Your voucher is only used when you spend it. The usual daily amount
+            is {money(JUROR_DAILY_ALLOWANCE_CENTS)}. Check your balance before
+            you order.
           </p>
         </div>
       </section>
@@ -227,7 +300,9 @@ function JuryMenuPage() {
           onClick={() => setGateOpen(true)}
           className="mt-2 inline-flex h-9 items-center rounded-full border border-primary px-4 text-xs font-bold text-primary hover:bg-primary/5"
         >
-          {ctx ? "Change how you'd like your order" : "How would you like your order?"}
+          {ctx
+            ? "Change how you'd like your order"
+            : "How would you like your order?"}
         </button>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <button
@@ -255,6 +330,7 @@ function JuryMenuPage() {
       </section>
 
       <GatedMenuList
+        juryOnly
         filter={jurorFilter}
         emptyMessage="The Jury Only menu is being updated. Please order at the Café 1 counter today."
       />

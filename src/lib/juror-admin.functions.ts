@@ -1,3 +1,4 @@
+import { approvedJuryRoom } from "./juror";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -6,12 +7,20 @@ import { callOperationsRpc } from "./ops-rpc";
 
 import { isValidIsoDate } from "./juror-operations";
 
-const IsoDate = z.string().refine(isValidIsoDate, "Enter a valid calendar date");
+const IsoDate = z
+  .string()
+  .refine(isValidIsoDate, "Enter a valid calendar date");
 
 async function requireVoucherStaff(client: unknown, userId: string) {
   const [admin, staff] = await Promise.all([
-    callOperationsRpc<boolean>(client, "has_role", { _user_id: userId, _role: "admin" }),
-    callOperationsRpc<boolean>(client, "has_role", { _user_id: userId, _role: "staff" }),
+    callOperationsRpc<boolean>(client, "has_role", {
+      _user_id: userId,
+      _role: "admin",
+    }),
+    callOperationsRpc<boolean>(client, "has_role", {
+      _user_id: userId,
+      _role: "staff",
+    }),
   ]);
   if (!admin && !staff) throw new Error("Voucher staff access is required");
 }
@@ -21,7 +30,8 @@ async function requireVoucherManager(client: unknown, userId: string) {
     _user_id: userId,
     _role: "admin",
   });
-  if (!admin) throw new Error("Manager access is required to change juror vouchers");
+  if (!admin)
+    throw new Error("Manager access is required to change juror vouchers");
 }
 
 export const manageJurorVoucher = createServerFn({ method: "POST" })
@@ -77,12 +87,16 @@ export const activateJurorIds = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     requireManagerMfa(context.claims);
     await requireVoucherManager(context.supabase, context.userId);
-    return callOperationsRpc<ActivatedJurorId[]>(context.supabase, "cafe1_activate_juror_ids", {
-      _batch: data.batch,
-      _juror_ids: data.juror_ids,
-      _valid_from: data.valid_from,
-      _weeks: 12,
-    });
+    return callOperationsRpc<ActivatedJurorId[]>(
+      context.supabase,
+      "cafe1_activate_juror_ids",
+      {
+        _batch: data.batch,
+        _juror_ids: data.juror_ids,
+        _valid_from: data.valid_from,
+        _weeks: 12,
+      },
+    );
   });
 
 /** Manager-only replacement PIN, returned once for the juror to note down. */
@@ -90,7 +104,10 @@ export const resetJurorPin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) =>
     z
-      .object({ holder_id: z.string().uuid(), reason: z.string().trim().min(4).max(300) })
+      .object({
+        holder_id: z.string().uuid(),
+        reason: z.string().trim().min(4).max(300),
+      })
       .parse(value),
   )
   .handler(async ({ data, context }) => {
@@ -155,13 +172,38 @@ export const listJurorClaimRows = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireVoucherStaff(context.supabase, context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return callOperationsRpc<JurorClaimRow[]>(supabaseAdmin, "get_juror_claim_rows", {
-      _from: data.from,
-      _to: data.to,
-    });
+    const { supabaseAdmin } =
+      await import("@/integrations/supabase/client.server");
+    const rows = await callOperationsRpc<JurorClaimRow[]>(
+      supabaseAdmin,
+      "get_juror_claim_rows",
+      {
+        _from: data.from,
+        _to: data.to,
+      },
+    );
+    const locations = new Map<string, string>();
+    const ids = [...new Set(rows.map((row) => row.order_id))];
+    for (let i = 0; i < ids.length; i += 80) {
+      const { data: orders, error } = await supabaseAdmin
+        .from("orders")
+        .select("id,jury_room,pos_terminal")
+        .in("id", ids.slice(i, i + 80));
+      if (error) throw new Error("Unable to verify court handover points");
+      for (const order of orders ?? [])
+        locations.set(
+          order.id,
+          approvedJuryRoom(order.jury_room)?.label ??
+            (order.pos_terminal === "jury"
+              ? "Jury counter"
+              : "Review location"),
+        );
+    }
+    return rows.map((row) => ({
+      ...row,
+      location: locations.get(row.order_id) ?? "Review location",
+    }));
   });
-
 
 /**
  * Audit every staff-generated reimbursement file. This validates report totals
@@ -170,19 +212,27 @@ export const listJurorClaimRows = createServerFn({ method: "POST" })
 export const auditJurorClaimExport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) =>
-    z.object({
-      from: IsoDate,
-      to: IsoDate,
-      format: z.enum(["transactions", "daily-summary"]),
-    }).refine((v) => v.from <= v.to, "Invalid claim date range").parse(value),
+    z
+      .object({
+        from: IsoDate,
+        to: IsoDate,
+        format: z.enum(["transactions", "daily-summary"]),
+      })
+      .refine((v) => v.from <= v.to, "Invalid claim date range")
+      .parse(value),
   )
   .handler(async ({ data, context }) => {
     await requireVoucherStaff(context.supabase, context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin } =
+      await import("@/integrations/supabase/client.server");
     const rows = await callOperationsRpc<JurorClaimRow[]>(
-      supabaseAdmin, "get_juror_claim_rows", { _from: data.from, _to: data.to },
+      supabaseAdmin,
+      "get_juror_claim_rows",
+      { _from: data.from, _to: data.to },
     );
-    const ids = new Set(rows.map((row) => row.for_date + "|" + row.voucher_code.toUpperCase()));
+    const ids = new Set(
+      rows.map((row) => row.for_date + "|" + row.voucher_code.toUpperCase()),
+    );
     const amountCents = rows.reduce((sum, row) => sum + row.amount_cents, 0);
     const { error } = await supabaseAdmin.from("audit_events").insert({
       actor_id: context.userId,
@@ -198,6 +248,11 @@ export const auditJurorClaimExport = createServerFn({ method: "POST" })
         total_cents: amountCents,
       },
     });
-    if (error) throw new Error("Claim export could not be audited; download blocked.");
-    return { transaction_count: rows.length, funded_juror_days: ids.size, amount_cents: amountCents };
+    if (error)
+      throw new Error("Claim export could not be audited; download blocked.");
+    return {
+      transaction_count: rows.length,
+      funded_juror_days: ids.size,
+      amount_cents: amountCents,
+    };
   });

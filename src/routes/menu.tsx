@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,7 +9,7 @@ import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { PromoBanner } from "@/components/promo-banner";
 import { PromoCarousel } from "@/components/promo-carousel";
 import { StoreStatus } from "@/components/store-status";
-import { cart, useCart, type CartModifier } from "@/lib/cart";
+import { cart, useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
 import {
   Plus,
@@ -24,7 +24,6 @@ import {
   Flame,
   Snowflake,
   Tag,
-  ShieldCheck,
   Heart,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -32,13 +31,8 @@ import { OrderSetupGate } from "@/components/order-setup-gate";
 import { useJurySession } from "@/lib/jury-session";
 import { describeContext, orderContext, useOrderContext } from "@/lib/order-context";
 import { hasMenuBrowsingIntent, setMenuBrowsingIntent } from "@/lib/menu-intent";
-import {
-  groupModifierOptions,
-  selectionInstruction,
-  toggleModifierSelection,
-  validateModifierSelection,
-  type ModifierRule,
-} from "@/lib/modifier-rules";
+import { CustomiseSheet, type Modifier } from "@/components/menu-customise";
+import { CAFE_RANGES, cafeRangeFor, rangeLabel, parseCafeRange, hasTwoPortions, isValueMealDeal, DULCIS_CAKES_URL, type CafeRangeId } from "@/lib/cafe-ranges";
 import { formatCount, matchesMenuQuery } from "@/lib/menu-discovery";
 import { localBusinessJsonLd } from "@/lib/nap";
 import { breadcrumbJsonLd, canonicalLink, jsonLdScript, seoMeta, webPageJsonLd } from "@/lib/seo";
@@ -61,6 +55,7 @@ async function loadPublicMenu() {
         "id,category_id,name,description,price_cents,image_url,is_veg,needs_cooking,juror_menu,group_label,allergens,dietary_tags,sort_order",
       )
       .eq("active", true)
+      .eq("juror_menu", false)
       .order("sort_order"),
     supabase
       .from("menu_modifiers")
@@ -70,15 +65,26 @@ async function loadPublicMenu() {
       .eq("active", true)
       .order("sort_order"),
   ]);
-  return { cats: cats.data ?? [], items: items.data ?? [], mods: mods.data ?? [] };
+  const unavailable = !!(cats.error || items.error || mods.error);
+  const publicItems = unavailable ? [] : items.data ?? [];
+  const publicIds = new Set(publicItems.map((item) => item.id));
+  const publicCategoryIds = new Set(publicItems.map((item) => item.category_id));
+  return {
+    unavailable,
+    cats: (cats.data ?? []).filter((category) => publicCategoryIds.has(category.id)),
+    items: publicItems,
+    mods: (mods.data ?? []).filter((modifier) => modifier.item_id ? publicIds.has(modifier.item_id) : publicCategoryIds.has(modifier.category_id)),
+  };
 }
 
 type PublicMenu = Awaited<ReturnType<typeof loadPublicMenu>>;
 
 export const Route = createFileRoute("/menu")({
   loader: loadPublicMenu,
-  validateSearch: (s: { juror?: unknown }): { juror?: boolean } => ({
+  validateSearch: (s: { juror?: unknown; brand?: unknown; deals?: unknown }): { juror?: boolean; brand?: CafeRangeId; deals?: boolean } => ({
     juror: s.juror === true || s.juror === "true" ? true : undefined,
+    brand: parseCafeRange(s.brand),
+    deals: s.deals === true || s.deals === "true" ? true : undefined,
   }),
   head: () => ({
     meta: seoMeta({ title, description, path: "/menu" }),
@@ -99,7 +105,8 @@ export const Route = createFileRoute("/menu")({
 
 function MenuPage() {
   const initialMenu = Route.useLoaderData() as PublicMenu;
-  const { juror: jurorParam } = Route.useSearch();
+  const { juror: jurorParam, brand, deals } = Route.useSearch();
+  const navigate = useNavigate({ from: "/menu" });
   const ctx = useOrderContext();
   const [gateOpen, setGateOpen] = useState(false);
   const [intentReady, setIntentReady] = useState(false);
@@ -132,7 +139,6 @@ function MenuPage() {
   const [vegOnly, setVegOnly] = useState(false);
   const [temp, setTemp] = useState<"any" | "hot" | "cold">("any");
   const [under5, setUnder5] = useState(false);
-  const [jurorOnly, setJurorOnly] = useState(!!jurorParam);
   const [excludedAllergen, setExcludedAllergen] = useState("");
   const [dietaryTag, setDietaryTag] = useState("");
   const [activeCat, setActiveCat] = useState<string | null>(null);
@@ -187,9 +193,10 @@ function MenuPage() {
     const categoryNames = new Map(data.cats.map((category) => [category.id, category.name]));
     const items = data.items.filter((i) => {
       if (vegOnly && !i.is_veg) return false;
-      // Juror Menu is only visible to verified jurors arriving from /juror.
-      if (!jurorParam && i.juror_menu) return false;
-      if (jurorOnly && !i.juror_menu) return false;
+      if (i.juror_menu) return false;
+      const categoryName = i.category_id ? categoryNames.get(i.category_id) ?? "" : "";
+      if (brand && cafeRangeFor(categoryName, i.name) !== brand) return false;
+      if (deals && !isValueMealDeal(i.price_cents, data.mods.filter((m) => m.item_id === i.id || (!m.item_id && m.category_id === i.category_id)))) return false;
       if (temp === "hot" && !i.needs_cooking) return false;
       if (temp === "cold" && i.needs_cooking) return false;
       if (under5 && i.price_cents >= 500) return false;
@@ -207,15 +214,15 @@ function MenuPage() {
     });
     const cats = data.cats.filter((c) => items.some((i) => i.category_id === c.id));
     return { cats, items, mods: data.mods };
-  }, [data, q, vegOnly, temp, under5, jurorOnly, jurorParam, excludedAllergen, dietaryTag]);
+  }, [data, q, vegOnly, temp, under5, brand, deals, excludedAllergen, dietaryTag]);
 
   const filtersOn =
-    vegOnly || under5 || jurorOnly || temp !== "any" || !!excludedAllergen || !!dietaryTag;
+    vegOnly || under5 || !!brand || !!deals || temp !== "any" || !!excludedAllergen || !!dietaryTag;
   function clearFilters() {
     setQ("");
     setVegOnly(false);
     setUnder5(false);
-    setJurorOnly(false);
+    void navigate({ search: (previous) => ({ ...previous, brand: undefined, deals: undefined }) });
     setTemp("any");
     setExcludedAllergen("");
     setDietaryTag("");
@@ -440,20 +447,21 @@ function MenuPage() {
             )}
           </div>
 
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-2" aria-label="Café 1 kitchens">
+            <Link to="/menu" search={{}} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${!brand && !deals ? "bg-primary text-primary-foreground" : "bg-card"}`}>All menus</Link>
+            <Link to="/menu" search={{ deals: true }} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${deals ? "bg-primary text-primary-foreground" : "bg-card"}`}>Meal deals up to £6</Link>
+            {CAFE_RANGES.map((range) => (
+              <Link key={range.id} to="/menu" search={{ brand: range.id }} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${brand === range.id ? "ring-2 ring-primary" : ""} ${range.colour}`}>{rangeLabel(range)}</Link>
+            ))}
+            <a href={DULCIS_CAKES_URL} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full border bg-card px-4 py-2 text-sm font-semibold">Dulcis Cakes ↗</a>
+          </div>
+          {jurorParam && <p className="mb-2 text-sm"><Link to="/jury-menu" search={{ code: undefined, room: undefined }} className="font-semibold text-primary underline">Verify your Juror ID to open the Jury Only Menu</Link></p>}
+
           {/* Dietary & quick filters */}
           <div className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <span className="hidden shrink-0 text-xs font-semibold uppercase tracking-widest text-muted-foreground lg:inline">
               Filters
             </span>
-            {jurorParam && (
-              <FilterChip
-                active={jurorOnly}
-                onClick={() => setJurorOnly((v) => !v)}
-                icon={<ShieldCheck className="h-4 w-4" />}
-              >
-                Juror Menu
-              </FilterChip>
-            )}
             <FilterChip
               active={vegOnly}
               onClick={() => setVegOnly((v) => !v)}
@@ -628,11 +636,12 @@ function MenuPage() {
             </div>
           )}
 
-          {filtered && filtered.cats.length === 0 && !isLoading && (
+          {data?.unavailable && <p role="alert" className="mt-8 rounded-2xl border border-border bg-card p-5 text-sm">The menu is temporarily unavailable. Try refreshing the page, or order at the café counter.</p>}
+          {filtered && filtered.cats.length === 0 && !isLoading && !data?.unavailable && (
             <div className="mt-16 rounded-2xl border border-dashed border-border p-10 text-center">
               <p className="font-display text-xl font-semibold">No matches</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Nothing matches “{q}”{vegOnly ? " with veg filter on" : ""}.
+                {q ? `Nothing matches “${q}”.` : "No matching items are available just now."}
               </p>
               <button
                 onClick={clearFilters}
@@ -764,11 +773,6 @@ type MenuItem = {
   dietary_tags: string[] | null;
 };
 
-type Modifier = ModifierRule & {
-  description: string | null;
-  price_cents: number;
-  is_veg: boolean;
-};
 
 function ItemCard({
   item,
@@ -854,8 +858,10 @@ function ItemCard({
             </div>
           )}
           <p className="mt-2 font-display text-lg font-bold text-primary">
-            {money(item.price_cents)}
+            {hasTwoPortions(mods) ? "From " : ""}{money(item.price_cents)}
           </p>
+          {hasTwoPortions(mods) && <p className="text-xs font-medium text-muted-foreground">Small · Regular</p>}
+          {isValueMealDeal(item.price_cents, mods) && <p className="text-xs font-semibold text-primary">Water or squash included</p>}
           {hasMods && (
             <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary/80">
               <Settings2 className="h-3 w-3" /> Customise · {formatCount(mods.length, "add-on")}
@@ -909,221 +915,5 @@ function ItemCard({
 
       {open && <CustomiseSheet item={item} mods={mods} onClose={() => setOpen(false)} />}
     </>
-  );
-}
-
-function CustomiseSheet({
-  item,
-  mods,
-  onClose,
-}: {
-  item: MenuItem;
-  mods: Modifier[];
-  onClose: () => void;
-}) {
-  const [chosen, setChosen] = useState<Record<string, boolean>>({});
-  const [note, setNote] = useState("");
-  const [qty, setQty] = useState(1);
-
-  const groups = useMemo(() => groupModifierOptions(mods), [mods]);
-  const selectedIds = useMemo(() => Object.keys(chosen).filter((id) => chosen[id]), [chosen]);
-  const selectionErrors = useMemo(
-    () => validateModifierSelection(mods, selectedIds),
-    [mods, selectedIds],
-  );
-
-  function pick(group: (typeof groups)[number], modifier: Modifier, on: boolean) {
-    setChosen((c) => {
-      const current = Object.keys(c).filter((id) => c[id]);
-      const result = on
-        ? toggleModifierSelection(current, group, modifier)
-        : { selected: new Set(current.filter((id) => id !== modifier.id)) };
-      if (result.error) toast.error(result.error);
-      const next: Record<string, boolean> = {};
-      for (const id of result.selected) next[id] = true;
-      return next;
-    });
-  }
-
-  const selected: CartModifier[] = mods
-    .filter((m) => chosen[m.id])
-    .map((m) => ({
-      id: m.id,
-      name: m.name,
-      price_cents: m.price_cents,
-      is_veg: m.is_veg,
-    }));
-  const unit = item.price_cents + selected.reduce((s, m) => s + m.price_cents, 0);
-  const changesVegetarianItem = item.is_veg && selected.some((modifier) => !modifier.is_veg);
-
-  function add() {
-    if (selectionErrors.length) {
-      toast.error(selectionErrors[0]);
-      return;
-    }
-    cart.add(
-      {
-        menu_item_id: item.id,
-        name: item.name,
-        base_price_cents: item.price_cents,
-        modifiers: selected,
-        notes: note.trim() || undefined,
-      },
-      qty,
-    );
-    toast.success(`Added ${qty} × ${item.name}`);
-    onClose();
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-    >
-      <button className="absolute inset-0" aria-label="Close" onClick={onClose} />
-      <div className="relative flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-border bg-card sm:max-h-[88dvh] sm:rounded-3xl">
-        <div className="flex items-start gap-3 border-b border-border p-4">
-          <div className="min-w-0 flex-1">
-            <h3 className="font-display text-xl font-bold">{item.name}</h3>
-            {item.description && (
-              <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
-            )}
-          </div>
-          <button
-            onClick={onClose}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-muted"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4">
-          {groups.map((g) => {
-            const chosenCount = g.modifiers.filter((m) => chosen[m.id]).length;
-            const needs = chosenCount < g.min;
-            return (
-              <section key={g.name} className="mb-5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                    {g.name}
-                  </p>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
-                      g.required
-                        ? needs
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-primary-soft text-primary"
-                        : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {g.required ? "Required" : "Optional"}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">{selectionInstruction(g)}</p>
-                <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
-                  {g.modifiers.map((m) => {
-                    const on = !!chosen[m.id];
-                    return (
-                      <li key={m.id}>
-                        <label className="flex cursor-pointer items-center gap-3 p-3">
-                          <input
-                            type={g.single ? "radio" : "checkbox"}
-                            name={g.single ? `${item.id}-${g.name}` : undefined}
-                            checked={on}
-                            onChange={(e) => pick(g, m, e.target.checked)}
-                            onClick={() => {
-                              // Radios in an optional group can be unpicked by re-clicking.
-                              if (g.single && !g.required && chosen[m.id]) pick(g, m, false);
-                            }}
-                            className="h-5 w-5 accent-[var(--color-primary,red)]"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex flex-wrap items-center gap-1.5 font-medium">
-                              {m.name}
-                              {m.is_veg && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
-                                  <Leaf className="h-3 w-3" /> Veg
-                                </span>
-                              )}
-                            </span>
-                            {m.description && (
-                              <span className="block text-xs text-muted-foreground">
-                                {m.description}
-                              </span>
-                            )}
-                          </span>
-                          <span className="text-sm font-semibold text-primary">
-                            {m.price_cents ? `+${money(m.price_cents)}` : "Free"}
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
-
-          {changesVegetarianItem && (
-            <div
-              role="status"
-              className="mb-4 flex gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-950"
-            >
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />A selected add-on is not marked
-              vegetarian, so this customised item will not be labelled vegetarian.
-            </div>
-          )}
-
-          <label className="mt-4 block">
-            <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Special instructions
-            </span>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={200}
-              placeholder="e.g. no butter, extra crispy"
-              className="mt-2 min-h-16 w-full rounded-xl border border-border bg-background p-3 text-sm"
-            />
-          </label>
-        </div>
-
-        <div
-          className="sticky bottom-0 flex items-center gap-3 border-t border-border bg-card p-4"
-          style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
-        >
-          <div className="flex items-center gap-1 rounded-full border border-border">
-            <button
-              onClick={() => setQty((q) => Math.max(1, q - 1))}
-              className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"
-              aria-label="Decrease quantity"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span className="w-6 text-center font-bold">{qty}</span>
-            <button
-              onClick={() => setQty((q) => Math.min(50, q + 1))}
-              className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"
-              aria-label="Increase quantity"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-          <button
-            onClick={add}
-            aria-disabled={selectionErrors.length > 0}
-            className={`h-12 flex-1 rounded-full font-semibold shadow-brand transition ${
-              selectionErrors.length
-                ? "cursor-not-allowed bg-muted text-muted-foreground"
-                : "bg-primary text-primary-foreground hover:bg-primary-hover"
-            }`}
-          >
-            {selectionErrors.length ? selectionErrors[0] : `Add to basket · ${money(unit * qty)}`}
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

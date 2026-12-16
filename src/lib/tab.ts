@@ -2,7 +2,12 @@ import { useSyncExternalStore } from "react";
 
 const KEY = "cafe1-tab";
 
-export type TabSession = { account_id: string; name: string; code: string } | null;
+export type TabSession = {
+  judicial?: boolean;
+  account_id: string;
+  name: string;
+  code: string;
+} | null;
 
 const listeners = new Set<() => void>();
 let cached: TabSession = null;
@@ -51,5 +56,9 @@ export const tab = {
 };
 
 export function useTab(): TabSession {
-  return useSyncExternalStore(tab.subscribe.bind(tab), tab.get.bind(tab), () => null);
+  return useSyncExternalStore(
+    tab.subscribe.bind(tab),
+    tab.get.bind(tab),
+    () => null,
+  );
 }

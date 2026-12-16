@@ -3,18 +3,29 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { isPrivatePath, PRIVATE_CACHE_HEADERS } from "./lib/private-cache";
-import { canCachePublicDocument, PUBLIC_DOCUMENT_CACHE_HEADERS } from "./lib/public-cache";
+import {
+  canCachePublicDocument,
+  PUBLIC_DOCUMENT_CACHE_HEADERS,
+} from "./lib/public-cache";
 import { isRequestCancellation } from "./lib/request-cancellation";
 
 type ServerEntry = {
-  fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
+  fetch: (
+    request: Request,
+    env: unknown,
+    ctx: unknown,
+  ) => Promise<Response> | Response;
 };
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 // The Lovable editor renders the app inside an iframe on its preview hosts.
 // Production hosts stay fully frame-denied.
-const FRAMEABLE_HOST_SUFFIXES = [".lovableproject.com", ".lovable.app", ".lovable.dev"];
+const FRAMEABLE_HOST_SUFFIXES = [
+  ".lovableproject.com",
+  ".lovable.app",
+  ".lovable.dev",
+];
 
 export function isPreviewHost(hostname: string): boolean {
   return (
@@ -25,16 +36,24 @@ export function isPreviewHost(hostname: string): boolean {
 }
 
 function permissionsPolicy(pathname: string): string {
-  const geolocation = /^\/driver(?:\/|$)/.test(pathname) ? "geolocation=(self)" : "geolocation=()";
-  const payment = /^(?:\/checkout(?:\/|$)|\/pay(?:\/|$)|\/google-pay-test(?:\/|$)|\/google-pay-review(?:\/|$))/.test(
-    pathname,
-  )
-    ? "payment=(self)"
-    : "payment=()";
-  return ["camera=()", geolocation, "microphone=()", payment, "usb=()"].join(", ");
+  const geolocation = /^\/(?:driver|admin\/staff-ops)(?:\/|$)/.test(pathname)
+    ? "geolocation=(self)"
+    : "geolocation=()";
+  const payment =
+    /^(?:\/checkout(?:\/|$)|\/pay(?:\/|$)|\/google-pay-test(?:\/|$)|\/google-pay-review(?:\/|$))/.test(
+      pathname,
+    )
+      ? "payment=(self)"
+      : "payment=()";
+  return ["camera=()", geolocation, "microphone=()", payment, "usb=()"].join(
+    ", ",
+  );
 }
 
-export function withProductionHeaders(request: Request, response: Response): Response {
+export function withProductionHeaders(
+  request: Request,
+  response: Response,
+): Response {
   const url = new URL(request.url);
   const previewHost = isPreviewHost(url.hostname);
   const headers = new Headers(response.headers);
@@ -62,7 +81,10 @@ export function withProductionHeaders(request: Request, response: Response): Res
     ].join("; "),
   );
   if (url.protocol === "https:") {
-    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains",
+    );
   }
 
   const pathname = url.pathname;
@@ -95,7 +117,9 @@ async function getServerEntry(): Promise<ServerEntry> {
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+async function normalizeCatastrophicSsrResponse(
+  response: Response,
+): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
@@ -104,7 +128,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   if (!isH3SwallowedErrorBody(body)) return response;
 
   const captured = consumeLastCapturedError();
-  if (isRequestCancellation(captured)) return new Response(null, { status: 499 });
+  if (isRequestCancellation(captured))
+    return new Response(null, { status: 499 });
   console.error(captured ?? new Error(`h3 swallowed SSR error: ${body}`));
   return new Response(renderErrorPage(), {
     status: 500,
@@ -114,13 +139,15 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 export function isH3SwallowedErrorBody(body: string): boolean {
   try {
-    const payload = JSON.parse(body) as { unhandled?: unknown; message?: unknown };
+    const payload = JSON.parse(body) as {
+      unhandled?: unknown;
+      message?: unknown;
+    };
     return payload.unhandled === true && payload.message === "HTTPError";
   } catch {
     return false;
   }
 }
-
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
@@ -129,7 +156,10 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       if (request.signal.aborted) return new Response(null, { status: 499 });
-      return withProductionHeaders(request, await normalizeCatastrophicSsrResponse(response));
+      return withProductionHeaders(
+        request,
+        await normalizeCatastrophicSsrResponse(response),
+      );
     } catch (error) {
       // The client went away mid-response — nothing to render, nothing to report.
       if (request.signal.aborted || isRequestCancellation(error)) {

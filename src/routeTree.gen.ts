@@ -81,12 +81,15 @@ import { Route as PrintOrderIdRouteImport } from './routes/print.$orderId'
 import { Route as ApiPublicCleanupUnpaidRouteImport } from './routes/api/public/cleanup-unpaid'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicJurorDailyRouteImport } from './routes/api/public/juror-daily'
+import { Route as ApiPublicStAlbansRouteImport } from './routes/api/public/st-albans'
+import { Route as ApiPublicStAlbansChatRouteImport } from './routes/api/public/st-albans-chat'
 import { Route as ApiPublicSumupReaderWebhookRouteImport } from './routes/api/public/sumup-reader-webhook'
 import { Route as ApiPublicSumupWebhookRouteImport } from './routes/api/public/sumup-webhook'
 import { Route as ApiPublicUberDirectWebhookRouteImport } from './routes/api/public/uber-direct-webhook'
 import { Route as ApiPublicDeliverooHubIngestRouteImport } from './routes/api/public/deliveroo/hub-ingest'
 import { Route as ApiPublicDeliverooPrintBridgeRouteImport } from './routes/api/public/deliveroo/print-bridge'
 import { Route as ApiPublicDeliverooWebhookRouteImport } from './routes/api/public/deliveroo/webhook'
+import { Route as ApiPublicHubriseOrdersRouteImport } from './routes/api/public/hubrise/orders'
 import { Route as ApiPublicJusteatHubIngestRouteImport } from './routes/api/public/justeat/hub-ingest'
 import { Route as ApiPublicJusteatWebhookRouteImport } from './routes/api/public/justeat/webhook'
 import { Route as ApiPublicLandlordReportRouteImport } from './routes/api/public/landlord/report'
@@ -453,6 +456,16 @@ const ApiPublicJurorDailyRoute = ApiPublicJurorDailyRouteImport.update({
   path: '/api/public/juror-daily',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStAlbansRoute = ApiPublicStAlbansRouteImport.update({
+  id: '/api/public/st-albans',
+  path: '/api/public/st-albans',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStAlbansChatRoute = ApiPublicStAlbansChatRouteImport.update({
+  id: '/api/public/st-albans-chat',
+  path: '/api/public/st-albans-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSumupReaderWebhookRoute =
   ApiPublicSumupReaderWebhookRouteImport.update({
     id: '/api/public/sumup-reader-webhook',
@@ -488,6 +501,11 @@ const ApiPublicDeliverooWebhookRoute =
     path: '/api/public/deliveroo/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHubriseOrdersRoute = ApiPublicHubriseOrdersRouteImport.update({
+  id: '/api/public/hubrise/orders',
+  path: '/api/public/hubrise/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJusteatHubIngestRoute =
   ApiPublicJusteatHubIngestRouteImport.update({
     id: '/api/public/justeat/hub-ingest',
@@ -588,12 +606,15 @@ export interface FileRoutesByFullPath {
   '/api/public/cleanup-unpaid': typeof ApiPublicCleanupUnpaidRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/juror-daily': typeof ApiPublicJurorDailyRoute
+  '/api/public/st-albans': typeof ApiPublicStAlbansRoute
+  '/api/public/st-albans-chat': typeof ApiPublicStAlbansChatRoute
   '/api/public/sumup-reader-webhook': typeof ApiPublicSumupReaderWebhookRoute
   '/api/public/sumup-webhook': typeof ApiPublicSumupWebhookRoute
   '/api/public/uber-direct-webhook': typeof ApiPublicUberDirectWebhookRoute
   '/api/public/deliveroo/hub-ingest': typeof ApiPublicDeliverooHubIngestRoute
   '/api/public/deliveroo/print-bridge': typeof ApiPublicDeliverooPrintBridgeRoute
   '/api/public/deliveroo/webhook': typeof ApiPublicDeliverooWebhookRoute
+  '/api/public/hubrise/orders': typeof ApiPublicHubriseOrdersRoute
   '/api/public/justeat/hub-ingest': typeof ApiPublicJusteatHubIngestRoute
   '/api/public/justeat/webhook': typeof ApiPublicJusteatWebhookRoute
   '/api/public/landlord/report': typeof ApiPublicLandlordReportRoute
@@ -673,12 +694,15 @@ export interface FileRoutesByTo {
   '/api/public/cleanup-unpaid': typeof ApiPublicCleanupUnpaidRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/juror-daily': typeof ApiPublicJurorDailyRoute
+  '/api/public/st-albans': typeof ApiPublicStAlbansRoute
+  '/api/public/st-albans-chat': typeof ApiPublicStAlbansChatRoute
   '/api/public/sumup-reader-webhook': typeof ApiPublicSumupReaderWebhookRoute
   '/api/public/sumup-webhook': typeof ApiPublicSumupWebhookRoute
   '/api/public/uber-direct-webhook': typeof ApiPublicUberDirectWebhookRoute
   '/api/public/deliveroo/hub-ingest': typeof ApiPublicDeliverooHubIngestRoute
   '/api/public/deliveroo/print-bridge': typeof ApiPublicDeliverooPrintBridgeRoute
   '/api/public/deliveroo/webhook': typeof ApiPublicDeliverooWebhookRoute
+  '/api/public/hubrise/orders': typeof ApiPublicHubriseOrdersRoute
   '/api/public/justeat/hub-ingest': typeof ApiPublicJusteatHubIngestRoute
   '/api/public/justeat/webhook': typeof ApiPublicJusteatWebhookRoute
   '/api/public/landlord/report': typeof ApiPublicLandlordReportRoute
@@ -759,12 +783,15 @@ export interface FileRoutesById {
   '/api/public/cleanup-unpaid': typeof ApiPublicCleanupUnpaidRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/juror-daily': typeof ApiPublicJurorDailyRoute
+  '/api/public/st-albans': typeof ApiPublicStAlbansRoute
+  '/api/public/st-albans-chat': typeof ApiPublicStAlbansChatRoute
   '/api/public/sumup-reader-webhook': typeof ApiPublicSumupReaderWebhookRoute
   '/api/public/sumup-webhook': typeof ApiPublicSumupWebhookRoute
   '/api/public/uber-direct-webhook': typeof ApiPublicUberDirectWebhookRoute
   '/api/public/deliveroo/hub-ingest': typeof ApiPublicDeliverooHubIngestRoute
   '/api/public/deliveroo/print-bridge': typeof ApiPublicDeliverooPrintBridgeRoute
   '/api/public/deliveroo/webhook': typeof ApiPublicDeliverooWebhookRoute
+  '/api/public/hubrise/orders': typeof ApiPublicHubriseOrdersRoute
   '/api/public/justeat/hub-ingest': typeof ApiPublicJusteatHubIngestRoute
   '/api/public/justeat/webhook': typeof ApiPublicJusteatWebhookRoute
   '/api/public/landlord/report': typeof ApiPublicLandlordReportRoute
@@ -846,12 +873,15 @@ export interface FileRouteTypes {
     | '/api/public/cleanup-unpaid'
     | '/api/public/health'
     | '/api/public/juror-daily'
+    | '/api/public/st-albans'
+    | '/api/public/st-albans-chat'
     | '/api/public/sumup-reader-webhook'
     | '/api/public/sumup-webhook'
     | '/api/public/uber-direct-webhook'
     | '/api/public/deliveroo/hub-ingest'
     | '/api/public/deliveroo/print-bridge'
     | '/api/public/deliveroo/webhook'
+    | '/api/public/hubrise/orders'
     | '/api/public/justeat/hub-ingest'
     | '/api/public/justeat/webhook'
     | '/api/public/landlord/report'
@@ -931,12 +961,15 @@ export interface FileRouteTypes {
     | '/api/public/cleanup-unpaid'
     | '/api/public/health'
     | '/api/public/juror-daily'
+    | '/api/public/st-albans'
+    | '/api/public/st-albans-chat'
     | '/api/public/sumup-reader-webhook'
     | '/api/public/sumup-webhook'
     | '/api/public/uber-direct-webhook'
     | '/api/public/deliveroo/hub-ingest'
     | '/api/public/deliveroo/print-bridge'
     | '/api/public/deliveroo/webhook'
+    | '/api/public/hubrise/orders'
     | '/api/public/justeat/hub-ingest'
     | '/api/public/justeat/webhook'
     | '/api/public/landlord/report'
@@ -1016,12 +1049,15 @@ export interface FileRouteTypes {
     | '/api/public/cleanup-unpaid'
     | '/api/public/health'
     | '/api/public/juror-daily'
+    | '/api/public/st-albans'
+    | '/api/public/st-albans-chat'
     | '/api/public/sumup-reader-webhook'
     | '/api/public/sumup-webhook'
     | '/api/public/uber-direct-webhook'
     | '/api/public/deliveroo/hub-ingest'
     | '/api/public/deliveroo/print-bridge'
     | '/api/public/deliveroo/webhook'
+    | '/api/public/hubrise/orders'
     | '/api/public/justeat/hub-ingest'
     | '/api/public/justeat/webhook'
     | '/api/public/landlord/report'
@@ -1102,12 +1138,15 @@ export interface RootRouteChildren {
   ApiPublicCleanupUnpaidRoute: typeof ApiPublicCleanupUnpaidRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicJurorDailyRoute: typeof ApiPublicJurorDailyRoute
+  ApiPublicStAlbansRoute: typeof ApiPublicStAlbansRoute
+  ApiPublicStAlbansChatRoute: typeof ApiPublicStAlbansChatRoute
   ApiPublicSumupReaderWebhookRoute: typeof ApiPublicSumupReaderWebhookRoute
   ApiPublicSumupWebhookRoute: typeof ApiPublicSumupWebhookRoute
   ApiPublicUberDirectWebhookRoute: typeof ApiPublicUberDirectWebhookRoute
   ApiPublicDeliverooHubIngestRoute: typeof ApiPublicDeliverooHubIngestRoute
   ApiPublicDeliverooPrintBridgeRoute: typeof ApiPublicDeliverooPrintBridgeRoute
   ApiPublicDeliverooWebhookRoute: typeof ApiPublicDeliverooWebhookRoute
+  ApiPublicHubriseOrdersRoute: typeof ApiPublicHubriseOrdersRoute
   ApiPublicJusteatHubIngestRoute: typeof ApiPublicJusteatHubIngestRoute
   ApiPublicJusteatWebhookRoute: typeof ApiPublicJusteatWebhookRoute
   ApiPublicLandlordReportRoute: typeof ApiPublicLandlordReportRoute
@@ -1621,6 +1660,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJurorDailyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/st-albans': {
+      id: '/api/public/st-albans'
+      path: '/api/public/st-albans'
+      fullPath: '/api/public/st-albans'
+      preLoaderRoute: typeof ApiPublicStAlbansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/st-albans-chat': {
+      id: '/api/public/st-albans-chat'
+      path: '/api/public/st-albans-chat'
+      fullPath: '/api/public/st-albans-chat'
+      preLoaderRoute: typeof ApiPublicStAlbansChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sumup-reader-webhook': {
       id: '/api/public/sumup-reader-webhook'
       path: '/api/public/sumup-reader-webhook'
@@ -1661,6 +1714,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/deliveroo/webhook'
       fullPath: '/api/public/deliveroo/webhook'
       preLoaderRoute: typeof ApiPublicDeliverooWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hubrise/orders': {
+      id: '/api/public/hubrise/orders'
+      path: '/api/public/hubrise/orders'
+      fullPath: '/api/public/hubrise/orders'
+      preLoaderRoute: typeof ApiPublicHubriseOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/justeat/hub-ingest': {
@@ -1774,12 +1834,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCleanupUnpaidRoute: ApiPublicCleanupUnpaidRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicJurorDailyRoute: ApiPublicJurorDailyRoute,
+  ApiPublicStAlbansRoute: ApiPublicStAlbansRoute,
+  ApiPublicStAlbansChatRoute: ApiPublicStAlbansChatRoute,
   ApiPublicSumupReaderWebhookRoute: ApiPublicSumupReaderWebhookRoute,
   ApiPublicSumupWebhookRoute: ApiPublicSumupWebhookRoute,
   ApiPublicUberDirectWebhookRoute: ApiPublicUberDirectWebhookRoute,
   ApiPublicDeliverooHubIngestRoute: ApiPublicDeliverooHubIngestRoute,
   ApiPublicDeliverooPrintBridgeRoute: ApiPublicDeliverooPrintBridgeRoute,
   ApiPublicDeliverooWebhookRoute: ApiPublicDeliverooWebhookRoute,
+  ApiPublicHubriseOrdersRoute: ApiPublicHubriseOrdersRoute,
   ApiPublicJusteatHubIngestRoute: ApiPublicJusteatHubIngestRoute,
   ApiPublicJusteatWebhookRoute: ApiPublicJusteatWebhookRoute,
   ApiPublicLandlordReportRoute: ApiPublicLandlordReportRoute,

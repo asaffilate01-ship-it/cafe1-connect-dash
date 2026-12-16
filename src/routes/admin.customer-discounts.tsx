@@ -190,7 +190,7 @@ function AdminCustomerDiscounts() {
             <h1 className="font-display text-3xl font-bold">Approved members</h1>
             <p className="text-sm text-muted-foreground">
               Only people on this list get a member discount. It applies automatically at checkout
-              when they use their approved email address — no code needed. Each person can have a
+              when they sign in with their verified approved email address — no code needed. Each person can have a
               percentage, a fixed amount off, or free delivery.
             </p>
           </div>

@@ -1,3 +1,4 @@
+import { checkPunch } from "@/lib/shift-check";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -5,14 +6,29 @@ import { AdminNav } from "@/components/admin-nav";
 import { RequireRole } from "@/components/require-role";
 import { SiteSwitcher } from "@/components/site-switcher";
 import { useSites } from "@/hooks/use-sites";
-import { clockStaff, getStaffDashboard, type StaffDashboard } from "@/lib/staff-ops.functions";
+import {
+  clockStaff,
+  getStaffDashboard,
+  type StaffDashboard,
+} from "@/lib/staff-ops.functions";
 import { askPrompt } from "@/lib/confirm";
 import { toast } from "sonner";
-import { Clock3, Coffee, Loader2, LogIn, LogOut, RefreshCw, Users } from "lucide-react";
+import {
+  Clock3,
+  Coffee,
+  Loader2,
+  LogIn,
+  LogOut,
+  RefreshCw,
+  Users,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/staff-ops")({
   head: () => ({
-    meta: [{ title: "Staff time — Cafe 1" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "Staff time — Cafe 1" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
   component: () => (
     <RequireRole roles={["admin", "staff"]} next="/admin/staff-ops">
@@ -35,6 +51,9 @@ function StaffOpsPage() {
   const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
   const [data, setData] = useState<StaffDashboard | null>(null);
   const [loading, setLoading] = useState(true);
+  const [locate, setLocate] = useState(false);
+  const config = import.meta.env.VITE_CAFE1_SHIFT_SITE ?? "";
+  const configured = !!sites.siteId && config.startsWith(sites.siteId + ",");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -42,7 +61,9 @@ function StaffOpsPage() {
     try {
       setData(await get({ data: { site_id: sites.siteId, from, to } }));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load staff time");
+      toast.error(
+        error instanceof Error ? error.message : "Could not load staff time",
+      );
     } finally {
       setLoading(false);
     }
@@ -51,7 +72,11 @@ function StaffOpsPage() {
     void load();
   }, [load]);
   const totalMinutes = useMemo(
-    () => data?.entries.reduce((sum, entry) => sum + (entry.paid_minutes ?? 0), 0) ?? 0,
+    () =>
+      data?.entries.reduce(
+        (sum, entry) => sum + (entry.paid_minutes ?? 0),
+        0,
+      ) ?? 0,
     [data],
   );
 
@@ -81,11 +106,39 @@ function StaffOpsPage() {
     if (note === null) return;
     setBusy(true);
     try {
-      await clock({ data: { site_id: sites.siteId, action, break_minutes: breakMinutes, note } });
+      const flag =
+        locate && configured
+          ? await checkPunch(sites.siteId, config, action === "out")
+          : "no change";
+      const prefix =
+        flag === "outside"
+          ? "[Review · outside 30 m] "
+          : flag === "review departure"
+            ? "[Review · outside 50 m] "
+            : flag === "manual"
+              ? "[Location unavailable] "
+              : "";
+      if (prefix) toast.info(prefix + "Your hours will stay as recorded.");
+      const recorded = prefix + note;
+      if (recorded.length > 300)
+        throw new Error(
+          "Shorten your note by " + (recorded.length - 300) + " characters.",
+        );
+      await clock({
+        data: {
+          site_id: sites.siteId,
+          action,
+          break_minutes: breakMinutes,
+          note: recorded,
+        },
+      });
+      setLocate(false);
       toast.success(action === "in" ? "Clocked in" : "Clocked out");
       await load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not record time");
+      toast.error(
+        error instanceof Error ? error.message : "Could not record time",
+      );
     } finally {
       setBusy(false);
     }
@@ -100,7 +153,9 @@ function StaffOpsPage() {
             <p className="text-xs font-bold uppercase tracking-[.2em] text-primary">
               Staff accountability
             </p>
-            <h1 className="mt-1 font-display text-3xl font-bold">Clock in, breaks and hours</h1>
+            <h1 className="mt-1 font-display text-3xl font-bold">
+              Clock in, breaks and hours
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Individual staff records—never shared till credentials.
             </p>
@@ -141,14 +196,29 @@ function StaffOpsPage() {
                 {data?.current && (
                   <p className="text-sm text-emerald-800">
                     Since{" "}
-                    {new Date(data.current.clocked_in_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {new Date(data.current.clocked_in_at).toLocaleTimeString(
+                      [],
+                      {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      },
+                    )}
                   </p>
                 )}
               </div>
             </div>
+            {configured && (
+              <label className="mt-4 flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={locate}
+                  onChange={(e) => setLocate(e.target.checked)}
+                />
+                Check my location once. Only a review note is saved if I’m away
+                or the reading is unclear. My hours stay unchanged.
+              </label>
+            )}
             <button
               disabled={busy || loading}
               onClick={() => void run(data?.current ? "out" : "in")}
@@ -166,7 +236,9 @@ function StaffOpsPage() {
           </div>
           <div className="rounded-3xl border border-border bg-card p-6">
             <Users className="h-6 w-6 text-primary" />
-            <p className="mt-3 text-sm text-muted-foreground">Paid hours in period</p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Paid hours in period
+            </p>
             <p className="font-display text-3xl font-bold">
               {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
             </p>
@@ -233,12 +305,17 @@ function StaffOpsPage() {
                       </td>
                       <td className="p-3">
                         {entry.clocked_out_at ? (
-                          new Date(entry.clocked_out_at).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
+                          new Date(entry.clocked_out_at).toLocaleTimeString(
+                            [],
+                            {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            },
+                          )
                         ) : (
-                          <span className="font-semibold text-emerald-700">Open</span>
+                          <span className="font-semibold text-emerald-700">
+                            Open
+                          </span>
                         )}
                       </td>
                       <td className="p-3">{entry.break_minutes} min</td>
@@ -254,7 +331,10 @@ function StaffOpsPage() {
                   ))}
                   {!data?.entries.length && (
                     <tr>
-                      <td colSpan={6} className="p-10 text-center text-muted-foreground">
+                      <td
+                        colSpan={6}
+                        className="p-10 text-center text-muted-foreground"
+                      >
                         No shifts in this period.
                       </td>
                     </tr>

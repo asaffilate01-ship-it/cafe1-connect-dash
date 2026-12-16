@@ -15,9 +15,13 @@ test("homepage exposes the public ordering entry point and confirmed address", a
 
   await expect(page).toHaveTitle(/Caf[eé]/i);
   await expect(page).toHaveTitle(/St Albans/i);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("One Great Menu");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("One Café 1");
   await expect(page.getByText("AL1 3JU", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /order now/i })).toHaveAttribute("href", "/menu");
+  const ranges = page.getByRole("region", { name: "Find your flavour" });
+  await expect(ranges.getByRole("link", { name: /Paratique @ Café 1/i })).toHaveAttribute("href", /brand=paratique/);
+  await expect(ranges.getByRole("link", { name: /Nusara @ Café 1/i })).toHaveAttribute("href", /brand=nusara/);
+  await expect(ranges.getByRole("link", { name: /Visit Dulcis/i })).toHaveAttribute("href", "https://dulciscakes.com/");
 });
 
 test("menu and empty basket remain usable without a signed-in session", async ({ page }) => {
@@ -28,6 +32,11 @@ test("menu and empty basket remain usable without a signed-in session", async ({
   await openHealthy(page, "/cart");
   await expect(page.getByRole("heading", { name: /your basket/i, level: 1 })).toBeVisible();
   await expect(page.getByText(/basket is empty/i)).toBeVisible();
+});
+
+test("legacy jury URL asks for verification rather than unlocking a private menu", async ({ page }) => {
+  await openHealthy(page, "/menu?juror=true");
+  await expect(page.getByRole("link", { name: /verify your juror id/i })).toHaveAttribute("href", /\/jury-menu/);
 });
 
 test.describe("public legal information", () => {
@@ -84,3 +93,4 @@ test("social consent opens the canonical TikTok creator feed", async ({ page }) 
   expect(consent.marketing).toBe(true);
   expect(consent.analytics).toBe(false);
 });
+
