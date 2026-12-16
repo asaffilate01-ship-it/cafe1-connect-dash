@@ -1,0 +1,393 @@
+.jan {
+  --wine: #92261e;
+  --ink: #2a1e18;
+  --edge: #e6dbca;
+  min-height: 100vh;
+  background: #faf7ef;
+  color: var(--ink);
+  font:
+    16px/1.45 Inter,
+    Arial,
+    sans-serif;
+  padding-bottom: 56px;
+}
+.jan * {
+  box-sizing: border-box;
+}
+.jan h1,
+.jan h2,
+.jan p {
+  margin: 0;
+}
+.jan h1,
+.jan h2,
+.jan-logo strong {
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+.jan h1 {
+  font-size: clamp(42px, 5.8vw, 78px);
+  margin: 18px 0 26px;
+}
+.jan h2 {
+  font-size: clamp(28px, 3vw, 38px);
+  margin: 32px 0 18px;
+}
+.jan small,
+.jan header span {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+}
+.jan-note {
+  background: #30241f;
+  color: white;
+  text-align: center;
+  padding: 10px 16px;
+  font-size: 13px;
+}
+.jan-wrap {
+  max-width: 1190px;
+  margin: auto;
+  padding: 0 5%;
+}
+.jan header,
+.jan-row,
+.jan-sticky,
+.jan-hero p,
+.jan-qty,
+.jan-add span,
+.jan-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.jan header {
+  padding: 14px 0;
+}
+.jan header img {
+  width: 70px;
+  height: 70px;
+  object-fit: contain;
+}
+.jan header button {
+  margin-left: auto;
+}
+.jan button,
+.jan select {
+  font: inherit;
+  cursor: pointer;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 0;
+  min-height: 46px;
+  padding: 10px 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  border-radius: 40px;
+}
+.jan button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.jan button:focus-visible,
+.jan select:focus-visible {
+  outline: 3px solid #0066b5;
+  outline-offset: 3px;
+}
+.jan button.jan-pill,
+.jan-select button[aria-pressed="true"] {
+  background: var(--wine);
+  color: #fff;
+  padding-inline: 20px;
+}
+.jan button.jan-pill:enabled:hover {
+  background: #651912;
+}
+.jan-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 22px;
+}
+.jan-steps span {
+  border-bottom: 2px solid var(--edge);
+  color: #685950;
+  padding: 8px 0;
+  font-size: 13px;
+  text-align: center;
+  font-weight: 600;
+}
+.jan-steps [aria-current] {
+  border-color: var(--wine);
+  color: var(--wine);
+}
+.jan-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border-radius: 24px;
+  color: #fff6df;
+  background: #86271e;
+}
+.jan-hero > div {
+  padding: clamp(24px, 4vw, 54px);
+}
+.jan-hero img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  min-height: 0;
+  align-self: stretch;
+}
+.jan-hero p + p {
+  font-size: 13px;
+  margin-top: 5px;
+  color: #ffddc4;
+}
+.jan-select {
+  margin: 22px 0 12px;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.jan-select button,
+.jan select,
+.jan-qty button,
+.jan button.jan-check {
+  background: white;
+  border: 1px solid var(--edge);
+}
+.jan select {
+  border-radius: 10px;
+  max-width: 100%;
+}
+.jan-filter {
+  margin: 0 0 20px;
+}
+.jan-filter button[aria-pressed="true"] {
+  background: #31211b;
+}
+.jan-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.jan article {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.jan-logo {
+  height: 122px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+}
+.jan-logo img {
+  width: 100%;
+  height: 122px;
+  object-fit: contain;
+}
+.jan-logo strong {
+  font-size: 28px;
+  color: #722d46;
+}
+.jan article p,
+.jan-row p,
+.jan-box p {
+  font-size: 14px;
+  color: #675749;
+  margin-bottom: 12px;
+}
+.jan button.jan-add {
+  margin-top: auto;
+  background: #f8f1e8;
+  border-radius: 12px;
+  justify-content: space-between;
+  padding: 9px 12px;
+}
+.jan-add span,
+.jan button.jan-link {
+  color: var(--wine);
+  gap: 4px;
+}
+.jan button.jan-add:hover {
+  background: #f5e0d6;
+}
+.jan-sticky {
+  position: sticky;
+  bottom: 10px;
+  background: #30241f;
+  color: white;
+  justify-content: space-between;
+  max-width: 570px;
+  margin: 24px auto 0;
+  padding: 10px 12px 10px 22px;
+  border-radius: 50px;
+  box-shadow: 0 4px 20px #29180d25;
+  font-size: 14px;
+}
+.jan-sticky button.jan-pill {
+  background: #ffebc2;
+  color: var(--ink);
+}
+.jan-sticky button.jan-pill:enabled:hover {
+  background: #ffd48a;
+}
+.jan-panel {
+  max-width: 730px;
+  margin: 34px auto 0;
+}
+.jan-panel h1 {
+  font-size: clamp(36px, 5vw, 56px);
+}
+.jan-box {
+  padding: 18px 20px;
+  background: #f1eadf;
+  border-radius: 16px;
+  margin: 20px 0;
+}
+.jan-box p {
+  margin: 4px 0;
+}
+.jan-row {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--edge);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.jan-row > div:first-child {
+  flex: 1 1 180px;
+}
+.jan-row p {
+  margin: 3px 0 8px;
+}
+.jan-qty {
+  gap: 4px;
+}
+.jan-qty button {
+  padding: 12px;
+  min-width: 44px;
+}
+.jan-hot,
+.jan-cold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 10px;
+}
+.jan-hot {
+  background: #fbdac2;
+  color: #893506;
+}
+.jan-cold {
+  background: #d5edf8;
+  color: #104365;
+}
+.jan button.jan-check[aria-pressed="true"] {
+  background: #166748;
+  color: #fff;
+}
+.jan-panel > p {
+  margin: 17px 0;
+}
+@media (max-width: 960px) {
+  .jan-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .jan-wrap {
+    padding: 0 4%;
+  }
+  .jan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .jan-hero {
+    grid-template-columns: 1fr;
+  }
+  .jan-hero img {
+    height: 145px;
+  }
+  .jan-hero h1 {
+    margin: 12px 0 18px;
+  }
+  .jan article {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .jan-logo,
+  .jan-logo img {
+    height: 88px;
+  }
+  .jan button.jan-add {
+    padding: 8px;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .jan-select:not(.jan-filter) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .jan button,
+  .jan button.jan-pill,
+  .jan-select button[aria-pressed="true"] {
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+  .jan header span,
+  .jan small {
+    font-size: 10px;
+  }
+  .jan header img {
+    width: 54px;
+    height: 54px;
+  }
+  .jan-steps span {
+    font-size: 12px;
+  }
+  .jan-sticky {
+    padding-left: 14px;
+    font-size: 13px;
+  }
+  .jan-qty {
+    order: 3;
+  }
+  .jan-note {
+    font-size: 12px;
+  }
+  .jan-row > div:first-child {
+    flex-basis: 155px;
+  }
+}
+@media (max-width: 340px) {
+  .jan-grid {
+    grid-template-columns: 1fr;
+  }
+  .jan header span {
+    display: none;
+  }
+}
+@media (min-width: 721px) {
+  .jan-hero h1 {
+    font-size: clamp(38px, 4.5vw, 58px);
+  }
+  .jan-hero img {
+    height: 0;
+    min-height: 100%;
+  }
+}
