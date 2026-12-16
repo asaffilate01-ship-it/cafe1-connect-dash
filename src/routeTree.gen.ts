@@ -86,6 +86,7 @@ import { Route as ApiPublicUberDirectWebhookRouteImport } from './routes/api/pub
 import { Route as ApiPublicDeliverooHubIngestRouteImport } from './routes/api/public/deliveroo/hub-ingest'
 import { Route as ApiPublicDeliverooPrintBridgeRouteImport } from './routes/api/public/deliveroo/print-bridge'
 import { Route as ApiPublicDeliverooWebhookRouteImport } from './routes/api/public/deliveroo/webhook'
+import { Route as ApiPublicHubriseOrdersRouteImport } from './routes/api/public/hubrise/orders'
 import { Route as ApiPublicJusteatHubIngestRouteImport } from './routes/api/public/justeat/hub-ingest'
 import { Route as ApiPublicJusteatWebhookRouteImport } from './routes/api/public/justeat/webhook'
 import { Route as ApiPublicLandlordReportRouteImport } from './routes/api/public/landlord/report'
@@ -482,6 +483,11 @@ const ApiPublicDeliverooWebhookRoute =
     path: '/api/public/deliveroo/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHubriseOrdersRoute = ApiPublicHubriseOrdersRouteImport.update({
+  id: '/api/public/hubrise/orders',
+  path: '/api/public/hubrise/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJusteatHubIngestRoute =
   ApiPublicJusteatHubIngestRouteImport.update({
     id: '/api/public/justeat/hub-ingest',
@@ -587,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/api/public/deliveroo/hub-ingest': typeof ApiPublicDeliverooHubIngestRoute
   '/api/public/deliveroo/print-bridge': typeof ApiPublicDeliverooPrintBridgeRoute
   '/api/public/deliveroo/webhook': typeof ApiPublicDeliverooWebhookRoute
+  '/api/public/hubrise/orders': typeof ApiPublicHubriseOrdersRoute
   '/api/public/justeat/hub-ingest': typeof ApiPublicJusteatHubIngestRoute
   '/api/public/justeat/webhook': typeof ApiPublicJusteatWebhookRoute
   '/api/public/landlord/report': typeof ApiPublicLandlordReportRoute
@@ -671,6 +678,7 @@ export interface FileRoutesByTo {
   '/api/public/deliveroo/hub-ingest': typeof ApiPublicDeliverooHubIngestRoute
   '/api/public/deliveroo/print-bridge': typeof ApiPublicDeliverooPrintBridgeRoute
   '/api/public/deliveroo/webhook': typeof ApiPublicDeliverooWebhookRoute
+  '/api/public/hubrise/orders': typeof ApiPublicHubriseOrdersRoute
   '/api/public/justeat/hub-ingest': typeof ApiPublicJusteatHubIngestRoute
   '/api/public/justeat/webhook': typeof ApiPublicJusteatWebhookRoute
   '/api/public/landlord/report': typeof ApiPublicLandlordReportRoute
@@ -756,6 +764,7 @@ export interface FileRoutesById {
   '/api/public/deliveroo/hub-ingest': typeof ApiPublicDeliverooHubIngestRoute
   '/api/public/deliveroo/print-bridge': typeof ApiPublicDeliverooPrintBridgeRoute
   '/api/public/deliveroo/webhook': typeof ApiPublicDeliverooWebhookRoute
+  '/api/public/hubrise/orders': typeof ApiPublicHubriseOrdersRoute
   '/api/public/justeat/hub-ingest': typeof ApiPublicJusteatHubIngestRoute
   '/api/public/justeat/webhook': typeof ApiPublicJusteatWebhookRoute
   '/api/public/landlord/report': typeof ApiPublicLandlordReportRoute
@@ -842,6 +851,7 @@ export interface FileRouteTypes {
     | '/api/public/deliveroo/hub-ingest'
     | '/api/public/deliveroo/print-bridge'
     | '/api/public/deliveroo/webhook'
+    | '/api/public/hubrise/orders'
     | '/api/public/justeat/hub-ingest'
     | '/api/public/justeat/webhook'
     | '/api/public/landlord/report'
@@ -926,6 +936,7 @@ export interface FileRouteTypes {
     | '/api/public/deliveroo/hub-ingest'
     | '/api/public/deliveroo/print-bridge'
     | '/api/public/deliveroo/webhook'
+    | '/api/public/hubrise/orders'
     | '/api/public/justeat/hub-ingest'
     | '/api/public/justeat/webhook'
     | '/api/public/landlord/report'
@@ -1010,6 +1021,7 @@ export interface FileRouteTypes {
     | '/api/public/deliveroo/hub-ingest'
     | '/api/public/deliveroo/print-bridge'
     | '/api/public/deliveroo/webhook'
+    | '/api/public/hubrise/orders'
     | '/api/public/justeat/hub-ingest'
     | '/api/public/justeat/webhook'
     | '/api/public/landlord/report'
@@ -1095,6 +1107,7 @@ export interface RootRouteChildren {
   ApiPublicDeliverooHubIngestRoute: typeof ApiPublicDeliverooHubIngestRoute
   ApiPublicDeliverooPrintBridgeRoute: typeof ApiPublicDeliverooPrintBridgeRoute
   ApiPublicDeliverooWebhookRoute: typeof ApiPublicDeliverooWebhookRoute
+  ApiPublicHubriseOrdersRoute: typeof ApiPublicHubriseOrdersRoute
   ApiPublicJusteatHubIngestRoute: typeof ApiPublicJusteatHubIngestRoute
   ApiPublicJusteatWebhookRoute: typeof ApiPublicJusteatWebhookRoute
   ApiPublicLandlordReportRoute: typeof ApiPublicLandlordReportRoute
@@ -1643,6 +1656,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDeliverooWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hubrise/orders': {
+      id: '/api/public/hubrise/orders'
+      path: '/api/public/hubrise/orders'
+      fullPath: '/api/public/hubrise/orders'
+      preLoaderRoute: typeof ApiPublicHubriseOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/justeat/hub-ingest': {
       id: '/api/public/justeat/hub-ingest'
       path: '/api/public/justeat/hub-ingest'
@@ -1759,6 +1779,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDeliverooHubIngestRoute: ApiPublicDeliverooHubIngestRoute,
   ApiPublicDeliverooPrintBridgeRoute: ApiPublicDeliverooPrintBridgeRoute,
   ApiPublicDeliverooWebhookRoute: ApiPublicDeliverooWebhookRoute,
+  ApiPublicHubriseOrdersRoute: ApiPublicHubriseOrdersRoute,
   ApiPublicJusteatHubIngestRoute: ApiPublicJusteatHubIngestRoute,
   ApiPublicJusteatWebhookRoute: ApiPublicJusteatWebhookRoute,
   ApiPublicLandlordReportRoute: ApiPublicLandlordReportRoute,
