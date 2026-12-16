@@ -39,3 +39,7 @@ Open Menu & stock and choose St Albans service setup. Review open kitchen orders
 Copy a Haccora asset link from the correct organisation into Storage labels, open the resulting record, check the equipment and download the QR label. The QR contains the protected Haccora asset address only. The local stock queue still needs an authorised receiver and acknowledgement before it can send stock movements.
 
 The marketplace panel shows the oldest 30 pending receipts. Compare each external reference, total, status and item options with the correct tablet before recording an outcome. A record without a summary requires investigation. Recording a review only acknowledges that update. Check the kitchen separately, especially after cancellations. It never dispatches a courier, takes payment or changes a marketplace order.
+
+## Open kitchen tickets before migration
+
+A manager can run scripts/st-albans-open-ticket-review.sql read-only against the current database. Match each order number and local time to the original receipt, provider record, till history and kitchen handover. Check stock movements separately from the posting timestamp. A missing reference does not establish non-payment. Do not replay, re-charge, deduct stock again or assume completion. Record the evidence, have the authorised manager resolve the actual status through the existing audited process and rerun the check. Coordinate the switch with staff when the list is empty.
