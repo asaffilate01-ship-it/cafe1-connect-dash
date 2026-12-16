@@ -758,12 +758,12 @@ function AdminVouchers() {
               className="mt-4 block text-xs font-bold uppercase tracking-wide text-muted-foreground"
               htmlFor="juror-file-import"
             >
-              Import Jury Office Excel (.xlsx), Word (.docx), CSV, or text
+              Import Jury Office Excel (.xlsx), Word (.docx), text PDF, CSV, or text
             </label>
             <input
               id="juror-file-import"
               type="file"
-              accept=".xlsx,.docx,.csv,.txt,.tsv"
+              accept=".xlsx,.docx,.pdf,.csv,.txt,.tsv"
               disabled={importing || activating}
               onChange={(event) => {
                 const file = event.target.files?.[0];

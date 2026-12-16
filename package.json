@@ -101,7 +101,8 @@
     "tw-animate-css": "^1.3.4",
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "pdfjs-dist": "6.4.299"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
@@ -139,4 +140,3 @@
     "source-map-js": "1.2.2"
   }
 }
-

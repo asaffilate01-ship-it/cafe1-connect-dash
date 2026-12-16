@@ -20,6 +20,8 @@ export async function jurorIdsFromFile(file: File): Promise<string[]> {
         : parseCsv(raw);
     return jurorIdsFromRows(rows);
   }
+  if (extension === "pdf")
+    return (await import("./juror-pdf")).idsFromPdf(file);
   if (extension === "docx") {
     const zip = await openXlsxZip(await file.arrayBuffer());
     const entry = zip.get("word/document.xml");
