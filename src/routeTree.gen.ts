@@ -27,6 +27,7 @@ import { Route as GdprRouteImport } from './routes/gdpr'
 import { Route as GooglePayReviewRouteImport } from './routes/google-pay-review'
 import { Route as GooglePayTestRouteImport } from './routes/google-pay-test'
 import { Route as HalalFoodStAlbansRouteImport } from './routes/halal-food-st-albans'
+import { Route as JanuaryRouteImport } from './routes/january'
 import { Route as JudgesRouteImport } from './routes/judges'
 import { Route as JudgesMenuRouteImport } from './routes/judges-menu'
 import { Route as JurorRouteImport } from './routes/juror'
@@ -181,6 +182,11 @@ const GooglePayTestRoute = GooglePayTestRouteImport.update({
 const HalalFoodStAlbansRoute = HalalFoodStAlbansRouteImport.update({
   id: '/halal-food-st-albans',
   path: '/halal-food-st-albans',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JanuaryRoute = JanuaryRouteImport.update({
+  id: '/january',
+  path: '/january',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JudgesRoute = JudgesRouteImport.update({
@@ -534,6 +540,7 @@ export interface FileRoutesByFullPath {
   '/google-pay-review': typeof GooglePayReviewRoute
   '/google-pay-test': typeof GooglePayTestRoute
   '/halal-food-st-albans': typeof HalalFoodStAlbansRoute
+  '/january': typeof JanuaryRoute
   '/judges': typeof JudgesRoute
   '/judges-menu': typeof JudgesMenuRoute
   '/juror': typeof JurorRoute
@@ -619,6 +626,7 @@ export interface FileRoutesByTo {
   '/google-pay-review': typeof GooglePayReviewRoute
   '/google-pay-test': typeof GooglePayTestRoute
   '/halal-food-st-albans': typeof HalalFoodStAlbansRoute
+  '/january': typeof JanuaryRoute
   '/judges': typeof JudgesRoute
   '/judges-menu': typeof JudgesMenuRoute
   '/juror': typeof JurorRoute
@@ -705,6 +713,7 @@ export interface FileRoutesById {
   '/google-pay-review': typeof GooglePayReviewRoute
   '/google-pay-test': typeof GooglePayTestRoute
   '/halal-food-st-albans': typeof HalalFoodStAlbansRoute
+  '/january': typeof JanuaryRoute
   '/judges': typeof JudgesRoute
   '/judges-menu': typeof JudgesMenuRoute
   '/juror': typeof JurorRoute
@@ -792,6 +801,7 @@ export interface FileRouteTypes {
     | '/google-pay-review'
     | '/google-pay-test'
     | '/halal-food-st-albans'
+    | '/january'
     | '/judges'
     | '/judges-menu'
     | '/juror'
@@ -877,6 +887,7 @@ export interface FileRouteTypes {
     | '/google-pay-review'
     | '/google-pay-test'
     | '/halal-food-st-albans'
+    | '/january'
     | '/judges'
     | '/judges-menu'
     | '/juror'
@@ -962,6 +973,7 @@ export interface FileRouteTypes {
     | '/google-pay-review'
     | '/google-pay-test'
     | '/halal-food-st-albans'
+    | '/january'
     | '/judges'
     | '/judges-menu'
     | '/juror'
@@ -1048,6 +1060,7 @@ export interface RootRouteChildren {
   GooglePayReviewRoute: typeof GooglePayReviewRoute
   GooglePayTestRoute: typeof GooglePayTestRoute
   HalalFoodStAlbansRoute: typeof HalalFoodStAlbansRoute
+  JanuaryRoute: typeof JanuaryRoute
   JudgesRoute: typeof JudgesRoute
   JudgesMenuRoute: typeof JudgesMenuRoute
   JurorRoute: typeof JurorRoute
@@ -1241,6 +1254,13 @@ declare module '@tanstack/react-router' {
       path: '/halal-food-st-albans'
       fullPath: '/halal-food-st-albans'
       preLoaderRoute: typeof HalalFoodStAlbansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/january': {
+      id: '/january'
+      path: '/january'
+      fullPath: '/january'
+      preLoaderRoute: typeof JanuaryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/judges': {
@@ -1720,6 +1740,7 @@ const rootRouteChildren: RootRouteChildren = {
   GooglePayReviewRoute: GooglePayReviewRoute,
   GooglePayTestRoute: GooglePayTestRoute,
   HalalFoodStAlbansRoute: HalalFoodStAlbansRoute,
+  JanuaryRoute: JanuaryRoute,
   JudgesRoute: JudgesRoute,
   JudgesMenuRoute: JudgesMenuRoute,
   JurorRoute: JurorRoute,

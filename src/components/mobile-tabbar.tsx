@@ -16,7 +16,8 @@ export function MobileTabBar() {
 
   const hidden =
     /^(\/(platform|admin|kds|driver|pos|till|display|print|pay))/.test(path);
-  if (hidden || (path === "/" && renovating())) return null;
+  if (path === "/january" || hidden || (path === "/" && renovating()))
+    return null;
 
   const tabs = [
     { to: "/", label: "Home", Icon: Home, exact: true },

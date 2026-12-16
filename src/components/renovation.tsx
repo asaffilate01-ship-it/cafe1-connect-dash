@@ -1,7 +1,15 @@
+import { useSyncExternalStore } from "react";
+import { januaryPreviewHost } from "@/lib/january-host";
+const subscribe = () => () => {};
 import logo from "@/assets/cafe1-logo.webp";
 import court from "@/assets/cafe1-hero.webp";
 
 export function Renovation() {
+  const preview = useSyncExternalStore(
+    subscribe,
+    () => januaryPreviewHost(window.location.hostname),
+    () => false,
+  );
   return (
     <main className="grid min-h-svh bg-[#fbf6ed] text-[#271a16] md:grid-cols-2">
       <div className="mx-auto flex w-full max-w-xl flex-col justify-center px-6 py-10 sm:px-12 lg:py-20">
@@ -29,6 +37,14 @@ export function Renovation() {
             <br />
             Closed on bank holidays
           </p>
+          {preview && (
+            <a
+              href="/january"
+              className="mt-6 inline-flex rounded-full bg-[#a5261c] px-6 py-3 font-semibold text-white"
+            >
+              Preview January menu →
+            </a>
+          )}
         </div>
       </div>
       <div className="relative min-h-64">

@@ -1,3 +1,4 @@
+import { callOperationsRpc } from "@/lib/ops-rpc";
 import { lineKey, allChecked } from "@/lib/line-checks";
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminNav } from "@/components/admin-nav";
@@ -75,7 +76,14 @@ import {
 } from "@/lib/integration-health";
 import { KdsProviderHealthPill } from "@/components/kds-provider-health";
 
+type CheckRow = {
+  line_id: string;
+  order_id: string;
+  revision: string;
+  checked: boolean;
+};
 type Item = {
+  acknowledgement?: CheckRow;
   id: string;
   order_id: string;
   menu_item_id: string | null;
@@ -534,6 +542,15 @@ function KDS() {
         : { data: [] as Item[], error: null };
       if (itemsRes.error) throw new Error(itemsRes.error.message);
       const items = itemsRes.data;
+      const checks = ids.length
+        ? await callOperationsRpc<CheckRow[]>(
+            supabase,
+            "cafe1_read_kitchen_checks",
+            { _orders: ids },
+          ).catch(() => [] as CheckRow[])
+        : [];
+      const checksByLine = new Map(checks.map((row) => [row.line_id, row]));
+
       const fresh =
         menuCache.current && Date.now() - menuCache.current.at < 300_000
           ? menuCache.current
@@ -641,6 +658,7 @@ function KDS() {
               "Other items";
             return {
               ...item,
+              acknowledgement: checksByLine.get(item.id),
               cook: meta.needs_cooking,
               prep: meta.prep,
               station_code: inferStation(
@@ -773,6 +791,11 @@ function KDS() {
         { event: "*", schema: "public", table: "order_items" },
         () => scheduleLoad(),
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "cafe1_kitchen_checks" },
+        () => scheduleLoad(),
+      )
       .subscribe();
     // Safety net: if the realtime socket drops (phone sleeps, wifi blips) the
     // board would silently freeze, so re-read it every 15s regardless.
@@ -856,21 +879,72 @@ function KDS() {
     }
   }
 
-  const [ticks, setTicks] = useState<Record<string, string[]>>({});
+  const [pendingLines, setPendingLines] = useState<Set<string>>(
+    () => new Set(),
+  );
   function keysFor(t: Ticket) {
-    return t.items.map(lineKey).filter((k) => ticks[t.id]?.includes(k));
+    return t.items
+      .filter(
+        (i) =>
+          i.acknowledgement?.order_id === t.id &&
+          i.acknowledgement.line_id === i.id &&
+          i.acknowledgement.checked &&
+          !pendingLines.has(i.id),
+      )
+      .map(lineKey);
   }
-  function toggleLine(t: Ticket, i: Item) {
-    const k = lineKey(i);
-    setTicks((prev) => {
-      const keys = prev[t.id] ?? [];
-      return {
-        ...prev,
-        [t.id]: keys.includes(k)
-          ? keys.filter((key) => key !== k)
-          : [...keys, k],
-      };
-    });
+  async function toggleLine(t: Ticket, i: Item) {
+    const row = i.acknowledgement;
+    if (
+      !row ||
+      row.line_id !== i.id ||
+      row.order_id !== t.id ||
+      pendingLines.has(i.id)
+    )
+      return;
+    setPendingLines((prev) => new Set([...prev, i.id]));
+    try {
+      const checked = !row.checked;
+      const revision = await callOperationsRpc<string>(
+        supabase,
+        "cafe1_set_kitchen_check",
+        {
+          _order: t.id,
+          _line: i.id,
+          _revision: row.revision,
+          _checked: checked,
+          _expected: JSON.parse(lineKey(i)) as unknown,
+        },
+      );
+      setTickets((prev) =>
+        prev.map((ticket) =>
+          ticket.id !== t.id
+            ? ticket
+            : {
+                ...ticket,
+                items: ticket.items.map((item) =>
+                  item.id !== i.id ||
+                  item.acknowledgement?.revision !== row.revision
+                    ? item
+                    : {
+                        ...item,
+                        acknowledgement: { ...row, checked, revision },
+                      },
+                ),
+              },
+        ),
+      );
+    } catch {
+      toast.error(
+        "Could not save this check. Wait for the board to refresh and check again.",
+      );
+    } finally {
+      setPendingLines((prev) => {
+        const next = new Set(prev);
+        next.delete(i.id);
+        return next;
+      });
+    }
   }
   type KdsStatus = "paid" | "preparing" | "ready" | "completed";
 
@@ -885,16 +959,8 @@ function KDS() {
       toast.error("Check every item before marking this order ready.");
       return;
     }
-    // Paint the change straight away; the realtime refetch reconciles after.
+    // Keep the ticket visible until the database accepts the transition.
     const previous = tickets;
-    setTickets((prev) =>
-      status === "completed" && !recall
-        ? prev.filter((t) => t.id !== id)
-        : prev.map((t) => (t.id === id ? { ...t, status } : t)),
-    );
-    if (status === "completed" && !recall)
-      clearedIds.current.set(id, Date.now());
-    else clearedIds.current.delete(id);
     try {
       await update({
         data: {
@@ -903,11 +969,28 @@ function KDS() {
           checked: status === "ready" ? checked : undefined,
         },
       });
-      setTicks((prev) => {
-        const copy = { ...prev };
-        delete copy[id];
-        return copy;
-      });
+      if (status === "completed" && !recall)
+        clearedIds.current.set(id, Date.now());
+      else clearedIds.current.delete(id);
+      setTickets((prev) =>
+        status === "completed" && !recall
+          ? prev.filter((t) => t.id !== id)
+          : prev.map((t) =>
+              t.id !== id || t.status !== target?.status
+                ? t
+                : {
+                    ...t,
+                    status,
+                    items:
+                      status === "preparing"
+                        ? t.items.map((line) => ({
+                            ...line,
+                            acknowledgement: undefined,
+                          }))
+                        : t.items,
+                  },
+            ),
+      );
       if (opts?.undoTo && opts.undoTo !== "ready") {
         const back = opts.undoTo;
         const ticket = previous.find((t) => t.id === id);
@@ -923,8 +1006,6 @@ function KDS() {
         );
       }
     } catch (e) {
-      setTickets(previous);
-      clearedIds.current.delete(id);
       toast.error(e instanceof Error ? e.message : "Failed");
     }
   }
@@ -1353,6 +1434,7 @@ function KDS() {
                     items: patch.items.map((line, index) => ({
                       ...(t.items[index] ?? t.items[0]),
                       id: `${t.id}-edit-${index}`,
+                      acknowledgement: undefined,
                       name: line.name,
                       qty: line.qty,
                       notes: line.notes,
@@ -1711,6 +1793,19 @@ function KDS() {
         </header>
       )}
       <div className="kds-grid mx-auto grid max-w-[110rem] grid-cols-1 gap-2 p-2 pb-28 min-[860px]:max-lg:grid-cols-4 min-[860px]:max-lg:pb-2 lg:grid-cols-3 lg:gap-3 lg:p-3 lg:pb-3 xl:grid-cols-4 2xl:grid-cols-5">
+        {tickets.some(
+          (t) =>
+            t.status === "preparing" &&
+            t.items.some((i) => i.acknowledgement?.line_id !== i.id),
+        ) && (
+          <p
+            className="rounded-lg bg-amber-100 p-3 text-sm font-semibold text-amber-950"
+            role="alert"
+          >
+            Waiting for shared item checks. Review the ticket before handover.
+            Missing checks will retry automatically.
+          </p>
+        )}
         {feedStale && (
           <div
             role="status"
@@ -2110,10 +2205,21 @@ function KDS() {
                               type="button"
                               aria-label={`Check ${i.qty} × ${i.name}`}
                               aria-pressed={keysFor(t).includes(lineKey(i))}
-                              onClick={() => toggleLine(t, i)}
+                              disabled={
+                                feedStale ||
+                                linkDown ||
+                                pendingLines.has(i.id) ||
+                                i.acknowledgement?.line_id !== i.id
+                              }
+                              aria-busy={pendingLines.has(i.id)}
+                              onClick={() => void toggleLine(t, i)}
                               className="h-11 w-11 shrink-0 rounded-lg border-2 border-slate-500 bg-white text-xl text-slate-900 aria-pressed:border-green-800 aria-pressed:bg-green-800 aria-pressed:text-white"
                             >
-                              {keysFor(t).includes(lineKey(i)) ? "✓" : "○"}
+                              {pendingLines.has(i.id)
+                                ? "…"
+                                : keysFor(t).includes(lineKey(i))
+                                  ? "✓"
+                                  : "○"}
                             </button>
                           )}
                           <span className="min-w-0 flex-1 font-semibold">
@@ -2184,7 +2290,9 @@ function KDS() {
                 )}
                 {canCompleteOrders && t.status === "preparing" && (
                   <button
-                    disabled={!allChecked(t.items, keysFor(t)) || linkDown}
+                    disabled={
+                      feedStale || !allChecked(t.items, keysFor(t)) || linkDown
+                    }
                     onClick={() => set(t.id, "ready", { undoTo: "preparing" })}
                     className={`disabled:opacity-50 h-10 min-w-[7rem] flex-1 rounded-full text-xs font-bold active:scale-[0.98] sm:h-8 ${cook ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-amber-400 text-amber-950 hover:bg-amber-500"}`}
                   >
