@@ -3,7 +3,11 @@ import { allChecked } from "./line-checks";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { getRequest } from "@tanstack/react-start/server";
+import {
+  getRequest,
+  getCookie,
+  deleteCookie,
+} from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { validateModifierSelection, type ModifierRule } from "./modifier-rules";
@@ -107,6 +111,22 @@ export const createOrder = createServerFn({ method: "POST" })
     } catch (e) {
       console.error("[orders] unpaid purge failed", e);
     }
+    const { entryCookie, validEntry } =
+      await import("./st-albans-entry.server");
+    const entry = getCookie(entryCookie);
+    const fromMealDeck =
+      !!entry &&
+      validEntry(
+        entry,
+        process.env.ST_ALBANS_HANDOFF_KEY ?? "",
+        Date.now(),
+        1800000,
+      ) &&
+      (data.type === "collection" || data.type === "delivery") &&
+      !data.jury_room &&
+      !data.court_location &&
+      !data.account_code &&
+      !data.voucher_code;
     const req = getRequest();
     const authHeader = req?.headers.get("authorization") ?? "";
     const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -809,6 +829,7 @@ export const createOrder = createServerFn({ method: "POST" })
       .from("orders")
       .insert({
         id: order_id,
+        ...(fromMealDeck && !staff_member_id ? { source: "mealdeck" } : {}),
         customer_id: userId,
         account_id,
         customer_name: data.customer_name,
@@ -907,6 +928,13 @@ export const createOrder = createServerFn({ method: "POST" })
       .from("order_items")
       .insert(lines.map((l) => ({ ...l, order_id: order.id })));
     if (itemsErr) throw new Error(itemsErr.message);
+    if (entry)
+      deleteCookie(entryCookie, {
+        path: "/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "lax",
+      });
 
     // Remember the delivery address for signed-in customers who asked us to.
     if (

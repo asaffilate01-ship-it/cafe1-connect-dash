@@ -1,4 +1,4 @@
-import { MealDeckFee } from "@/components/mealdeck-fee";
+import { MealDeckFee, SettlementSummary } from "@/components/mealdeck-fee";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -348,6 +348,12 @@ function FinancePage() {
         ) : null}
         {data && section === "overview" && (
           <>
+            <SettlementSummary
+              key={siteId + fromDate + toDate}
+              site={siteId}
+              from={fromDate}
+              to={toDate}
+            />
             <MealDeckFee />
             <Overview
               data={data}

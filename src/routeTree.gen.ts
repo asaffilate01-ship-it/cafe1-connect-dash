@@ -81,6 +81,8 @@ import { Route as PrintOrderIdRouteImport } from './routes/print.$orderId'
 import { Route as ApiPublicCleanupUnpaidRouteImport } from './routes/api/public/cleanup-unpaid'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicJurorDailyRouteImport } from './routes/api/public/juror-daily'
+import { Route as ApiPublicStAlbansRouteImport } from './routes/api/public/st-albans'
+import { Route as ApiPublicStAlbansChatRouteImport } from './routes/api/public/st-albans-chat'
 import { Route as ApiPublicSumupReaderWebhookRouteImport } from './routes/api/public/sumup-reader-webhook'
 import { Route as ApiPublicSumupWebhookRouteImport } from './routes/api/public/sumup-webhook'
 import { Route as ApiPublicUberDirectWebhookRouteImport } from './routes/api/public/uber-direct-webhook'
@@ -454,6 +456,16 @@ const ApiPublicJurorDailyRoute = ApiPublicJurorDailyRouteImport.update({
   path: '/api/public/juror-daily',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStAlbansRoute = ApiPublicStAlbansRouteImport.update({
+  id: '/api/public/st-albans',
+  path: '/api/public/st-albans',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStAlbansChatRoute = ApiPublicStAlbansChatRouteImport.update({
+  id: '/api/public/st-albans-chat',
+  path: '/api/public/st-albans-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSumupReaderWebhookRoute =
   ApiPublicSumupReaderWebhookRouteImport.update({
     id: '/api/public/sumup-reader-webhook',
@@ -594,6 +606,8 @@ export interface FileRoutesByFullPath {
   '/api/public/cleanup-unpaid': typeof ApiPublicCleanupUnpaidRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/juror-daily': typeof ApiPublicJurorDailyRoute
+  '/api/public/st-albans': typeof ApiPublicStAlbansRoute
+  '/api/public/st-albans-chat': typeof ApiPublicStAlbansChatRoute
   '/api/public/sumup-reader-webhook': typeof ApiPublicSumupReaderWebhookRoute
   '/api/public/sumup-webhook': typeof ApiPublicSumupWebhookRoute
   '/api/public/uber-direct-webhook': typeof ApiPublicUberDirectWebhookRoute
@@ -680,6 +694,8 @@ export interface FileRoutesByTo {
   '/api/public/cleanup-unpaid': typeof ApiPublicCleanupUnpaidRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/juror-daily': typeof ApiPublicJurorDailyRoute
+  '/api/public/st-albans': typeof ApiPublicStAlbansRoute
+  '/api/public/st-albans-chat': typeof ApiPublicStAlbansChatRoute
   '/api/public/sumup-reader-webhook': typeof ApiPublicSumupReaderWebhookRoute
   '/api/public/sumup-webhook': typeof ApiPublicSumupWebhookRoute
   '/api/public/uber-direct-webhook': typeof ApiPublicUberDirectWebhookRoute
@@ -767,6 +783,8 @@ export interface FileRoutesById {
   '/api/public/cleanup-unpaid': typeof ApiPublicCleanupUnpaidRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/juror-daily': typeof ApiPublicJurorDailyRoute
+  '/api/public/st-albans': typeof ApiPublicStAlbansRoute
+  '/api/public/st-albans-chat': typeof ApiPublicStAlbansChatRoute
   '/api/public/sumup-reader-webhook': typeof ApiPublicSumupReaderWebhookRoute
   '/api/public/sumup-webhook': typeof ApiPublicSumupWebhookRoute
   '/api/public/uber-direct-webhook': typeof ApiPublicUberDirectWebhookRoute
@@ -855,6 +873,8 @@ export interface FileRouteTypes {
     | '/api/public/cleanup-unpaid'
     | '/api/public/health'
     | '/api/public/juror-daily'
+    | '/api/public/st-albans'
+    | '/api/public/st-albans-chat'
     | '/api/public/sumup-reader-webhook'
     | '/api/public/sumup-webhook'
     | '/api/public/uber-direct-webhook'
@@ -941,6 +961,8 @@ export interface FileRouteTypes {
     | '/api/public/cleanup-unpaid'
     | '/api/public/health'
     | '/api/public/juror-daily'
+    | '/api/public/st-albans'
+    | '/api/public/st-albans-chat'
     | '/api/public/sumup-reader-webhook'
     | '/api/public/sumup-webhook'
     | '/api/public/uber-direct-webhook'
@@ -1027,6 +1049,8 @@ export interface FileRouteTypes {
     | '/api/public/cleanup-unpaid'
     | '/api/public/health'
     | '/api/public/juror-daily'
+    | '/api/public/st-albans'
+    | '/api/public/st-albans-chat'
     | '/api/public/sumup-reader-webhook'
     | '/api/public/sumup-webhook'
     | '/api/public/uber-direct-webhook'
@@ -1114,6 +1138,8 @@ export interface RootRouteChildren {
   ApiPublicCleanupUnpaidRoute: typeof ApiPublicCleanupUnpaidRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicJurorDailyRoute: typeof ApiPublicJurorDailyRoute
+  ApiPublicStAlbansRoute: typeof ApiPublicStAlbansRoute
+  ApiPublicStAlbansChatRoute: typeof ApiPublicStAlbansChatRoute
   ApiPublicSumupReaderWebhookRoute: typeof ApiPublicSumupReaderWebhookRoute
   ApiPublicSumupWebhookRoute: typeof ApiPublicSumupWebhookRoute
   ApiPublicUberDirectWebhookRoute: typeof ApiPublicUberDirectWebhookRoute
@@ -1634,6 +1660,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJurorDailyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/st-albans': {
+      id: '/api/public/st-albans'
+      path: '/api/public/st-albans'
+      fullPath: '/api/public/st-albans'
+      preLoaderRoute: typeof ApiPublicStAlbansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/st-albans-chat': {
+      id: '/api/public/st-albans-chat'
+      path: '/api/public/st-albans-chat'
+      fullPath: '/api/public/st-albans-chat'
+      preLoaderRoute: typeof ApiPublicStAlbansChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sumup-reader-webhook': {
       id: '/api/public/sumup-reader-webhook'
       path: '/api/public/sumup-reader-webhook'
@@ -1794,6 +1834,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCleanupUnpaidRoute: ApiPublicCleanupUnpaidRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicJurorDailyRoute: ApiPublicJurorDailyRoute,
+  ApiPublicStAlbansRoute: ApiPublicStAlbansRoute,
+  ApiPublicStAlbansChatRoute: ApiPublicStAlbansChatRoute,
   ApiPublicSumupReaderWebhookRoute: ApiPublicSumupReaderWebhookRoute,
   ApiPublicSumupWebhookRoute: ApiPublicSumupWebhookRoute,
   ApiPublicUberDirectWebhookRoute: ApiPublicUberDirectWebhookRoute,

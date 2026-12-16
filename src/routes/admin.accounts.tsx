@@ -613,6 +613,14 @@ function StatementModal({
   async function submitPayment(e: React.FormEvent) {
     e.preventDefault();
     const cents = Math.round(parseFloat(payForm.amount || "0") * 100);
+    if (cents > outstanding) {
+      toast.error("Check the balance before recording payment");
+      return;
+    }
+    if (payForm.method !== "cash" && !payForm.reference.trim()) {
+      toast.error("Enter the payment reference from the receipt or bank.");
+      return;
+    }
     if (!cents || cents <= 0) {
       toast.error("Enter an amount");
       return;
@@ -748,7 +756,13 @@ function StatementModal({
               <option value="other">Other</option>
             </select>
             <input
-              placeholder="Reference (optional)"
+              required={payForm.method !== "cash"}
+              maxLength={120}
+              placeholder={
+                payForm.method === "cash"
+                  ? "Receipt number (optional)"
+                  : "Payment reference"
+              }
               value={payForm.reference}
               onChange={(e) =>
                 setPayForm({ ...payForm, reference: e.target.value })
@@ -759,7 +773,11 @@ function StatementModal({
               disabled={busy}
               className="h-10 rounded-full bg-foreground text-sm font-semibold text-background disabled:opacity-60"
             >
-              {busy ? "Saving…" : "Add part-payment"}
+              {busy
+                ? "Saving…"
+                : Math.round(Number(payForm.amount) * 100) === outstanding
+                  ? "Record full payment"
+                  : "Add part-payment"}
             </button>
           </form>
         )}

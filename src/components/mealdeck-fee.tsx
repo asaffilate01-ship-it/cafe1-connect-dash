@@ -1,3 +1,4 @@
+import { reconcileMealDeck } from "@/lib/commission.functions";
 import { useState } from "react";
 import { commissionPence } from "@/lib/st-albans";
 import { money } from "@/lib/format";
@@ -61,5 +62,59 @@ export function MealDeckFee() {
             : "Awaiting delivery"}
       </output>
     </details>
+  );
+}
+
+export function SettlementSummary({
+  site,
+  from,
+  to,
+}: {
+  site: string;
+  from: string;
+  to: string;
+}) {
+  const [result, setResult] = useState<string>("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="rounded-2xl border bg-card p-5">
+      <h2 className="font-bold">MealDeck delivery commission</h2>
+      <p className="my-2 text-sm">
+        15% after delivery charges and verified card fees. Refunds and uncertain
+        matches need review. No money moves here.
+      </p>
+      <button
+        className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setResult("");
+          try {
+            const r = await reconcileMealDeck({
+              data: { _site: site, _from: from, _to: to },
+            });
+            setResult(
+              money(r.pence) +
+                " commission · " +
+                r.matched +
+                " matched · " +
+                r.review +
+                " to review",
+            );
+          } catch {
+            setResult(
+              "Could not verify settlements. Check your finance access and database setup.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "Checking…" : "Check selected dates"}
+      </button>
+      <p role="status" className="mt-2 font-semibold">
+        {result}
+      </p>
+    </section>
   );
 }

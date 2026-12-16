@@ -185,13 +185,11 @@ function JuryMenuPage() {
               </ol>
             </details>
             <h1 className="mt-2 font-display text-3xl font-black">
-              Confirm you're a juror
+              Open the jury menu
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              This menu is only for jurors serving at St Albans. Enter the HMCTS
-              Juror ID on your summons or jury sheet to open it. We never see
-              your name or any personal details — no PIN is needed just to
-              browse and order.
+              Enter the Juror ID on your summons or jury sheet. Looking at the
+              menu costs nothing. You’ll need your private PIN to use a voucher.
             </p>
             <form onSubmit={verify} className="mt-6 space-y-3">
               <input
@@ -199,6 +197,8 @@ function JuryMenuPage() {
                 autoFocus
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
+                aria-label="Juror ID"
+                autoComplete="off"
                 placeholder="JUROR ID"
                 className="h-14 w-full rounded-2xl border border-border bg-background px-4 text-center font-mono text-xl tracking-[0.3em]"
               />
@@ -284,12 +284,9 @@ function JuryMenuPage() {
             </button>
           </div>
           <p className="mt-3 text-xs text-primary-foreground/70">
-            Entering your Juror ID or viewing the menu does not opt you in. Use
-            your allowance on an eligible sitting day and you participate for
-            that day only. You can see used and available amounts on the juror
-            page. The standard daily allowance is{" "}
-            {money(JUROR_DAILY_ALLOWANCE_CENTS)}; a separate PIN is used to
-            secure redemption.
+            Your voucher is only used when you spend it. The usual daily amount
+            is {money(JUROR_DAILY_ALLOWANCE_CENTS)}. Check your balance before
+            you order.
           </p>
         </div>
       </section>

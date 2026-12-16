@@ -19,6 +19,25 @@ export const Route = createFileRoute("/api/public/hubrise/orders")({
               _kind: event.event_type,
               _at: event.created_at,
             });
+            const token = process.env.CAFE1_HUBRISE_LOCATION_TOKEN;
+            if (token) {
+              const { hubriseSummary } =
+                await import("@/lib/channel-inbox.server");
+              const summary = await hubriseSummary(
+                event.location_id,
+                event.order_id,
+                token,
+              );
+              await callOperationsRpc(
+                supabaseAdmin,
+                "cafe1_review_marketplace",
+                {
+                  _location: event.location_id,
+                  _event: event.id,
+                  _summary: summary,
+                },
+              );
+            }
           },
         );
       },

@@ -68,7 +68,7 @@ declare next_revision uuid;
 begin
  if auth.uid() is null or (public.has_role(auth.uid(),'staff') or public.has_role(auth.uid(),'admin')) is not true
  then raise exception 'Staff access required'; end if;
- perform 1 from public.orders where id=_order and status='preparing' and coalesce(payment_status,'') not in ('failed','refunded') for update;
+ perform 1 from public.orders where id=_order and status='preparing' and payment_status not in ('failed','refunded') for update;
  if not found then raise exception 'Ticket is no longer in preparation'; end if;
  if not exists(select 1 from public.order_items i where i.id=_line and i.order_id=_order
    and jsonb_build_array(i.id,i.menu_item_id,i.qty,i.name,i.notes)=_expected)
