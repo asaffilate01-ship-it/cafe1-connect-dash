@@ -1,3 +1,4 @@
+import { activeJudge, londonDay } from "./judicial";
 import { callOperationsRpc } from "./ops-rpc";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -6,7 +7,12 @@ import { requireTabOperator } from "./tab-authorization.server";
 /** Public: verify a tab access code — returns account id + name, or null. */
 export const verifyTabCode = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
-    z.object({ code: z.string().min(3).max(40) }).parse(d),
+    z
+      .object({
+        code: z.string().min(3).max(40),
+        judicial: z.boolean().optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data }) => {
     const { checkThrottle, recordAttempt, requestIdentity } =
@@ -24,19 +30,28 @@ export const verifyTabCode = createServerFn({ method: "POST" })
     );
     if (error) throw new Error(error.message);
     const row = (rows ?? [])[0];
-    await recordAttempt("account", identity, Boolean(row));
-    if (!row) return { ok: false as const };
+    if (!row) {
+      await recordAttempt("account", identity, false);
+      return { ok: false as const };
+    }
     const judicialUntil = await callOperationsRpc<string | null>(
       supabaseAdmin,
       "cafe1_judicial_until",
       { _account: row.id },
     );
+    const code = data.code.trim().toUpperCase();
+    const allowed = data.judicial
+      ? activeJudge(code, judicialUntil)
+      : !judicialUntil;
+    await recordAttempt("account", identity, allowed);
+    if (!allowed) return { ok: false as const };
+    const { issueSession } = await import("./judicial-session.server");
     return {
       judicialUntil,
       ok: true as const,
       account_id: row.id,
       name: row.name,
-      code: data.code.trim().toUpperCase(),
+      code: data.judicial ? issueSession(code) : code,
     };
   });
 
@@ -134,6 +149,8 @@ export const createAccount = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
+    if (data.judicial_until && data.judicial_until < londonDay())
+      throw Error("Choose today or a future date for the judge’s tab.");
     // retry a couple of times if the code collides
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = randomCode();
@@ -225,15 +242,31 @@ export const updateAccount = createServerFn({ method: "POST" })
 
 export const regenerateAccountCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        judicial_until: z.string().date().optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
+    if (data.judicial_until && data.judicial_until < londonDay())
+      throw Error("Choose a current or future date.");
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = randomCode();
       const { error } = await context.supabase
         .from("accounts")
-        .update({ access_code_hash: await codeHash(code) })
-        .eq("id", data.id);
+        .update({
+          access_code_hash: await codeHash(code),
+          ...(data.judicial_until
+            ? { judicial_until: data.judicial_until }
+            : {}),
+        })
+        .eq("id", data.id)
+        .select("id")
+        .single();
       if (!error) return { code };
       if (!/duplicate|unique/i.test(error.message))
         throw new Error(error.message);
@@ -417,3 +450,11 @@ export const listTabOrders = createServerFn({ method: "GET" })
         .reduce((s, r) => s + r.due_cents, 0),
     };
   });
+
+export const closeJudgeSession = createServerFn({ method: "POST" }).handler(
+  async () => {
+    const { forgetJudge } = await import("./judicial-session.server");
+    forgetJudge();
+    return { ok: true };
+  },
+);

@@ -1,4 +1,5 @@
 import { NAP } from "@/lib/nap";
+import { useCafeHome } from "@/hooks/use-cafe-home";
 import { Link } from "@tanstack/react-router";
 import { DULCIS_CAKES_URL } from "@/lib/cafe-ranges";
 import {
@@ -12,9 +13,19 @@ import {
   Menu,
 } from "lucide-react";
 import { useState } from "react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { openCookieSettings } from "@/lib/cookie-consent";
-import { GOOGLE_REVIEWS_URL, SOCIAL_PROFILES, type SocialPlatform } from "@/lib/social-media";
+import {
+  GOOGLE_REVIEWS_URL,
+  SOCIAL_PROFILES,
+  type SocialPlatform,
+} from "@/lib/social-media";
 // Compressed WebP: the original logo was a 500 KB PNG on every page.
 import logo from "@/assets/cafe1-logo.webp";
 import { useCart } from "@/lib/cart";
@@ -44,14 +55,36 @@ function GoogleIcon({ className }: { className?: string }) {
   );
 }
 
+function CourtServices({ close }: { close?: () => void }) {
+  return (
+    <details className="text-sm font-normal">
+      <summary className="cursor-pointer py-3 hover:text-primary">
+        Court services
+      </summary>
+      <div className="flex flex-col pl-3">
+        <a
+          href="/jury-menu"
+          onClick={close}
+          className="py-3 hover:text-primary"
+        >
+          Jury vouchers
+        </a>
+        <a href="/judges" onClick={close} className="py-3 hover:text-primary">
+          Judges’ tabs
+        </a>
+      </div>
+    </details>
+  );
+}
 export function SiteHeader() {
+  const home = useCafeHome();
   const c = useCart();
   const { user } = useSession();
   const tabSession = useTab();
   const [open, setOpen] = useState(false);
   const count = c.items.reduce((s, i) => s + i.qty, 0);
   const links: { to: string; label: string; exact?: boolean }[] = [
-    { to: "/", label: "Home", exact: true },
+    { to: home, label: "Home", exact: true },
     { to: "/menu", label: "Menu" },
     { to: "/order-direct", label: "Why order direct" },
     { to: "/blog", label: "Blog" },
@@ -62,7 +95,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] supports-[backdrop-filter]:bg-background/85 supports-[backdrop-filter]:backdrop-blur">
       <div className="mx-auto flex h-20 max-w-6xl items-center justify-between px-4">
-        <Link to="/" className="flex items-center gap-2">
+        <Link to={home} className="flex items-center gap-2">
           <img
             src={logo}
             alt="Café 1 logo"
@@ -75,7 +108,7 @@ export function SiteHeader() {
         </Link>
         <nav className="hidden items-center gap-5 text-sm font-medium lg:flex">
           <Link
-            to="/"
+            to={home}
             activeOptions={{ exact: true }}
             activeProps={{ className: "text-primary" }}
             className="hover:text-primary"
@@ -121,7 +154,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           {tabSession && (
             <Link
-              to="/tab"
+              to={tabSession.judicial ? "/judges" : "/tab"}
               className="hidden items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary lg:inline-flex"
               title={`Tab: ${tabSession.name}`}
             >
@@ -142,11 +175,17 @@ export function SiteHeader() {
             )}
           </Link>
           {user ? (
-            <Link to="/account" className="hidden text-sm font-medium hover:text-primary lg:inline">
+            <Link
+              to="/account"
+              className="hidden text-sm font-medium hover:text-primary lg:inline"
+            >
               Account
             </Link>
           ) : (
-            <Link to="/auth" className="hidden text-sm font-medium hover:text-primary lg:inline">
+            <Link
+              to="/auth"
+              className="hidden text-sm font-medium hover:text-primary lg:inline"
+            >
               Sign in
             </Link>
           )}
@@ -163,7 +202,10 @@ export function SiteHeader() {
               <SheetHeader>
                 <SheetTitle>Menu</SheetTitle>
               </SheetHeader>
-              <nav aria-label="Mobile" className="mt-6 flex flex-col gap-1 text-base font-medium">
+              <nav
+                aria-label="Mobile"
+                className="mt-6 flex flex-col gap-1 text-base font-medium"
+              >
                 {links.map((l) => (
                   <Link
                     key={l.to}
@@ -176,7 +218,15 @@ export function SiteHeader() {
                     {l.label}
                   </Link>
                 ))}
-                <a href={DULCIS_CAKES_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 hover:bg-muted hover:text-primary">Dulcis Cakes ↗</a>
+                <a
+                  href={DULCIS_CAKES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl px-3 py-2.5 hover:bg-muted hover:text-primary"
+                >
+                  Dulcis Cakes ↗
+                </a>
                 <div className="my-2 h-px bg-border" />
                 <Link
                   to={user ? "/account" : "/auth"}
@@ -187,13 +237,14 @@ export function SiteHeader() {
                 </Link>
                 {tabSession && (
                   <Link
-                    to="/tab"
+                    to={tabSession.judicial ? "/judges" : "/tab"}
                     onClick={() => setOpen(false)}
                     className="rounded-xl px-3 py-2.5 text-primary hover:bg-muted"
                   >
                     Tab: {tabSession.name}
                   </Link>
                 )}
+                <CourtServices close={() => setOpen(false)} />
               </nav>
             </SheetContent>
           </Sheet>
@@ -233,11 +284,14 @@ export function SiteFooter() {
           <address className="flex flex-col gap-1 not-italic">
             <span className="flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5 text-primary" />
-              {NAP.name}, {NAP.streetAddress}, {NAP.addressLocality}, {NAP.addressRegion}{" "}
-              {NAP.postalCode}
+              {NAP.name}, {NAP.streetAddress}, {NAP.addressLocality},{" "}
+              {NAP.addressRegion} {NAP.postalCode}
             </span>
             <span className="flex flex-wrap items-center gap-x-3">
-              <a href={`tel:${NAP.telephone.replace(/\s/g, "")}`} className="hover:text-primary">
+              <a
+                href={`tel:${NAP.telephone.replace(/\s/g, "")}`}
+                className="hover:text-primary"
+              >
                 {NAP.telephone}
               </a>
               <a href={`mailto:${NAP.email}`} className="hover:text-primary">
@@ -268,7 +322,10 @@ export function SiteFooter() {
             ))}
           </div>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-2">
+        <nav
+          aria-label="Footer"
+          className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-2"
+        >
           <a href="/breakfast-st-albans" className="hover:text-primary">
             Breakfast in St Albans
           </a>
@@ -281,7 +338,14 @@ export function SiteFooter() {
           <Link to="/menu" className="hover:text-primary">
             Menu
           </Link>
-          <a href={DULCIS_CAKES_URL} target="_blank" rel="noopener noreferrer" className="hover:text-primary">Dulcis Cakes ↗</a>
+          <a
+            href={DULCIS_CAKES_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-primary"
+          >
+            Dulcis Cakes ↗
+          </a>
           <Link to="/order-direct" className="hover:text-primary">
             Why order direct
           </Link>
@@ -297,6 +361,7 @@ export function SiteFooter() {
           <Link to="/faq" className="hover:text-primary">
             FAQ
           </Link>
+          <CourtServices />
           <Link to="/privacy" className="hover:text-primary">
             Privacy Policy
           </Link>
@@ -312,7 +377,10 @@ export function SiteFooter() {
           <Link to="/complaints" className="hover:text-primary">
             Complaints
           </Link>
-          <button onClick={openCookieSettings} className="text-left hover:text-primary">
+          <button
+            onClick={openCookieSettings}
+            className="text-left hover:text-primary"
+          >
             Cookie settings
           </button>
         </nav>

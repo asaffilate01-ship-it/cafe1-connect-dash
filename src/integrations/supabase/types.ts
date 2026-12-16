@@ -63,6 +63,7 @@ export type Database = {
       }
       accounts: {
         Row: {
+          judicial_until: string | null
           access_code_hash: string | null
           active: boolean
           contact_email: string | null
@@ -76,6 +77,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          judicial_until?: string | null
           access_code_hash?: string | null
           active?: boolean
           contact_email?: string | null
@@ -89,6 +91,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          judicial_until?: string | null
           access_code_hash?: string | null
           active?: boolean
           contact_email?: string | null

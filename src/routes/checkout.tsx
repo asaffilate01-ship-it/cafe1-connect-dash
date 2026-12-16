@@ -147,8 +147,9 @@ function Checkout() {
   }, [ctx]);
 
   useEffect(() => {
-    if (requiresOrderSetup(ctx, c.items.length)) setGateOpen(true);
-  }, [c.items.length, ctx]);
+    if (!tabSession?.judicial && requiresOrderSetup(ctx, c.items.length))
+      setGateOpen(true);
+  }, [c.items.length, ctx, tabSession?.judicial]);
 
   async function verifyPostcode(pc: string) {
     if (!pc.trim()) {
@@ -566,7 +567,7 @@ function Checkout() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!c.items.length) return;
-    if (!ctx) {
+    if (!ctx && !tabSession?.judicial) {
       setGateOpen(true);
       toast.error("Choose pickup, delivery or dine-in before continuing.");
       return;
@@ -617,9 +618,13 @@ function Checkout() {
           address_line1: mode === "delivery" ? form.address_line1 : undefined,
           city: mode === "delivery" ? form.city : undefined,
           postcode: mode === "delivery" ? form.postcode : undefined,
-          delivery_notes: form.delivery_notes || undefined,
+          delivery_notes: tabSession?.judicial
+            ? undefined
+            : form.delivery_notes || undefined,
           table_number:
-            mode === "dine_in" ? form.table_number || undefined : undefined,
+            !tabSession?.judicial && mode === "dine_in"
+              ? form.table_number || undefined
+              : undefined,
           schedule_mode: scheduleMode,
           scheduled_for:
             scheduleMode === "scheduled"
@@ -651,6 +656,7 @@ function Checkout() {
       });
       cart.clear();
       if (res.on_tab) {
+        if (tabSession?.judicial) tab.clear();
         toast.success(`Added to ${tabSession?.name}'s tab`);
         navigate({
           to: "/order/$orderId",
@@ -710,26 +716,30 @@ function Checkout() {
                 Your order
               </p>
               <p className="mt-1 font-semibold">
-                {describeContext(
-                  ctx ?? {
-                    mode,
-                    schedule_mode: scheduleMode,
-                    scheduled_for: scheduledFor,
-                    postcode: form.postcode,
-                  },
-                )}
+                {tabSession?.judicial
+                  ? "Delivery to the Judges’ Room"
+                  : describeContext(
+                      ctx ?? {
+                        mode,
+                        schedule_mode: scheduleMode,
+                        scheduled_for: scheduledFor,
+                        postcode: form.postcode,
+                      },
+                    )}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setGateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
-            >
-              <Settings2 className="h-3.5 w-3.5" /> Change
-            </button>
+            {!tabSession?.judicial && (
+              <button
+                type="button"
+                onClick={() => setGateOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
+              >
+                <Settings2 className="h-3.5 w-3.5" /> Change
+              </button>
+            )}
           </div>
           <OrderSetupGate
-            open={gateOpen}
+            open={gateOpen && !tabSession?.judicial}
             onClose={() => setGateOpen(false)}
             dismissible={!!ctx}
             juryOnly={!!jurySessionActive}
@@ -788,16 +798,6 @@ function Checkout() {
                 to earn 1 point per £1 and save your details — or continue as
                 guest below.
               </p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Got a business tab code?{" "}
-                <Link
-                  to="/tab"
-                  className="font-semibold text-primary underline"
-                >
-                  Sign in with your account code
-                </Link>
-                .
-              </p>
             </div>
           )}
           {user && !tabSession && (
@@ -822,7 +822,7 @@ function Checkout() {
           )}
           {tabSession?.judicial ? (
             <p className="rounded-xl border p-4 font-bold">
-              Café 1 handover · Judges room only
+              Judges’ Room only · No delivery charge
             </p>
           ) : (
             <div className="rounded-2xl border border-border bg-card p-5">
@@ -1246,20 +1246,23 @@ function Checkout() {
             </div>
           )}
           {!onTab && !jurySessionActive && (
-            <div className="mt-4 border-t border-border pt-4">
-              <p className="text-xs text-muted-foreground">
-                Juror or court scheme?{" "}
-                <Link
-                  to="/jury-menu"
-                  search={{} as never}
-                  className="font-semibold text-primary underline"
-                >
-                  Verify your Juror ID
-                </Link>{" "}
-                to use your daily allowance — voucher codes cannot be entered
-                here.
-              </p>
-            </div>
+            <details className="mt-4 border-t text-sm text-muted-foreground">
+              <summary className="py-3 cursor-pointer">
+                Court services and business accounts
+              </summary>
+              <p>Start a separate court order using your private sign-in.</p>
+              <div className="flex flex-wrap gap-x-5 text-primary font-semibold">
+                <a className="py-3" href="/jury-menu">
+                  Jury vouchers
+                </a>
+                <a className="py-3" href="/judges">
+                  Judges’ tabs
+                </a>
+                <Link className="py-3" to="/tab">
+                  Business account
+                </Link>
+              </div>
+            </details>
           )}
           {!onTab && jurySessionActive && (
             <div className="mt-4 border-t border-border pt-4">

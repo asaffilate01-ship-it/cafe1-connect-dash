@@ -4,8 +4,8 @@ import { NAP } from "../nap";
 
 const hours: HourRow[] = Array.from({ length: 7 }, (_, day) => ({
   day_of_week: day,
-  open_time: "08:30:00",
-  close_time: "16:30:00",
+  open_time: "09:00:00",
+  close_time: "16:00:00",
   closed: day === 0 || day === 6,
 }));
 
@@ -30,8 +30,8 @@ const settings = {
 
 describe("confirmed Cafe 1 trading rules", () => {
   it("publishes the correct structured opening time and half-mile radius", () => {
-    expect(NAP.openTime).toBe("08:30");
-    expect(NAP.closeTime).toBe("16:30");
+    expect(NAP.openTime).toBe("09:00");
+    expect(NAP.closeTime).toBe("16:00");
     expect(NAP.deliveryRadiusMetres).toBe(805);
   });
 
@@ -40,7 +40,7 @@ describe("confirmed Cafe 1 trading rules", () => {
     expect(computeStoreStatus(hours, settings, saturday)).toMatchObject({
       open: false,
       reason: "closed_day",
-      nextOpenLabel: "Monday · 08:30",
+      nextOpenLabel: "Monday · 09:00",
     });
   });
 
@@ -53,24 +53,24 @@ describe("confirmed Cafe 1 trading rules", () => {
     ).toMatchObject({
       open: false,
       reason: "bank_holiday",
-      nextOpenLabel: "Tuesday · 08:30",
+      nextOpenLabel: "Tuesday · 09:00",
     });
   });
 
-  it("opens Monday to Friday at 08:30 and closes at 16:30", () => {
+  it("opens Monday to Friday at 09:00 and closes at 16:00", () => {
     const wednesdayMorning = new Date(2026, 9, 28, 8, 0, 0); // Wednesday
     expect(computeStoreStatus(hours, settings, wednesdayMorning)).toMatchObject({
       open: false,
       reason: "before_open",
-      todayOpen: "08:30:00",
-      todayClose: "16:30:00",
+      todayOpen: "09:00:00",
+      todayClose: "16:00:00",
     });
 
     const wednesdayEvening = new Date(2026, 9, 28, 17, 0, 0);
     expect(computeStoreStatus(hours, settings, wednesdayEvening)).toMatchObject({
       open: false,
       reason: "after_close",
-      nextOpenLabel: "Thursday · 08:30",
+      nextOpenLabel: "Thursday · 09:00",
     });
   });
 

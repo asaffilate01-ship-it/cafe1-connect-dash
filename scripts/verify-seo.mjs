@@ -60,7 +60,8 @@ export function verifySeoRepository(root = defaultRoot) {
   requireMarkers("src/server.ts", ['headers.set("X-Robots-Tag", "noindex, nofollow, noarchive")']);
 
   const sitemap = read("src/routes/sitemap[.]xml.ts");
-  const home = read("src/routes/index.tsx");
+  requireMarkers("src/routes/index.tsx", ['from "@/components/cafe-home"', "<Home />"]);
+  const home = read("src/components/cafe-home.tsx");
   const footer = read("src/components/site-header.tsx");
   for (const [slug, heading] of LOCAL_ROUTES) {
     requireMarkers(`src/routes/${slug}.tsx`, [heading, "seoMeta", "breadcrumbJsonLd"]);

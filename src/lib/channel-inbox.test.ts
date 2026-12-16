@@ -5,14 +5,14 @@ import { shiftFlag } from "./shift-check";
 import { validEntry } from "./st-albans-entry.server";
 it("verifies the kitchen, time and signature", () => {
   const key = "k".repeat(32),
-    body = "st-albans.1799053200000." + "1".repeat(36);
-  const value =
-    body + "." + createHmac("sha256", key).update(body).digest("hex");
-  expect(validEntry(value, key, 1799053200010)).toBe(true);
-  expect(validEntry(value, key, 1799053330000)).toBe(false);
-  expect(
-    validEntry(value.replace("st-albans", "luton"), key, 1799053200010),
-  ).toBe(false);
+    at = 1799053200000,
+    raw = '{"action":"menu"}';
+  const signature = createHmac("sha256", key)
+    .update("st-albans.v2." + at + "." + raw)
+    .digest("hex");
+  expect(validEntry(raw, String(at), signature, key, at)).toBe(true);
+  expect(validEntry(raw, String(at), signature, key, at + 61000)).toBe(false);
+  expect(validEntry(raw + " ", String(at), signature, key, at)).toBe(false);
 });
 it("reviews clock positions conservatively", () => {
   const cfg = "abc,51,0";

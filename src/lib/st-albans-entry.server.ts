@@ -1,24 +1,22 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 export function validEntry(
-  value: string,
-  secret: string,
+  raw: string,
+  time: string,
+  sig: string,
+  key: string,
   now = Date.now(),
-  maxAge = 120000,
 ) {
   if (
-    secret.length < 32 ||
-    !/^st-albans\.\d{13}\.[a-f0-9-]{36}\.[a-f0-9]{64}$/.test(value)
+    key.length < 32 ||
+    !/^\d{13}$/.test(time) ||
+    Math.abs(now - Number(time)) > 60000 ||
+    !/^[a-f0-9]{64}$/.test(sig)
   )
     return false;
-  const [, time, , mac] = value.split(".");
-  const age = now - Number(time);
-  return (
-    age >= -5000 &&
-    age <= maxAge &&
-    timingSafeEqual(
-      Buffer.from(mac, "hex"),
-      createHmac("sha256", secret).update(value.slice(0, -65)).digest(),
-    )
+  return timingSafeEqual(
+    Buffer.from(sig, "hex"),
+    createHmac("sha256", key)
+      .update("st-albans.v2." + time + "." + raw)
+      .digest(),
   );
 }
-export const entryCookie = "__Host-cafe1-entry";
