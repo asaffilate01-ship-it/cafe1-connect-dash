@@ -57,5 +57,9 @@ export const Route = createFileRoute("/")({
             ),
           ],
         },
-  component: () => (Route.useLoaderData().closed ? <Renovation /> : <Home />),
+  component: CafeLanding,
 });
+
+function CafeLanding() {
+  return Route.useLoaderData().closed ? <Renovation /> : <Home />;
+}
