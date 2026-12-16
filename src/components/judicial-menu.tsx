@@ -15,6 +15,7 @@ export function JudicialMenu() {
   const [code, setCode] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [pending, setPending] = useState<"enter" | "exit" | null>(null);
   const filter = useCallback(
     (item: { juror_menu: boolean }) => !item.juror_menu,
     [],
@@ -23,11 +24,12 @@ export function JudicialMenu() {
     if (busy) return;
     if (
       (cart.get().items.length || jurySession.get() || current) &&
-      !window.confirm(
-        "Start a separate order for the Judges’ Room? This clears the current basket and signs out of any other tab or jury session.",
-      )
-    )
+      pending !== "enter"
+    ) {
+      setPending("enter");
       return;
+    }
+    setPending(null);
     setBusy(true);
     setError("");
     try {
@@ -92,7 +94,10 @@ export function JudicialMenu() {
               spellCheck={false}
               className="my-3 block min-h-14 w-full rounded-xl border bg-background px-4 font-mono text-xl tracking-widest"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => {
+                setPending(null);
+                setCode(e.target.value);
+              }}
               required
               maxLength={20}
             />
@@ -101,11 +106,28 @@ export function JudicialMenu() {
                 {error}
               </p>
             )}
+            {pending === "enter" && (
+              <p role="status" className="mb-3">
+                Starting a Judges’ Room order clears your basket and signs you
+                out of any other tab or jury session.{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => setPending(null)}
+                >
+                  Cancel
+                </button>
+              </p>
+            )}
             <button
               disabled={busy}
               className="min-h-12 w-full rounded-full bg-primary px-5 py-3 font-bold text-primary-foreground"
             >
-              {busy ? "Checking…" : "Open the menu"}
+              {busy
+                ? "Checking…"
+                : pending === "enter"
+                  ? "Clear basket and continue"
+                  : "Open the menu"}
             </button>
           </form>
         </main>
@@ -122,11 +144,11 @@ export function JudicialMenu() {
               <button
                 className="min-h-11 text-sm font-semibold text-primary underline"
                 onClick={async () => {
-                  if (
-                    cart.get().items.length &&
-                    !window.confirm("Clear this basket and sign out?")
-                  )
+                  if (cart.get().items.length && pending !== "exit") {
+                    setPending("exit");
                     return;
+                  }
+                  setPending(null);
                   tab.clear();
                   cart.clear();
                   orderContext.clear();
@@ -139,8 +161,18 @@ export function JudicialMenu() {
                   }
                 }}
               >
-                Sign out or change code
+                {pending === "exit"
+                  ? "Clear basket and sign out"
+                  : "Sign out or change code"}
               </button>
+              {pending === "exit" && (
+                <button
+                  className="ml-4 min-h-11 underline"
+                  onClick={() => setPending(null)}
+                >
+                  Keep my basket
+                </button>
+              )}
             </div>
           </section>
           <GatedMenuList

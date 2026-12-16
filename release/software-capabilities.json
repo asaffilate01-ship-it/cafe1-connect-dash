@@ -270,9 +270,18 @@
           ]
         },
         {
+          "path": "src/lib/st-albans.ts",
+          "includes": ["+part(\"hour\") >= 9", "+part(\"hour\") < 16"]
+        },
+        {
+          "path": "src/lib/orders.functions.ts",
+          "includes": ["!serviceWindow(serviceTime)"]
+        },
+        {
           "path": "src/lib/nap.ts",
           "includes": [
-            "openTime: \"08:30\"",
+            "openTime: \"09:00\"",
+            "closeTime: \"16:00\"",
             "deliveryRadiusMetres: 805"
           ]
         },
@@ -1196,4 +1205,3 @@
     }
   ]
 }
-
