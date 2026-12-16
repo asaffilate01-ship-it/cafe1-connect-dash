@@ -1,3 +1,4 @@
+import { renovating } from "@/lib/renovation";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, UtensilsCrossed, ShoppingBag, User } from "lucide-react";
 import { useCart } from "@/lib/cart";
@@ -14,7 +15,7 @@ export function MobileTabBar() {
   const count = c.items.reduce((s, i) => s + i.qty, 0);
 
   const hidden = /^(\/(platform|admin|kds|driver|pos|till|display|print|pay))/.test(path);
-  if (hidden) return null;
+  if (hidden || (path === "/" && renovating())) return null;
 
   const tabs = [
     { to: "/", label: "Home", Icon: Home, exact: true },
@@ -64,3 +65,4 @@ export function MobileTabBar() {
     </nav>
   );
 }
+
