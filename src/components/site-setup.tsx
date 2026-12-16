@@ -1,3 +1,5 @@
+import { StorageLabel } from "./storage-label";
+import { assetToken } from "@/lib/site-setup";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -35,6 +37,8 @@ export function SiteSetup() {
   );
 }
 function Workspace() {
+  const [stockId, pickStock] = useState(""),
+    [asset, typeAsset] = useState("");
   const load = useServerFn(loadSetup),
     save = useServerFn(applySetup);
   const {
@@ -68,6 +72,9 @@ function Workspace() {
     );
   const config = d.config,
     locked = busy || isFetching || !config;
+  const stock = d.stock.find((s) => s.id === stockId);
+  const token = assetToken(asset);
+  const linked = config?.assets?.[stockId] ?? null;
   const selected = d.items.find((i) => i.id === source);
   const meals = d.items.filter((i) => i.juror_menu);
   const drinks = d.items.filter((i) => i.active && i.is_beverage && !i.juror_menu);
@@ -91,6 +98,7 @@ function Workspace() {
             ? "Draft saved. Review it below before publishing."
             : "Saved. The kitchen settings have been updated.",
       );
+      typeAsset("");
       choose({});
       setHot(null);
       check(false);
@@ -389,6 +397,142 @@ function Workspace() {
             </div>
           ) : null}
         </div>
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <section className={panel}>
+          <h2 className="font-display text-2xl">Storage labels</h2>
+          <p>
+            Link a stock item to its fridge, freezer or shelf. Copy the equipment link from{" "}
+            <a
+              className="underline"
+              href="https://haccora.co.uk/app/assets"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Haccora assets
+            </a>
+            . Check the location before printing. Stock changes stay in Café 1.
+          </p>
+          <label className="block">
+            Stock item
+            <select
+              className={control}
+              value={stockId}
+              onChange={(e) => {
+                pickStock(e.target.value);
+                typeAsset("");
+              }}
+            >
+              <option value="">Choose an item</option>
+              {d.stock.map((i) => (
+                <option value={i.id} key={i.id}>
+                  {i.sku} · {i.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {stock && linked && <StorageLabel key={linked} token={linked} name={stock.name} />}
+          <label className="block">
+            Haccora asset link or QR identifier
+            <input
+              className={control}
+              autoComplete="off"
+              value={asset}
+              onChange={(e) => typeAsset(e.target.value)}
+            />
+          </label>
+          {asset && !token && (
+            <p role="alert">
+              Use the full Haccora equipment link or the identifier printed below its QR code.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-4">
+            <button
+              className={button}
+              disabled={!stock || !token || locked || token === linked}
+              onClick={() =>
+                stock &&
+                token &&
+                void run(
+                  { action: "asset", item: stockId, previous: linked, token },
+                  "Save storage link?",
+                  stock.name + " · " + token,
+                )
+              }
+            >
+              Link storage
+            </button>
+            {linked && stock && (
+              <button
+                className="underline"
+                disabled={locked}
+                onClick={() =>
+                  void run(
+                    { action: "asset", item: stockId, previous: linked, token: null },
+                    "Remove this link?",
+                    stock.name + " will no longer show an equipment label.",
+                  )
+                }
+              >
+                Unlink
+              </button>
+            )}
+          </div>
+        </section>
+        <section className={panel}>
+          <h2 className="font-display text-2xl">Marketplace review</h2>
+          <p>
+            Match each update with the marketplace tablet. Recording a review won’t send an order to
+            the kitchen, cancel food or book a courier.
+          </p>
+          {config && !config.inbox?.length && <p>No updates waiting.</p>}
+          {config?.inbox?.map((r) => (
+            <article
+              key={JSON.stringify([r.location_id, r.event_id])}
+              className="space-y-2 break-words border-t pt-4"
+            >
+              <strong>
+                {r.review_summary?.provider || "Check source"} · {r.external_order}
+              </strong>
+              <p>
+                {new Date(r.event_at).toLocaleString("en-GB", { timeZone: "Europe/London" })} ·{" "}
+                {r.review_summary?.status} · {r.review_summary?.total}
+              </p>
+              {r.review_summary?.needsMapping && <p>Check items and extras on the tablet.</p>}
+              {!r.review_summary ? (
+                <p>Order details unavailable. Check the tablet and connection.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {(["tablet", "duplicate", "cancelled"] as const).map((decision, index) => {
+                    const label = ["Handled on tablet", "Duplicate", "Cancellation checked"][index];
+                    return (
+                      <button
+                        className="min-h-11 rounded-xl border px-3 text-sm font-semibold"
+                        disabled={locked}
+                        key={decision}
+                        onClick={() =>
+                          void run(
+                            {
+                              action: "review",
+                              location: r.location_id,
+                              event: r.event_id,
+                              order: r.external_order,
+                              decision,
+                            },
+                            label + "?",
+                            "Record your review of " + r.external_order + " only.",
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+          ))}
+        </section>
       </div>
     </div>
   );

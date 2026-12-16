@@ -16,6 +16,11 @@ create table cafe1_inbound.setup_log (
 );
 alter table cafe1_inbound.setup_log enable row level security;
 revoke all on cafe1_inbound.setup_log from public,anon,authenticated;
+create table cafe1_inbound.storage_assets(
+ item_id uuid primary key references public.inventory_items, token uuid not null
+);
+alter table cafe1_inbound.storage_assets enable row level security;
+revoke all on cafe1_inbound.storage_assets from public,anon,authenticated;
 create function public.cafe1_setup(_actor uuid,_spec jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare site constant uuid := 'cafe1000-0000-4000-8000-000000000001';
@@ -27,6 +32,8 @@ begin
   return jsonb_build_object(
     'hot',coalesce((select jsonb_agg(h.menu_id) from cafe1_inbound.hot_drinks h join public.menu_items m on m.id=h.menu_id where m.site_id=site),'[]'::jsonb),
     'mapping',coalesce((select jsonb_object_agg(kind,item_id) from cafe1_inbound.packaging where site_id=site),'{}'::jsonb),
+    'assets',coalesce((select jsonb_object_agg(a.item_id,a.token) from cafe1_inbound.storage_assets a join public.inventory_items i on i.id=a.item_id where i.site_id=site),'{}'::jsonb),
+    'inbox',coalesce((select jsonb_agg(r) from (select location_id,event_id,external_order,event_at,review_summary from cafe1_inbound.receipts where processed_at is null order by event_at,event_id limit 30) r),'[]'::jsonb),
     'queue',(select count(*) from cafe1_inbound.stock_events where site_id=site and sent_at is null),
     'receipts',(select count(*) from cafe1_inbound.receipts where processed_at is null),
     'history',coalesce((select jsonb_agg(r) from (select action,created_at,details->>'name' as name from cafe1_inbound.setup_log order by created_at desc limit 5) r),'[]'::jsonb)
@@ -65,6 +72,20 @@ begin
   on conflict(site_id,sku) do nothing;
   get diagnostics changed=row_count;
   result:=jsonb_build_object('created',changed);
+ elsif cmd='asset' then
+  if not exists(select from public.inventory_items where site_id=site and active and id=(_spec->>'item')::uuid) or
+     (select token from cafe1_inbound.storage_assets where item_id=(_spec->>'item')::uuid) is distinct from (_spec->>'previous')::uuid then raise exception 'Refresh the storage assignment'; end if;
+  if _spec->>'token' is null then
+   delete from cafe1_inbound.storage_assets where item_id=(_spec->>'item')::uuid;
+  else
+   insert into cafe1_inbound.storage_assets(item_id,token) values((_spec->>'item')::uuid,(_spec->>'token')::uuid) on conflict(item_id) do update set token=excluded.token;
+  end if;
+  result:=jsonb_build_object('name',(select name from public.inventory_items where id=(_spec->>'item')::uuid));
+ elsif cmd='review' then
+  if _spec->>'decision' is null or _spec->>'decision' not in ('tablet','duplicate','cancelled') then raise exception 'Choose a review outcome'; end if;
+  update cafe1_inbound.receipts set processed_at=now() where location_id=_spec->>'location' and event_id=_spec->>'event' and external_order=_spec->>'order' and processed_at is null and review_summary is not null;
+  if not found then raise exception 'Receipt changed or incomplete'; end if;
+  result:=jsonb_build_object('name',(_spec->>'order')||' · '||(_spec->>'decision'));
  elsif cmd='pack' then
   stock:=array[(_spec->>'set')::uuid,(_spec->>'cup')::uuid,(_spec->>'lid')::uuid];
   drinks:=array(select value::uuid from jsonb_array_elements_text(_spec->'hot'));

@@ -30,3 +30,17 @@ it("requires sign-off and an expected version to publish", () => {
   for (const patch of [{ version: undefined }, { checked: false }, { action: "delete" }])
     expect(change.safeParse({ ...spec, ...patch }).success).toBe(false);
 });
+import { assetToken, assetPage } from "./site-setup";
+it("accepts only Haccora QR tokens, never arbitrary destinations", () => {
+  const key = "00000000-0000-4000-8000-000000000001";
+  const page = "https://haccora.co.uk/app/assets/" + key;
+  expect(assetPage(key)).toBe(page);
+  expect(assetToken(page)).toBe(key);
+  for (const other of [
+    "https://other.invalid/app/assets/" + key,
+    "javascript:alert(1)",
+    page + "?ref=2",
+    page + "/more",
+  ])
+    expect(assetPage(other)).toBeNull();
+});

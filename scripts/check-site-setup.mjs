@@ -16,7 +16,7 @@ create schema cafe1_inbound;
 create table cafe1_inbound.hot_drinks(menu_id uuid primary key);
 create table cafe1_inbound.packaging(site_id uuid,kind text,item_id uuid unique);
 create table cafe1_inbound.stock_events(site_id uuid,sent_at timestamptz);
-create table cafe1_inbound.receipts(processed_at timestamptz);
+create table cafe1_inbound.receipts(processed_at timestamptz,location_id text,event_id text,external_order text,event_at timestamptz,review_summary jsonb);
 create table public.inventory_items(id uuid primary key default gen_random_uuid(),site_id uuid,sku text,name text,unit text,quantity_on_hand numeric,reorder_level numeric,cost_per_unit_cents int,active bool,unique(site_id,sku));
 create table public.recipe_components(inventory_item_id uuid);
 create table menu_items(id uuid primary key default gen_random_uuid(),site_id uuid,name text,price_cents int,description text,category_id uuid,active bool,is_veg bool,is_beverage bool default false,juror_menu bool default false,updated_at timestamptz default now(),portion_note text,allergens text[],prep_type text,station_code text,prep_seconds int,needs_cooking bool);
@@ -84,4 +84,25 @@ const status = await setup({ action: "status" });
 assert.equal(status.mapping.cup, stock.cup);
 assert.equal(status.history.length, 5);
 console.log("Passed draft, price, duplicate, access, privacy, stock and concurrency checks");
+const asset = { action: "asset", item: stock.lid, token: actor, previous: null };
+await setup(asset);
+await assert.rejects(setup(asset));
+assert.equal((await setup({ action: "status" })).assets[stock.lid], actor);
+await setup({ ...asset, previous: actor, token: null });
+assert.deepEqual((await setup({ action: "status" })).assets, {});
+await db.exec(
+  "insert into cafe1_inbound.receipts values(null,'location','event','order',now(),'{}')",
+);
+const review = {
+  action: "review",
+  location: "location",
+  event: "event",
+  order: "order",
+  decision: "tablet",
+};
+await assert.rejects(setup({ ...review, location: "wrong" }));
+await setup(review);
+await assert.rejects(setup(review));
+assert.equal((await setup({ action: "status" })).receipts, 0);
+console.log("Passed asset assignment and one-time marketplace review");
 await db.close();

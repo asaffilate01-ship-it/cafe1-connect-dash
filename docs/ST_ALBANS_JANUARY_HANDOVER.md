@@ -33,3 +33,9 @@ Open Menu & stock and choose St Albans service setup. Review open kitchen orders
 2. Verify the private menu on a shared device with a synthetic ID. Confirm Water or Squash is required, recheck the price, enter a PIN only for redemption and choose a listed handover point. Use a court number only when requested by the usher. Check the kitchen room label and free delivery. Finish clears the basket. Test invalid, expired and mixed baskets.
 3. Add missing supplies. Enter actual deliveries, purchase costs and thresholds in Inventory. Reconcile existing SKUs before enabling packaging. Map three distinct stocked items in units of each. Select the hot drinks. Ensure no recipe is using these supplies. Record cleaning materials manually as they are used. Trace one test order through stock movements and confirm no repeat deduction.
 4. Exercise the new database controls with node scripts/check-site-setup.mjs in the same isolated PGlite test environment. Confirm both the application and the restrictive policies are in place before publishing a jury meal. Anonymous users must be able to read the ordinary menu without executing has_role.
+
+## Storage and marketplace checks
+
+Copy a Haccora asset link from the correct organisation into Storage labels, open the resulting record, check the equipment and download the QR label. The QR contains the protected Haccora asset address only. The local stock queue still needs an authorised receiver and acknowledgement before it can send stock movements.
+
+The marketplace panel shows the oldest 30 pending receipts. Compare each external reference, total, status and item options with the correct tablet before recording an outcome. A record without a summary requires investigation. Recording a review only acknowledges that update. Check the kitchen separately, especially after cancellations. It never dispatches a courier, takes payment or changes a marketplace order.
