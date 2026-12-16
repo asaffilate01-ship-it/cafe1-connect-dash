@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 /**
  * Verified juror session for the gated Jury Only menu.
@@ -70,9 +70,27 @@ export const jurySession = {
 };
 
 export function useJurySession(): JurySession {
-  return useSyncExternalStore(
+  const session = useSyncExternalStore(
     jurySession.subscribe.bind(jurySession),
     jurySession.get.bind(jurySession),
     () => null,
   );
+  useEffect(() => {
+    if (!session) return;
+    const expire = () => {
+      if (jurySession.get() !== session) return;
+      if (Date.now() - session.verified_at < TTL_MS) return;
+      jurySession.clear();
+      void import("./cart").then(({ cart }) => {
+        if (!jurySession.get()) cart.clear();
+      });
+    };
+    const timer = window.setTimeout(expire, Math.max(0, session.verified_at + TTL_MS - Date.now()));
+    window.addEventListener("focus", expire);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", expire);
+    };
+  }, [session]);
+  return session;
 }

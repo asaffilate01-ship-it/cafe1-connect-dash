@@ -78,6 +78,7 @@ const CreateOrderSchema = z.object({
     .string()
     .regex(/^\d{6}$/)
     .optional(),
+  court_number:z.string().regex(/^[1-9]\d{0,2}$/).optional(),
   jury_room: z.string().max(60).optional(),
   /** Jury Lounge orders: settle at the Café 1 counter instead of paying online. */
   pay_at_counter: z.boolean().optional().default(false),
@@ -149,23 +150,28 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     throw new Error(
       "Choose a weekday between 9am and 4pm from 4 January 2027, excluding bank holidays.",
     );
+  const catalog = data.juror_id
+    ? await (await import("./jury-catalogue.server")).juryReader(data.juror_id)
+    : supabase;
   const ids = data.items.map((i) => i.menu_item_id);
-  const { data: menu, error: menuErr } = await supabase
+  const { data: menu, error: menuErr } = await catalog
     .from("menu_items")
     .select(
       "id,name,price_cents,active,category_id,loyalty_drink,is_beverage,juror_menu",
     )
+    .eq("site_id", "cafe1000-0000-4000-8000-000000000001")
     .in("id", ids);
   if (menuErr) throw new Error(menuErr.message);
   const menuRows = (menu ?? []) as OrderMenuRow[];
   if (menuRows.some((item) => item.juror_menu) && !data.juror_id) {
     throw new Error("Verify your Juror ID to order from the Jury Only menu.");
   }
+  if(data.juror_id && menuRows.some(item=>!item.juror_menu)) throw Error("Please choose only meals from the jury menu for this order.");
   const categoryIds = [
     ...new Set(menuRows.map((item) => item.category_id).filter(Boolean)),
   ] as string[];
   const [itemModifiers, categoryModifiers] = await Promise.all([
-    supabase
+    catalog
       .from("menu_modifiers")
       .select(
         "id,name,price_cents,active,category_id,item_id,group_name,group_type,required,min_selections,max_selections,is_exclusive",
@@ -173,7 +179,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       .eq("active", true)
       .in("item_id", ids),
     categoryIds.length
-      ? supabase
+      ? catalog
           .from("menu_modifiers")
           .select(
             "id,name,price_cents,active,category_id,item_id,group_name,group_type,required,min_selections,max_selections,is_exclusive",
@@ -327,6 +333,8 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       "Juror voucher orders cannot be charged to another account tab.",
     );
   const courtRoom = jurorOrder ? approvedJuryRoom(data.jury_room) : null;
+  if(data.court_number && (!courtRoom || courtRoom.id==="crown-lounge" || data.type!=="delivery")) throw Error("Select a jury room for handover to the usher.");
+  if(courtRoom && (data.court_location || (data.type==="dine_in" && courtRoom.id!=="crown-lounge") || (data.pay_at_counter && (data.type!=="dine_in" || courtRoom.id!=="crown-lounge")))) throw Error("Check the court handover point and payment choice.");
   if (data.jury_room && !jurorOrder) {
     throw new Error("A verified Juror ID is required to select a jury room.");
   }
@@ -360,19 +368,6 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       }
     }
   }
-  if (data.juror_id) {
-    const { supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
-    const { callOperationsRpc } = await import("./ops-rpc");
-    const rows = await callOperationsRpc<Array<{ ok: boolean }>>(
-      supabaseAdmin,
-      "cafe1_verify_juror_id",
-      { _code: data.juror_id },
-    );
-    if (!rows[0]?.ok)
-      throw new Error("Juror ID must be verified before ordering.");
-  }
-
   // Public delivery-only rules; approved internal court service has its own
   // location whitelist and does not require a residential postcode quote.
   if (
@@ -841,24 +836,24 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       customer_email: data.customer_email || null,
       type: data.type,
       address_line1:
-        courtRoom && data.type === "delivery"
+        courtRoom
           ? courtRoom.venue.address_line1
           : data.address_line1 || null,
-      address_line2: data.address_line2 || null,
+      address_line2: courtRoom?null:data.address_line2 || null,
       city: courtRoom ? courtRoom.venue.city : data.city || null,
       postcode:
-        courtRoom && data.type === "delivery"
+        courtRoom
           ? courtRoom.venue.postcode
           : data.postcode || null,
-      delivery_notes: data.delivery_notes || null,
+      delivery_notes: courtRoom ? (data.court_number ? "Usher · Court "+data.court_number : null) : data.delivery_notes || null,
       jury_room: data.jury_room || null,
       court_location: judgeHandle ? "Judges room" : data.court_location || null,
       ...(judgeHandle ? { pos_terminal: "judge" } : {}),
       staff_member_id,
       staff_discount_cents,
       juror_discount_cents: juror_discount,
-      company_name: data.company_name || null,
-      table_number: data.table_number || null,
+      company_name: courtRoom?null:data.company_name || null,
+      table_number: courtRoom?null:data.table_number || null,
       schedule_mode: data.schedule_mode,
       scheduled_for:
         data.schedule_mode === "scheduled"
@@ -1126,7 +1121,7 @@ export const setOrderFulfilment = createServerFn({ method: "POST" })
         table_number:
           data.type === "dine_in" ? (data.table_number ?? null) : null,
       })
-      .eq("id", data.order_id);
+      .eq("id", data.order_id).is("jury_room",null).is("court_location",null).select("id").single();
     if (error) throw new Error(error.message);
     return { ok: true };
   });
