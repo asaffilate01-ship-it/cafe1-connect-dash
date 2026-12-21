@@ -105,6 +105,7 @@ function Broadcasts() {
             </p>
           </div>
         </div>
+        <details className="my-4 min-w-0 rounded-xl border p-4"><summary className="cursor-pointer py-2 text-sm font-semibold">Café display notices</summary><p className="my-2 max-w-prose text-sm leading-6">Prepare a public welcome notice on a separate display. Leave menus, tills, staff tabs and voucher records in Café 1. Choose the workspace and audience in Omniqora. A second reviewer must approve the notice.</p><a className="inline-flex min-h-11 items-center rounded-lg border px-3 py-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href="https://omniqora.itechlounge.co.uk/app/connected-operations#screens/venue" target="_blank" rel="noopener noreferrer">Prepare notice in Omniqora ↗</a></details>
 
         <form
           onSubmit={create}
