@@ -128,7 +128,7 @@
     "prettier": "^3.7.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
-    "vite": "^8.0.16",
+    "vite": "^8.3.7",
     "vitest": "^3.2.4"
   },
   "overrides": {
