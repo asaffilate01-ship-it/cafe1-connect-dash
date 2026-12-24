@@ -1,5 +1,5 @@
 import { Renovation } from "@/components/renovation";
-import { renovating } from "@/lib/renovation";
+
 import { createFileRoute } from "@tanstack/react-router";
 import { Home } from "@/components/cafe-home";
 import heroImage from "@/assets/cafe1-hero.webp";
@@ -17,14 +17,14 @@ const description =
   "Visit Café 1 for halal breakfast and lunch in St Albans: all-day breakfast, Desi favourites, hot meals and coffee at Crown Court, AL1 3JU.";
 
 export const Route = createFileRoute("/")({
-  loader: () => ({ closed: renovating() }),
+  loader: () => ({ closed: true }),
   head: ({ loaderData }) =>
     loaderData?.closed
       ? {
           meta: seoMeta({
-            title: "Café 1 St Albans | Back on 4 January 2027",
+            title: "Café 1 St Albans | Under renovation",
             description:
-              "Our site is under renovation. We’ll be back online on Monday 4 January 2027 at 9am.",
+              "Our site is under renovation.",
             path: "/",
             image: heroImage,
           }),

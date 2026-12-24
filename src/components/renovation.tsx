@@ -25,18 +25,6 @@ export function Renovation() {
           Our site is under renovation.
         </h1>
         <div className="mt-9 border-t border-[#271a16]/20 pt-6">
-          <p className="text-lg">We’ll be back online at 9am on</p>
-          <time
-            dateTime="2027-01-04T09:00:00Z"
-            className="mt-1 block font-display text-3xl font-bold text-[#a5261c]"
-          >
-            Monday 4 January 2027
-          </time>
-          <p className="mt-6 text-sm">
-            Monday to Friday, 9am to 4pm
-            <br />
-            Closed on bank holidays
-          </p>
           {preview && (
             <a
               href="/january"

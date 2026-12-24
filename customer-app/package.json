@@ -1,0 +1,22 @@
+{
+  "private": true,
+  "name": "cafe1-st-albans",
+  "version": "0.1.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "export": "expo export --platform ios --platform android"
+  },
+  "dependencies": {
+    "expo": "~58.1.5",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
+  },
+  "overrides": {
+    "@expo/cli": {
+      "zod": "4.6.7"
+    }
+  }
+}

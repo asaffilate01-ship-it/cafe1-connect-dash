@@ -1,3 +1,4 @@
+import {pages} from "@/lib/access-pages";
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import { validEntry } from "./st-albans-entry.server";
 import { serviceWindow } from "./st-albans";
@@ -18,13 +19,13 @@ async function catalogue() {
       .eq("juror_menu", false)
       .gt("price_cents", 0)
       .order("sort_order"),
-    db
+    pages((a,b)=>    db
       .from("menu_modifiers")
       .select(
         "id,item_id,category_id,name,price_cents,group_name,group_type,required,min_selections,max_selections,is_exclusive",
       )
       .eq("active", true)
-      .order("sort_order"),
+      .order("sort_order").order("id").range(a,b)),
   ]);
   const s = settings.data;
   if (
@@ -46,7 +47,7 @@ async function catalogue() {
       const category = i.category_id && names.get(i.category_id);
       if (!category) return [];
       const range = cafeRangeFor(category, i.name);
-      if (range === "classics") return [];
+      if (range === "classics" || (range==="taconelle" && process.env.MEALDECK_STA_TACONELLE!=="true")) return [];
       return [
         {
           id: i.id,

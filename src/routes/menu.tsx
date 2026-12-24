@@ -1,3 +1,6 @@
+import {pages} from "@/lib/access-pages";
+import {publicDish} from "@/lib/public-dish";
+import { MenuBanner } from "@/components/menu-banner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -57,16 +60,20 @@ async function loadPublicMenu() {
       .eq("active", true)
       .eq("juror_menu", false)
       .order("sort_order"),
-    supabase
+    pages((a,b)=>    supabase
       .from("menu_modifiers")
       .select(
         "id,item_id,category_id,name,description,price_cents,is_veg,group_name,group_type,required,min_selections,max_selections,is_exclusive,sort_order",
       )
       .eq("active", true)
-      .order("sort_order"),
+      .order("sort_order").order("id").range(a,b)),
   ]);
   const unavailable = !!(cats.error || items.error || mods.error);
-  const publicItems = unavailable ? [] : items.data ?? [];
+  const activeCats=new Set((cats.data??[]).map(c=>c.id));
+  const publicItems = (unavailable ? [] : items.data ?? []).flatMap(i=>{
+    const name=publicDish(i.name)
+    return name&&i.category_id&&activeCats.has(i.category_id)?[{...i,name}]:[]
+  });
   const publicIds = new Set(publicItems.map((item) => item.id));
   const publicCategoryIds = new Set(publicItems.map((item) => item.category_id));
   return {
@@ -202,7 +209,7 @@ function MenuPage() {
       if (under5 && i.price_cents >= 500) return false;
       if (
         excludedAllergen &&
-        (i.allergens ?? []).some((value) => value.toLowerCase() === excludedAllergen.toLowerCase())
+        (!i.allergens?.length || i.allergens.some((value) => value.toLowerCase() === excludedAllergen.toLowerCase()))
       )
         return false;
       if (
@@ -379,11 +386,12 @@ function MenuPage() {
       {/* Restaurant hero */}
       <div className="bg-gradient-to-b from-primary-soft/40 to-transparent">
         <div className="mx-auto max-w-6xl px-4 pt-4 pb-3 sm:pt-10 sm:pb-4">
+          <MenuBanner selected={brand} available={new Set((data?.items??[]).map(item=>cafeRangeFor(data?.cats.find(c=>c.id===item.category_id)?.name??"",item.name)))} />
           <PromoCarousel />
           <p className="text-[11px] font-medium uppercase tracking-widest text-primary sm:text-xs">
             Cafe1 · St Albans
           </p>
-          <h1 className="mt-0.5 font-display text-2xl font-bold sm:mt-1 sm:text-5xl">Menu</h1>
+          <h1 className="mt-0.5 font-display text-2xl font-bold sm:mt-1 sm:text-5xl">{brand?CAFE_RANGES.find(r=>r.id===brand)?.name:"Choose your food"}</h1>
           <p className="mt-1 hidden max-w-xl text-sm text-muted-foreground sm:mt-2 sm:block">
             Freshly made all day. Delivery, collection or dine-in.
           </p>

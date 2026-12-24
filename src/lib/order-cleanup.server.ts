@@ -67,7 +67,7 @@ export async function purgeStaleUnpaidOrders(): Promise<number> {
   const { data: stale } = await supabaseAdmin
     .from("orders")
     .select(
-      "id, source, created_at, total_cents, sumup_reference, promo_code, sumup_checkout_id, voucher_holder_id, voucher_cents, customer_id, loyalty_free_drinks_used, account_id, payment_method",
+      "id, source, created_at, total_cents, sumup_reference, promo_code, sumup_checkout_id, voucher_holder_id, voucher_cents, customer_id, loyalty_free_drinks_used, account_id, payment_method, payment_status",
     )
     .eq("status", "pending_payment")
     .eq("payment_status", "pending")
