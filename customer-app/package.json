@@ -10,7 +10,7 @@
     "export": "expo export --platform ios --platform android"
   },
   "dependencies": {
-    "expo": "~58.1.4",
+    "expo": "~58.1.5",
     "react": "19.3.0",
     "react-native": "0.88.2"
   }
