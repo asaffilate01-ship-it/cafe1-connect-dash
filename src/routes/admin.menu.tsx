@@ -1,3 +1,5 @@
+import {pages} from "@/lib/access-pages";
+import { SeasonalReview } from "@/components/seasonal-review";
 import { SiteSetup } from "@/components/site-setup";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -167,7 +169,7 @@ function MenuManagerInner() {
     const [c, i, m] = await Promise.all([
       supabase.from("menu_categories").select("*").order("sort_order"),
       getMenuItems(),
-      supabase.from("menu_modifiers").select("*").order("sort_order"),
+      pages((a,b)=>supabase.from("menu_modifiers").select("*").order("sort_order").order("id").range(a,b)),
     ]);
     setCats((c.data ?? []) as Cat[]);
     setItems(i as Item[]);
@@ -249,7 +251,7 @@ function MenuManagerInner() {
         </div>
       </div>
 
-      {roles.includes("admin") && <SiteSetup />}
+      {roles.includes("admin") && <><SeasonalReview items={items} refresh={refresh} /><SiteSetup /></>}
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 md:grid-cols-[260px_minmax(0,1fr)]">
         {/* Categories sidebar */}
         <aside className="h-fit rounded-2xl border border-border bg-card p-4 md:sticky md:top-4">

@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Café 1 St Albans",
+    "slug": "cafe1-st-albans",
+    "version": "0.1.0",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "uk.co.cafe1stalbans.customer"
+    },
+    "android": { "package": "uk.co.cafe1stalbans.customer" }
+  }
+}

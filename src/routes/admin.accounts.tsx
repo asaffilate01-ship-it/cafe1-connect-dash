@@ -64,7 +64,10 @@ function AccountsManager() {
   const [renew, setRenew] = useState<Account | null>(null);
   const [renewBusy, setRenewBusy] = useState(false);
   const [issued, setIssued] = useState("");
+  const [filter,setFilter]=useState("");
+  const [due,setDue]=useState(false);
   const [rows, setRows] = useState<Account[]>([]);
+  const visible=rows.filter(a=>(!due||a.outstanding_cents>0)&&[a.name,a.contact_name,a.contact_email].join(" ").toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>b.outstanding_cents-a.outstanding_cents);
   const [selected, setSelected] = useState<Account | null>(null);
   const [showCreate, setShowCreate] = useState(false);
 
@@ -120,7 +123,12 @@ function AccountsManager() {
       </header>
 
       <div className="mx-auto max-w-6xl px-4 py-8">
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        <section className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-stone-900 p-4 text-white">
+          <label className="grow">Find a tab<input type="search" className="mt-1 block w-full rounded-xl bg-white p-3 text-black" placeholder="Judge, recorder or account name" value={filter} onChange={e=>setFilter(e.target.value)} /></label>
+          <button type="button" className="min-h-12 rounded-full border px-4 aria-pressed:bg-white aria-pressed:text-black" aria-pressed={due} onClick={()=>setDue(!due)}>Balances due only</button>
+          <p aria-live="polite">{visible.length} accounts · {money(visible.reduce((s,a)=>s+a.outstanding_cents,0))} due</p>
+        </section>
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -133,17 +141,17 @@ function AccountsManager() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.length === 0 && (
+              {visible.length === 0 && (
                 <tr>
                   <td
                     colSpan={6}
                     className="p-8 text-center text-muted-foreground"
                   >
-                    No tab accounts yet. Create one to get started.
+                    No matching accounts.
                   </td>
                 </tr>
               )}
-              {rows.map((a) => (
+              {visible.map((a) => (
                 <tr key={a.id} className="hover:bg-secondary/30">
                   <td className="p-3 font-semibold">
                     {a.name}
@@ -476,7 +484,7 @@ function TabOrdersPanel({
                   <span
                     className={`rounded-full px-2 py-1 text-xs font-semibold ${o.payment_status === "on_account" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}
                   >
-                    {o.payment_status === "on_account" ? "Unpaid" : "Paid"}
+                    {o.payment_status === "on_account" ? "Unpaid" : o.payment_status}
                   </span>
                 </td>
                 <td className="p-3 text-right">
@@ -681,8 +689,8 @@ function StatementModal({
     );
 
   const onTab = data.orders.filter((o) => o.payment_status === "on_account");
-  const paid = data.orders.filter((o) => o.payment_status !== "on_account");
-  const charges = onTab.reduce((s, o) => s + o.total_cents, 0);
+  const paid = data.orders.filter((o) => o.payment_status === "paid");
+  const charges = onTab.reduce((s, o) => s + Math.max(0,o.total_cents-o.refunded_cents), 0);
   const unsettledPayments = data.payments.filter((p) => !p.settled_at);
   const paidOff = unsettledPayments.reduce((s, p) => s + p.amount_cents, 0);
   const outstanding = Math.max(charges - paidOff, 0);
@@ -704,12 +712,14 @@ function StatementModal({
 
   async function submitPayment(e: React.FormEvent) {
     e.preventDefault();
-    const cents = Math.round(parseFloat(payForm.amount || "0") * 100);
+    if(busy)return;
+    if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(payForm.amount.trim())){toast.error("Use pounds and up to two decimal places.");return}
+    const cents = Math.round(Number(payForm.amount) * 100);
     if (cents > outstanding) {
       toast.error("Check the balance before recording payment");
       return;
     }
-    if (payForm.method !== "cash" && !payForm.reference.trim()) {
+    if (!payForm.reference.trim()) {
       toast.error("Enter the payment reference from the receipt or bank.");
       return;
     }
@@ -724,7 +734,7 @@ function StatementModal({
           account_id: account.id,
           amount_cents: cents,
           method: payForm.method as "cash" | "card" | "bank_transfer" | "other",
-          reference: payForm.reference || undefined,
+          reference: payForm.reference.trim(),
         },
       });
       toast.success(
@@ -735,7 +745,7 @@ function StatementModal({
       setPayForm({ amount: "", method: "bank_transfer", reference: "" });
       setPayOpen(false);
       await reload();
-      if (result.fully_settled) onSettled();
+      onSettled();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not record payment");
     } finally {
@@ -848,11 +858,11 @@ function StatementModal({
               <option value="other">Other</option>
             </select>
             <input
-              required={payForm.method !== "cash"}
+              required
               maxLength={120}
               placeholder={
                 payForm.method === "cash"
-                  ? "Receipt number (optional)"
+                  ? "Receipt number"
                   : "Payment reference"
               }
               value={payForm.reference}

@@ -9,6 +9,7 @@ export type CleanupCandidate = {
   created_at: string;
   account_id?: string | null;
   payment_method?: string | null;
+  payment_status?: string | null;
 };
 
 export type CleanupCheckoutIdentity = {
@@ -34,7 +35,7 @@ export type SumUpCleanupDecision = "recover_paid" | "abandon" | "hold";
  * Invalid timestamps fail closed so corrupt data cannot release reservations.
  */
 export function isPastCleanupThreshold(candidate: CleanupCandidate, nowMs = Date.now()): boolean {
-  if (candidate.account_id || candidate.payment_method === "on_account") return false;
+  if (candidate.account_id || candidate.payment_status==="on_account" || candidate.payment_method==="account" || candidate.payment_method === "on_account") return false;
 
   const createdAt = Date.parse(candidate.created_at);
   if (!Number.isFinite(createdAt) || createdAt > nowMs) return false;

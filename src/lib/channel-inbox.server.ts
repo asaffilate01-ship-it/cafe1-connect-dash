@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import {kitchenSnapshot} from "./market-kitchen";
 import { z } from "zod";
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 const snapshot = z.object({
@@ -28,7 +29,8 @@ export async function hubriseSummary(location: string, order: string, token: str
     signal: AbortSignal.timeout(4500),
   });
   if (!res.ok) throw Error("Order unavailable");
-  const x = snapshot.parse(await res.json());
+  const raw = await res.json();
+  const x = snapshot.parse(raw);
   if (x.id !== order || x.location_id !== location) throw Error("Order mismatch");
   const lines = x.items.filter((i) => !i.deleted);
   const source = (x.channel || x.created_by).toLowerCase().replace(/[^a-z]/g, "");
@@ -36,6 +38,7 @@ export async function hubriseSummary(location: string, order: string, token: str
     ["ubereats", "deliveroo", "justeat"].find((k) => source === k || source === k + "bridge") ??
     "unknown";
   return {
+    kitchen:kitchenSnapshot(raw,provider,x.status),
     provider,
     status: x.status,
     total: x.total,

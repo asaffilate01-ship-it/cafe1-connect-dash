@@ -1,6 +1,15 @@
 /** St Albans storefront navigation. This is presentation, not a price catalogue. */
 export const CAFE_RANGES = [
   {
+    id: "classics",
+    name: "Café 1 Classics",
+    detail: "Café favourites & everyday lunches",
+    colour: "bg-red-900 text-white",
+    categories: ["Cafe 1 Classics"],
+  },
+
+  { id:"taconelle",name:"Taconelle",detail:"French tacos",colour:"bg-rose-900 text-white",categories:["French tacos"] },
+  {
     id: "paratique",
     name: "Paratique",
     detail: "Parathas, rolls & omelettes",
@@ -41,13 +50,6 @@ export const CAFE_RANGES = [
     detail: "Cakes & desserts",
     colour: "bg-pink-100 text-pink-950",
     categories: ["Cakes", "Desserts"],
-  },
-  {
-    id: "classics",
-    name: "Café 1 Classics",
-    detail: "Café favourites & everyday lunches",
-    colour: "bg-red-900 text-white",
-    categories: ["Cafe 1 Classics"],
   },
   {
     id: "tarvo",
@@ -135,6 +137,9 @@ export function parseCafeRange(value: unknown): CafeRangeId | undefined {
 export function cafeRangeFor(category: string, itemName: string): CafeRangeId {
   const cat = normal(category);
   const item = normal(itemName);
+  if(cat==="breakfast"||cat==="desi"&&item.includes("omelette")&&item.includes("chana"))return "classics";
+  if(cat==="desi")return item.includes("samosa")?"tarka-box":"paratique";
+  if(cat==="iced drinks")return "icova";
   for (const range of CAFE_RANGES) {
     const brand = normal(range.name);
     if (cat === brand || cat.startsWith(brand + " ")) return range.id;

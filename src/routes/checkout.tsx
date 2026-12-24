@@ -6,6 +6,7 @@ import { lookupVoucher } from "@/lib/vouchers.functions";
 import { checkDeliveryPostcode } from "@/lib/delivery.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { getEmailDiscount, validatePromo } from "@/lib/checkout.functions";
+import { Pairings } from "@/components/menu-banner";
 import { cart, useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { SiteHeader } from "@/components/site-header";
@@ -717,6 +718,7 @@ function Checkout() {
       <div className="mx-auto grid max-w-4xl gap-8 px-4 py-12 lg:grid-cols-[1fr_360px]">
         <form id="checkout-form" onSubmit={submit} className="space-y-6">
           <h1 className="font-display text-4xl font-bold">Checkout</h1>
+          {!onTab&&!jurorMenuId&&!voucher&&!busy&&<Pairings />}
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">

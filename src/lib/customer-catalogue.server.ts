@@ -1,0 +1,47 @@
+import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+import { cafeRangeFor, CAFE_RANGES } from "./cafe-ranges";
+import { publicDish } from "./public-dish";
+export async function customerCatalogue() {
+  const site = "cafe1000-0000-4000-8000-000000000001";
+  const [cats, items] = await Promise.all([
+    db
+      .from("menu_categories")
+      .select("id,name")
+      .eq("site_id", site)
+      .eq("active", true),
+    db
+      .from("menu_items")
+      .select("id,name,category_id,price_cents")
+      .eq("site_id", site)
+      .eq("active", true)
+      .eq("juror_menu", false)
+      .gt("price_cents", 0)
+      .order("sort_order"),
+  ]);
+  if (!items.data || !cats.data) return new Response(null, { status: 503 });
+  const names = new Map(cats.data.map((c) => [c.id, c.name]));
+  const rows = items.data.flatMap((i) => {
+    const name = publicDish(i.name),
+      cat = i.category_id && names.get(i.category_id);
+    if (!cat || !name) return [];
+    const range = cafeRangeFor(cat, name);
+    return [
+      {
+        id: i.id,
+        name,
+        range,
+        brand: CAFE_RANGES.find((r) => r.id === range)?.name,
+        price: i.price_cents,
+      },
+    ];
+  });
+  return Response.json(
+    {
+      items: rows.sort(
+        (a, b) =>
+          Number(b.range === "classics") - Number(a.range === "classics"),
+      ),
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

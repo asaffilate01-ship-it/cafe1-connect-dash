@@ -130,6 +130,17 @@ export const cart = {
     state = { items: [...state.items] };
     persist();
   },
+  upgrade(id:string,extra:CartModifier) {
+    const old=state.items.find(i=>i.id===id);
+    if(!old||old.modifiers.some(m=>m.id===extra.id)||old.modifiers.length>=20)return;
+    const modifiers=[...old.modifiers,{id:extra.id,name:extra.name,price_cents:extra.price_cents,is_veg:extra.is_veg}];
+    const next=lineId(old.menu_item_id,modifiers);
+    const same=state.items.find(i=>i.id===next);
+    if(same&&(same.notes!==old.notes||same.qty+old.qty>20||same.price_cents!==old.price_cents+extra.price_cents))return;
+    state={items:same?state.items.filter(i=>i.id!==id).map(i=>i.id===next?{...i,qty:i.qty+old.qty}:i):state.items.map(i=>i.id===id?{...old,id:next,modifiers,price_cents:old.price_cents+extra.price_cents}:i)};
+    persist();
+    return true;
+  },
   setQty(id: string, qty: number) {
     state = {
       items: state.items.map((i) => (i.id === id ? { ...i, qty } : i)).filter((i) => i.qty > 0),

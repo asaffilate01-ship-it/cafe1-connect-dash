@@ -23,11 +23,16 @@ export const Route = createFileRoute("/api/public/hubrise/orders")({
             if (token) {
               const { hubriseSummary } =
                 await import("@/lib/channel-inbox.server");
-              const summary = await hubriseSummary(
+              const {kitchen, ...summary} = await hubriseSummary(
                 event.location_id,
                 event.order_id,
                 token,
               );
+              if(process.env.CAFE1_HUBRISE_KDS==="true"){
+                await callOperationsRpc(supabaseAdmin,"cafe1_market_receive",{
+                  _location:event.location_id,_event:event.id,_order:event.order_id,_snapshot:kitchen
+                })
+              }
               await callOperationsRpc(
                 supabaseAdmin,
                 "cafe1_review_marketplace",

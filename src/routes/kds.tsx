@@ -1,4 +1,6 @@
 import { callOperationsRpc } from "@/lib/ops-rpc";
+import { dispatchLabel } from "@/lib/dispatch-label";
+import { MarketplacePass } from "@/components/marketplace-pass";
 import { lineKey, allChecked } from "@/lib/line-checks";
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminNav } from "@/components/admin-nav";
@@ -211,6 +213,7 @@ function channelOf(t: {
   jury_room?: string|null;
 }): ChannelKey {
   if(t.jury_room)return "jury";
+  if ("court_location" in t && t.court_location==="Judges room")return "judge";
   const src = (t.source ?? "").toLowerCase();
   if (src === "deliveroo") return "deliveroo";
   if (src === "just_eat" || src === "justeat") return "just_eat";
@@ -1794,6 +1797,7 @@ function KDS() {
           </div>
         </header>
       )}
+      <MarketplacePass />
       <div className="kds-grid mx-auto grid max-w-[110rem] grid-cols-1 gap-2 p-2 pb-28 min-[860px]:max-lg:grid-cols-4 min-[860px]:max-lg:pb-2 lg:grid-cols-3 lg:gap-3 lg:p-3 lg:pb-3 xl:grid-cols-4 2xl:grid-cols-5">
         {tickets.some(
           (t) =>
@@ -1858,9 +1862,9 @@ function KDS() {
               {/* Area + cook state share one strip so the ticket stays short */}
               <div className="-mx-3 -mt-3 mb-1.5 grid grid-cols-2 overflow-hidden rounded-t-xl text-[10px] font-black uppercase tracking-[0.12em] sm:-mx-3 sm:-mt-3">
                 <span
-                  className={`truncate px-2 py-1 text-center ${channel.chip}`}
+                  className={`break-words px-2 py-1 text-center ${channel.chip}`}
                 >
-                  {channel.label}
+                  {dispatchLabel(t)}
                 </span>
                 <span
                   className={`truncate px-2 py-1 text-center text-white ${cook ? "bg-blue-600" : ticketPrep === "prep" ? "bg-emerald-600" : "bg-amber-500"}`}
@@ -1993,12 +1997,12 @@ function KDS() {
                       setReassignFor(reassignFor === t.id ? null : t.id)
                     }
                     className="flex min-h-9 items-center justify-center gap-1 rounded-full border border-border px-2 py-1 text-[11px] sm:min-h-0 sm:text-[10px] font-bold uppercase tracking-wide text-muted-foreground hover:border-primary hover:text-primary"
-                    disabled={t.pos_terminal === "judge" || !!t.jury_room || !!t.court_location}
+                    disabled={t.source==="mealdeck" || t.pos_terminal === "judge" || !!t.jury_room || !!t.court_location}
                     aria-expanded={reassignFor === t.id}
                     title="Move this ticket to a different area"
                   >
                     <Shuffle className="h-3 w-3" aria-hidden="true" />
-                    {t.pos_terminal === "judge" || t.jury_room || t.court_location ? "Room locked" : "Move area"}
+                    {t.source==="mealdeck" || t.pos_terminal === "judge" || t.jury_room || t.court_location ? "Route locked" : "Move area"}
                   </button>
                   <button
                     type="button"
@@ -2304,7 +2308,7 @@ function KDS() {
                     onClick={() => set(t.id, "ready", { undoTo: "preparing" })}
                     className={`disabled:opacity-50 h-10 min-w-[7rem] flex-1 rounded-full text-xs font-bold active:scale-[0.98] sm:h-8 ${cook ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-amber-400 text-amber-950 hover:bg-amber-500"}`}
                   >
-                    {keysFor(t).length}/{t.items.length} · Mark ready
+                    {allChecked(t.items,keysFor(t)) ? "All checked · Mark ready" : (t.items.length-keysFor(t).length)+" lines left to check"}
                   </button>
                 )}
                 {canCompleteOrders && t.status === "ready" && (

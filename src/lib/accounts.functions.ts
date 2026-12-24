@@ -1,3 +1,4 @@
+import {pages} from "@/lib/access-pages";
 import { activeJudge, londonDay } from "./judicial";
 import { callOperationsRpc } from "./ops-rpc";
 import { createServerFn } from "@tanstack/react-start";
@@ -105,14 +106,15 @@ export const listAccounts = createServerFn({ method: "GET" })
       )
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    const { data: orders } = await context.supabase
+    const { data: orders, error:chargeError, count:chargeCount } = await context.supabase
       .from("orders")
-      .select("account_id,total_cents,refunded_cents,payment_status")
+      .select("account_id,total_cents,refunded_cents,payment_status",{count:"exact"}).eq("payment_status","on_account")
       .not("account_id", "is", null);
-    const { data: payments } = await context.supabase
+    const { data: payments, error:creditError, count:creditCount } = await context.supabase
       .from("account_payments")
-      .select("account_id,amount_cents")
+      .select("account_id,amount_cents",{count:"exact"})
       .is("settled_at", null);
+    if(chargeError||creditError||orders?.length!==chargeCount||payments?.length!==creditCount)throw Error("Incomplete balances. Refresh before collecting money.");
     const bal = new Map<string, number>();
     for (const o of orders ?? []) {
       if (o.payment_status === "on_account" && o.account_id)
@@ -339,6 +341,7 @@ export const recordAccountPayment = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
+    if(!data.reference?.trim()) throw Error("A receipt or transaction reference is required.");
     const { data: result, error } = await context.supabase.rpc(
       "cafe1_record_tab_payment",
       {
@@ -395,31 +398,23 @@ export const listTabOrders = createServerFn({ method: "GET" })
       .select(
         "id,order_number,account_id,customer_name,company_name,type,source,pos_terminal,payment_method,payment_status,status,total_cents,refunded_cents,created_at",
       )
-      .or("account_id.not.is.null,payment_method.eq.account")
+      .or("account_id.not.is.null,payment_method.eq.account,payment_status.eq.on_account")
       .order("created_at", { ascending: false })
-      .limit(400);
+      .order("id");
     if (data.status === "unpaid")
       query = query.eq("payment_status", "on_account");
     if (data.status === "paid")
-      query = query.neq("payment_status", "on_account");
-    const { data: orders, error } = await query;
+      query = query.eq("payment_status", "paid");
+    const { data: orders, error } = await pages((a,b)=>query.range(a,b));
     if (error) throw new Error(error.message);
 
     const ids = (orders ?? []).map((o) => o.id);
-    const { data: items } = ids.length
-      ? await context.supabase
-          .from("order_items")
-          .select("order_id,name,qty,unit_price_cents,notes")
-          .in("order_id", ids)
-      : {
-          data: [] as {
-            order_id: string;
-            name: string;
-            qty: number;
-            unit_price_cents: number;
-            notes: string | null;
-          }[],
-        };
+    const items:{order_id:string;name:string;qty:number;unit_price_cents:number;notes:string|null}[]=[];
+    for(let i=0;i<ids.length;i+=80){
+      const group=await pages((a,b)=>context.supabase.from("order_items").select("order_id,name,qty,unit_price_cents,notes").in("order_id",ids.slice(i,i+80)).order("id").range(a,b))
+      if(!group.data)throw Error("Could not load tab details")
+      items.push(...group.data)
+    }
     const { data: accounts } = await context.supabase
       .from("accounts")
       .select("id,name");

@@ -19,8 +19,8 @@ const choice = (name: string, group_name: string, price_cents = 0) => ({
 
 describe("Café 1 ranges", () => {
   it("provides unique, validated range IDs", () => {
-    expect(CAFE_RANGES).toHaveLength(14);
-    expect(new Set(CAFE_RANGES.map((range) => range.id)).size).toBe(14);
+    expect(CAFE_RANGES).toHaveLength(15);
+    expect(new Set(CAFE_RANGES.map((range) => range.id)).size).toBe(15);
     expect(parseCafeRange("paratique")).toBe("paratique");
     expect(parseCafeRange("unrecognised")).toBeUndefined();
   });

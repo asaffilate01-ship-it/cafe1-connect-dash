@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const brands = [
+  "taconelle",
   "paratique",
   "tarka-box",
   "souvano",
