@@ -19,15 +19,25 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: companion/package-lock.json
-      - name: Compare generated dependency lock
-        run: |
-          mkdir "$RUNNER_TEMP/rootcheck"
-          cp ../package*.json "$RUNNER_TEMP/rootcheck/"
-          cd "$RUNNER_TEMP/rootcheck"
-          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
-          diff -u "$GITHUB_WORKSPACE/package-lock.json" package-lock.json || test $? -eq 1
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npx expo install --check
+      - run: npm run export
+
+  customer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: customer-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: customer-app/package-lock.json
+      - run: npm ci
       - run: npx expo install --check
       - run: npm run export
