@@ -71,6 +71,27 @@
       "when": 1798133954198,
       "tag": "0009_accounts_judicial_until_column",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798134202802,
+      "tag": "0010_shared_kitchen_checks_without_ready_enforcement",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798134220020,
+      "tag": "0011_judicial_lookup_and_corrected_handover",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798134228019,
+      "tag": "0012_juror_crypto_schema_qualified",
+      "breakpoints": true
     }
   ]
 }

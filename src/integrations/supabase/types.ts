@@ -652,6 +652,49 @@ export type Database = {
           },
         ]
       }
+      cafe1_kitchen_checks: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          checked: boolean
+          line_id: string
+          order_id: string
+          revision: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          checked?: boolean
+          line_id: string
+          order_id: string
+          revision?: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          checked?: boolean
+          line_id?: string
+          order_id?: string
+          revision?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cafe1_kitchen_checks_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: true
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cafe1_kitchen_checks_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       checklist_completions: {
         Row: {
           business_date: string
@@ -3823,6 +3866,7 @@ export type Database = {
           valid_until: string
         }[]
       }
+      cafe1_judicial_until: { Args: { _account: string }; Returns: string }
       cafe1_juror_daily_status_by_id: {
         Args: { _code: string }
         Returns: {
@@ -3875,6 +3919,15 @@ export type Database = {
           existed: boolean
           id: string
           name: string
+        }[]
+      }
+      cafe1_read_kitchen_checks: {
+        Args: { _orders: string[] }
+        Returns: {
+          checked: boolean
+          line_id: string
+          order_id: string
+          revision: string
         }[]
       }
       cafe1_reassign_order_channel: {
@@ -4024,6 +4077,16 @@ export type Database = {
           _reason: string
         }
         Returns: Json
+      }
+      cafe1_set_kitchen_check: {
+        Args: {
+          _checked: boolean
+          _expected: Json
+          _line: string
+          _order: string
+          _revision: string
+        }
+        Returns: string
       }
       cafe1_set_prepared_by: {
         Args: { _initials: string; _order_id: string }
