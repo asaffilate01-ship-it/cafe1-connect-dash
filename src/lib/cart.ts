@@ -1,3 +1,4 @@
+import { CAFE_RANGES, type CafeRangeId } from "./cafe-ranges";
 import { useSyncExternalStore } from "react";
 import { orderContext } from "./order-context";
 
@@ -10,7 +11,9 @@ export type CartModifier = {
 };
 
 export type CartItem = {
-  /** Unique per menu item + chosen modifier combination. */
+  /** Display only. The server resolves products and prices from their IDs. */
+  kitchen?: CafeRangeId;
+  /** Distinct preparations remain separate even with identical options. */
   id: string;
   menu_item_id: string;
   name: string;
@@ -25,6 +28,26 @@ export type CartItem = {
 export function lineId(menuItemId: string, modifiers: { id: string }[]) {
   const ids = modifiers.map((m) => m.id).sort();
   return ids.length ? `${menuItemId}::${ids.join("+")}` : menuItemId;
+}
+
+function preparationId(item:string, modifiers:{id:string}[], notes?:string) {
+  const base = lineId(item,modifiers);
+  return notes?.trim() ? base+"::note:"+notes.trim() : base;
+}
+
+export function basketGroups(items: CartItem[]) {
+  const byKitchen = new Map<CafeRangeId | undefined, CartItem[]>();
+  for (const line of items) {
+    const key = CAFE_RANGES.find(r=>r.id===line.kitchen)?.id;
+    const group = byKitchen.get(key);
+    if (group) group.push(line);
+    else byKitchen.set(key,[line]);
+  }
+  return Array.from(byKitchen, ([id,lines])=>({
+    id, lines, name: CAFE_RANGES.find(r=>r.id===id)?.name ?? "Café 1",
+    subtotal: lines.reduce((sum,i)=>sum+i.qty*i.price_cents,0),
+    count: lines.reduce((sum,i)=>sum+i.qty,0),
+  }));
 }
 
 const KEY = "cafe1_cart_v1";
@@ -56,6 +79,7 @@ function load() {
       state = {
         items: (parsed.items ?? []).map((i) => ({
           ...i,
+          id: preparationId(i.menu_item_id ?? i.id, i.modifiers ?? [], i.notes),
           menu_item_id: i.menu_item_id ?? i.id,
           modifiers: i.modifiers ?? [],
           base_price_cents: i.base_price_cents ?? i.price_cents,
@@ -103,6 +127,7 @@ export const cart = {
   },
   add(
     item: {
+      kitchen?: CafeRangeId;
       menu_item_id: string;
       name: string;
       base_price_cents: number;
@@ -112,13 +137,14 @@ export const cart = {
     qty = 1,
   ) {
     const modifiers = item.modifiers ?? [];
-    const id = lineId(item.menu_item_id, modifiers);
+    const id = preparationId(item.menu_item_id, modifiers, item.notes);
     const price_cents = item.base_price_cents + modifiers.reduce((s, m) => s + m.price_cents, 0);
     const existing = state.items.find((i) => i.id === id);
     if (existing) existing.qty += qty;
     else
       state.items.push({
         id,
+        kitchen: item.kitchen,
         menu_item_id: item.menu_item_id,
         name: item.name,
         base_price_cents: item.base_price_cents,
@@ -134,7 +160,7 @@ export const cart = {
     const old=state.items.find(i=>i.id===id);
     if(!old||old.modifiers.some(m=>m.id===extra.id)||old.modifiers.length>=20)return;
     const modifiers=[...old.modifiers,{id:extra.id,name:extra.name,price_cents:extra.price_cents,is_veg:extra.is_veg}];
-    const next=lineId(old.menu_item_id,modifiers);
+    const next=preparationId(old.menu_item_id,modifiers,old.notes);
     const same=state.items.find(i=>i.id===next);
     if(same&&(same.notes!==old.notes||same.qty+old.qty>20||same.price_cents!==old.price_cents+extra.price_cents))return;
     state={items:same?state.items.filter(i=>i.id!==id).map(i=>i.id===next?{...i,qty:i.qty+old.qty}:i):state.items.map(i=>i.id===id?{...old,id:next,modifiers,price_cents:old.price_cents+extra.price_cents}:i)};

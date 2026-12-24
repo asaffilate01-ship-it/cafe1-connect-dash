@@ -7,7 +7,7 @@ import { checkDeliveryPostcode } from "@/lib/delivery.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { getEmailDiscount, validatePromo } from "@/lib/checkout.functions";
 import { Pairings } from "@/components/menu-banner";
-import { cart, useCart } from "@/lib/cart";
+import { basketGroups, cart, useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { SiteHeader } from "@/components/site-header";
 import { useSession } from "@/hooks/use-auth";
@@ -1204,11 +1204,14 @@ function Checkout() {
 
         <aside className="h-fit rounded-2xl border border-border bg-card p-5">
           <p className="font-semibold">Order summary</p>
-          <ul className="mt-3 divide-y divide-border text-sm">
-            {c.items.map((i) => (
+          {basketGroups(c.items).map(group=><section key={group.id??"legacy"} className="mt-3">
+            {group.id && <h3 className="flex justify-between gap-2 text-base font-semibold text-primary">{group.name}<span>{money(group.subtotal)}</span></h3>}
+            <ul className="divide-y divide-border text-sm">
+            {group.lines.map((i) => (
               <li key={i.id} className="flex justify-between py-2">
                 <span>
                   {i.qty} × {i.name}
+                  {i.notes && <small className="block italic">{i.notes}</small>}
                   {i.modifiers?.length > 0 && (
                     <span className="block text-xs text-muted-foreground">
                       {i.modifiers
@@ -1220,7 +1223,8 @@ function Checkout() {
                 <span>{money(i.price_cents * i.qty)}</span>
               </li>
             ))}
-          </ul>
+            </ul>
+          </section>)}
           {!onTab && (
             <div className="mt-4 border-t border-border pt-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

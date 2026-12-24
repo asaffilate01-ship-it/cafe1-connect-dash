@@ -2,7 +2,7 @@ import {pages} from "@/lib/access-pages";
 import {publicDish} from "@/lib/public-dish";
 import "@/components/menu.css";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
-import { Kitchens, MenuInfo, MenuBanner } from "@/components/menu-banner";
+import { BrandRail, Kitchens, MenuInfo, MenuBanner } from "@/components/menu-banner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +14,7 @@ import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { PromoBanner } from "@/components/promo-banner";
 import { PromoCarousel } from "@/components/promo-carousel";
 import { StoreStatus } from "@/components/store-status";
-import { cart, useCart } from "@/lib/cart";
+import { basketGroups, cart, useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
 import {
   Plus,
@@ -144,6 +144,7 @@ function MenuPage() {
   const saveFavourite = useServerFn(toggleFavourite);
   const [favourites, setFavourites] = useState<Set<string>>(new Set());
   const cartState = useCart();
+  const groupsInBasket=basketGroups(cartState.items);
   const cartCount = cartState.items.reduce((a, i) => a + i.qty, 0);
   const cartTotal = cartState.items.reduce((a, i) => a + i.qty * i.price_cents, 0);
   function browseMenuOnly() {
@@ -263,7 +264,6 @@ function MenuPage() {
 
   // Scrollspy: watch section headers to update active pill.
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
-  const pillsRef = useRef<HTMLDivElement | null>(null);
   const stickyBarRef = useRef<HTMLDivElement | null>(null);
   const [filterOpen,setFilterOpen]=useState(false);
   const [categoryOpen,setCategoryOpen]=useState(false);
@@ -306,19 +306,6 @@ function MenuPage() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [catIds, stickyH]);
-
-  // Auto-scroll pill row to active.
-  // NOTE: never use scrollIntoView here — it also scrolls the window, which
-  // fights with (and cancels) the vertical jump triggered by tapping a pill.
-  useEffect(() => {
-    const row = pillsRef.current;
-    if (!activeCat || !row) return;
-    const el = row.querySelector<HTMLButtonElement>(`[data-cat="${activeCat}"]`);
-    if (!el) return;
-    const target = el.offsetLeft - row.clientWidth / 2 + el.offsetWidth / 2;
-    const left = Math.max(0, Math.min(target, row.scrollWidth - row.clientWidth));
-    if (Math.abs(left - row.scrollLeft) > 2) row.scrollTo({ left, behavior: "instant" });
-  }, [activeCat]);
 
   function jump(id:string){
     setActiveCat(id);
@@ -453,7 +440,7 @@ function MenuPage() {
             <span className="c1-count" aria-live="polite">{formatCount(filtered?.items.length??0,"item")}</span>
             {(filtersOn||q) && <button className="c1-reset" onClick={()=>{resultsTop();clearFilters()}}>Reset</button>}
           </div>
-          {categories?.length ? <div className="c1-mobile-index">
+          {available.size ? <div className="c1-mobile-index">
             <Sheet open={categoryOpen} onOpenChange={setCategoryOpen}>
               <SheetTrigger aria-label="All categories"><List size={21}/></SheetTrigger>
               <SheetContent className="c1-panel" onCloseAutoFocus={event=>{if(document.activeElement?.id.startsWith("cat-"))event.preventDefault()}}>
@@ -462,7 +449,7 @@ function MenuPage() {
                 <nav className="c1-index mt-3">{categories}</nav>
               </SheetContent>
             </Sheet>
-            <div ref={pillsRef} className="c1-tabs" role="navigation" aria-label="Menu categories">{categories}</div>
+            <BrandRail available={available} selected={brand} reset={resetLocal} deals={deals}/>
           </div>:null}
         </div>
       </div>
@@ -538,7 +525,7 @@ function MenuPage() {
                       {gItems.map((i) => (
                         <ItemCard
                           key={i.id}
-                          item={i}
+                          item={{...i,kitchen:cafeRangeFor(cat.name,i.name)}}
                           favourite={favourites.has(i.id)}
                           onFavourite={() => void changeFavourite(i.id)}
                           mods={filtered.mods.filter(
@@ -557,10 +544,16 @@ function MenuPage() {
         </div>
         <aside className="c1-slip">
           <h2><ShoppingBag size={20}/> Your basket</h2>
-          {cartCount===0 ? <p>Choose something from the menu to get started.</p> :
-            <><div className="c1-lines">{cartState.items.map(line=>
-              <div key={line.id}><span>{line.qty} × {line.name}<small>{line.modifiers.map(m=>m.name).join(", ")}</small></span>
-              <b>{money(line.price_cents*line.qty)}</b></div>)}</div>
+          {cartCount===0 ? <p>Mix dishes from any brand for one checkout.</p> :
+            <><div className="c1-lines">{groupsInBasket.map(group=>
+              <section key={group.id??"other"}>
+                <h3>{group.name} <span>{money(group.subtotal)}</span></h3>
+                {group.lines.map(line=><div key={line.id}>
+                  <span>{line.qty} × {line.name}<small>{line.modifiers.map(m=>m.name).join(", ")}</small>
+                  {line.notes && <small>“{line.notes}”</small>}</span>
+                  <b>{money(line.price_cents*line.qty)}</b>
+                </div>)}
+              </section>)}</div>
               <Link to="/cart" className="c1-order">View basket <b>{money(cartTotal)}</b></Link></>}
         </aside>
       </div>
@@ -575,7 +568,7 @@ function MenuPage() {
               <span className="grid h-7 w-7 place-items-center rounded-full bg-primary-foreground/15 text-sm font-bold">
                 {cartCount}
               </span>
-              <span className="font-semibold">View basket</span>
+              <span className="font-semibold">View basket{groupsInBasket.length>1 ? <small className="block text-left">{groupsInBasket.length} brands</small>:null}</span>
             </span>
             <span className="inline-flex items-center gap-1 font-semibold">
               {money(cartTotal)}
@@ -619,6 +612,7 @@ function FilterChip({
 }
 
 type MenuItem = {
+  kitchen: CafeRangeId;
   id: string;
   name: string;
   description: string | null;
@@ -654,7 +648,7 @@ function ItemCard({
       setOpen(true);
       return;
     }
-    cart.add({ menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
+    cart.add({ kitchen:item.kitchen, menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
     toast.success(`Added ${item.name}`);
   }
 
