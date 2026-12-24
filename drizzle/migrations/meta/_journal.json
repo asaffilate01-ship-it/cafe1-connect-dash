@@ -92,6 +92,20 @@
       "when": 1798134228019,
       "tag": "0012_juror_crypto_schema_qualified",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798134514481,
+      "tag": "0013_cafe_range",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798134535680,
+      "tag": "0014_market_pass",
+      "breakpoints": true
     }
   ]
 }

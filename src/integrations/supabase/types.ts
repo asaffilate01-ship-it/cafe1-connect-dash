@@ -695,6 +695,25 @@ export type Database = {
           },
         ]
       }
+      cafe1_range_import: {
+        Row: {
+          actor: string
+          revision: string
+          staged_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          revision: string
+          staged_at?: string
+        }
+        Update: {
+          actor?: string
+          revision?: string
+          staged_at?: string
+        }
+        Relationships: []
+      }
       checklist_completions: {
         Row: {
           business_date: string
@@ -3895,12 +3914,34 @@ export type Database = {
         }
         Returns: Json
       }
+      cafe1_market_pass: {
+        Args: {
+          _action?: string
+          _id?: string
+          _line?: number
+          _revision?: string
+        }
+        Returns: Json
+      }
+      cafe1_market_receive: {
+        Args: {
+          _event: string
+          _location: string
+          _order: string
+          _snapshot: Json
+        }
+        Returns: undefined
+      }
       cafe1_mealdeck_reconciliation: {
         Args: { _from: string; _site: string; _to: string }
         Returns: Json
       }
       cafe1_operations_dashboard: {
         Args: { _business_date: string; _site_id: string }
+        Returns: Json
+      }
+      cafe1_public_favourites: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       cafe1_queue_hubrise: {
@@ -4189,6 +4230,7 @@ export type Database = {
         Args: { _from: string; _site_id: string; _to: string }
         Returns: Json
       }
+      cafe1_stage_range: { Args: { _items: Json }; Returns: undefined }
       cafe1_start_stocktake: {
         Args: { _site_id: string; _title: string }
         Returns: string
