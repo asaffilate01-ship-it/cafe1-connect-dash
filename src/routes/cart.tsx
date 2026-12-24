@@ -1,5 +1,7 @@
+import { supabase } from "@/integrations/supabase/client";
+import { publicDish } from "@/lib/public-dish";
 import { useQuery } from "@tanstack/react-query";
-import { CAFE_RANGES,parseCafeRange } from "@/lib/cafe-ranges";
+import { CAFE_RANGES,cafeRangeFor } from "@/lib/cafe-ranges";
 import { useJurySession } from "@/lib/jury-session";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTab } from "@/lib/tab";
@@ -43,10 +45,17 @@ function CartPage() {
     retry:false,
     staleTime:60000,
     queryFn:async()=>{
-      const response=await fetch("/api/public/st-albans",{credentials:"omit"});
-      if(!response.ok)return [];
-      const {items}=await response.json() as {items:{range:string}[]};
-      return [...new Set(items.map(i=>parseCafeRange(i.range)))];
+      const [cats,products]=await Promise.all([
+        supabase.from("menu_categories").select("id,name").eq("active",true),
+        supabase.from("menu_items").select("name,category_id").eq("active",true).eq("juror_menu",false)
+      ]);
+      if(cats.error||products.error)return [];
+      const names=new Map(cats.data.map(c=>[c.id,c.name]));
+      return [...new Set(products.data.flatMap(i=>{
+        const name=publicDish(i.name);
+        const category=i.category_id && names.get(i.category_id);
+        return name && category ? [cafeRangeFor(category,name)] : [];
+      }))];
     }
   });
   const menu = session?.judicial ? "/judges" : "/menu";

@@ -161,5 +161,14 @@ test("browse and customise without blocking setup or clipped controls", async ({
   await expect(page.getByRole("link",{name:"Checkout",exact:true})).toHaveCount(1);
   await page.getByRole("button",{name:"Remove Tea from basket"}).click();
   await expect(page.getByRole("heading",{name:"Icova",exact:true})).toHaveCount(0);
+  const another=page.getByRole("navigation",{name:"More brands"}).getByRole("link",{name:"Icova"});
+  await expect(another).toHaveAttribute("href",/brand=icova/);
   await expect(page.getByText("Egg",{exact:true})).toBeVisible();
+  await page.setViewportSize({width:1440,height:900});
+  await another.click();
+  await page.getByRole("button",{name:"Add Tea"}).click();
+  const summary=page.getByRole("complementary").filter({hasText:"Your basket"});
+  await expect(summary).toContainText("Icova");
+  await expect(summary).toContainText("Café 1 Classics");
+  await expect(summary.getByRole("link",{name:/View basket/i})).toContainText("£6.00");
 });
