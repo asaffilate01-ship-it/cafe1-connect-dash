@@ -291,29 +291,20 @@ export const getAccountStatement = createServerFn({ method: "GET" })
       .eq("id", data.account_id)
       .maybeSingle();
     if (aErr) throw new Error(aErr.message);
-    const { data: orders, error: oErr } = await context.supabase
+    const { data: orders, error: oErr } = await pages((a,b)=>context.supabase
       .from("orders")
-      .select(
-        "id,order_number,total_cents,refunded_cents,subtotal_cents,delivery_fee_cents,customer_name,type,payment_status,status,created_at",
-      )
-      .eq("account_id", data.account_id)
-      .order("created_at", { ascending: false });
+      .select("id,order_number,total_cents,refunded_cents,subtotal_cents,delivery_fee_cents,customer_name,type,payment_status,status,created_at")
+      .eq("account_id",data.account_id).order("created_at",{ascending:false}).order("id").range(a,b));
     if (oErr) throw new Error(oErr.message);
-    const { data: items, error: iErr } = await context.supabase
-      .from("order_items")
-      .select("order_id,name,qty,unit_price_cents")
-      .in(
-        "order_id",
-        (orders ?? []).map((o) => o.id).length
-          ? (orders ?? []).map((o) => o.id)
-          : ["00000000-0000-0000-0000-000000000000"],
-      );
-    if (iErr) throw new Error(iErr.message);
-    const { data: payments, error: pErr } = await context.supabase
-      .from("account_payments")
-      .select("*")
-      .eq("account_id", data.account_id)
-      .order("created_at", { ascending: false });
+    const items:{order_id:string;name:string;qty:number;unit_price_cents:number}[]=[];
+    const ids=(orders??[]).map(o=>o.id)
+    for(let i=0;i<ids.length;i+=80){
+      const part=await pages((a,b)=>context.supabase.from("order_items").select("order_id,name,qty,unit_price_cents").in("order_id",ids.slice(i,i+80)).order("id").range(a,b))
+      if(!part.data)throw Error("Refresh the statement to see all items.")
+      items.push(...part.data)
+    }
+    const {data:payments,error:pErr}=await pages((a,b)=>context.supabase.from("account_payments").select("*")
+      .eq("account_id",data.account_id).order("created_at",{ascending:false}).order("id").range(a,b));
     if (pErr) throw new Error(pErr.message);
     return {
       account,

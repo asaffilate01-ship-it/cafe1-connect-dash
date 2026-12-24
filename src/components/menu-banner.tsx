@@ -76,7 +76,7 @@ export function MenuBanner({
         />
       </div>
       <nav
-        aria-label="Kitchens serving today"
+        aria-label="Explore the menu"
         className="flex snap-x gap-3 overflow-x-auto py-3"
       >
         {CAFE_RANGES.filter((r) => available.has(r.id)).map((r) => (
@@ -98,6 +98,11 @@ export function MenuBanner({
           </Link>
         ))}
       </nav>
+      <details className="mb-2 rounded-xl bg-stone-100 p-3 text-sm text-stone-950">
+        <summary className="cursor-pointer font-semibold">What St Albans is searching for</summary>
+        <p className="mt-2">Curry · Coffee · Breakfast · Burgers · Matcha · Pasta</p>
+        <p className="mt-1 text-xs">Among 24 food and drink terms checked in St Albans. Local Google Ads estimates via OpenSEO, December 2026. Availability varies.</p>
+      </details>
       {data?.length ? (
         <p className="mb-2 text-sm">
           <strong>Popular in St Albans over the last 30 days</strong> ·{" "}

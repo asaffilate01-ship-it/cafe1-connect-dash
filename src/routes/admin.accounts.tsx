@@ -64,6 +64,7 @@ function AccountsManager() {
   const [renew, setRenew] = useState<Account | null>(null);
   const [renewBusy, setRenewBusy] = useState(false);
   const [issued, setIssued] = useState("");
+  const [balanceState,setBalanceState]=useState("Loading balances…");
   const [filter,setFilter]=useState("");
   const [due,setDue]=useState(false);
   const [rows, setRows] = useState<Account[]>([]);
@@ -73,9 +74,9 @@ function AccountsManager() {
 
   async function refresh() {
     try {
-      setRows(await list());
+      setRows(await list());setBalanceState("");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Load failed");
+      setRows([]);setBalanceState("Balances unavailable. Refresh before accepting payment.");toast.error(e instanceof Error ? e.message : "Load failed");
     }
   }
   useEffect(() => {
@@ -126,7 +127,7 @@ function AccountsManager() {
         <section className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-stone-900 p-4 text-white">
           <label className="grow">Find a tab<input type="search" className="mt-1 block w-full rounded-xl bg-white p-3 text-black" placeholder="Judge, recorder or account name" value={filter} onChange={e=>setFilter(e.target.value)} /></label>
           <button type="button" className="min-h-12 rounded-full border px-4 aria-pressed:bg-white aria-pressed:text-black" aria-pressed={due} onClick={()=>setDue(!due)}>Balances due only</button>
-          <p aria-live="polite">{visible.length} accounts · {money(visible.reduce((s,a)=>s+a.outstanding_cents,0))} due</p>
+          {balanceState?<p role="status">{balanceState}</p>:<p aria-live="polite">{visible.length} accounts · {money(visible.reduce((s,a)=>s+a.outstanding_cents,0))} due</p>}
         </section>
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-sm">
@@ -744,7 +745,6 @@ function StatementModal({
       );
       setPayForm({ amount: "", method: "bank_transfer", reference: "" });
       setPayOpen(false);
-      await reload();
       onSettled();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not record payment");

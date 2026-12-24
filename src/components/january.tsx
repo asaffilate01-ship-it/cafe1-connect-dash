@@ -46,13 +46,14 @@ import { consumption } from "@/lib/st-albans";
 import "./january.css";
 
 const examples: Record<CafeRangeId, [string, number, string, boolean?]> = {
+  taconelle: ["French tacos", 699, "Lunch"],
   paratique: ["Masala omelette roll", 445, "Breakfast"],
   "tarka-box": ["Chicken curry with rice", 595, "Lunch"],
   souvano: ["Grilled chicken wrap", 545, "Lunch"],
   loadd: ["Fries", 225, "Lunch"],
   skorch: ["Smash burger", 575, "Lunch"],
   dulcis: ["Chocolate cake slice", 325, "Desserts", true],
-  classics: ["Cheese & tomato sandwich", 325, "Lunch", true],
+  classics: ["Full English Breakfast", 899, "Breakfast"],
   tarvo: ["Fried chicken tenders", 495, "Lunch"],
   icova: ["Flat white", 275, "Drinks"],
   moktl: ["Virgin mojito", 395, "Drinks", true],

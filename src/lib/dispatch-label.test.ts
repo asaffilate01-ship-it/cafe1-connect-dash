@@ -72,3 +72,10 @@ it("retains all proposed options without republishing the special", () => {
     winterMenu.find((i) => i.name === "Curry box")?.groups.map((g) => g.n),
   ).toEqual(["Choose your curry", "Choose your base", "Add a drink"]);
 });
+import {pages} from "./access-pages";
+it("includes the oldest records and fails closed on a missing page",async()=>{
+ const data=Array.from({length:1014},(_,i)=>i)
+ const r=await pages(async(a,b)=>({data:data.slice(a,b+1),error:null}))
+ expect(r.data).toEqual(data)
+ expect((await pages(async(a,b)=>a?{data:null,error:{message:"offline"}}:{data:data.slice(a,b+1),error:null})).data).toBeNull()
+})
