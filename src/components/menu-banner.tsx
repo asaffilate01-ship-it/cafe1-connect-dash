@@ -101,7 +101,6 @@ export function MenuBanner({
       <details className="mb-2 rounded-xl bg-stone-100 p-3 text-sm text-stone-950">
         <summary className="cursor-pointer font-semibold">What St Albans is searching for</summary>
         <p className="mt-2">Curry · Coffee · Breakfast · Burgers · Matcha · Pasta</p>
-        <p className="mt-1 text-xs">Among 24 food and drink terms checked in St Albans. Local Google Ads estimates via OpenSEO, December 2026. Availability varies.</p>
       </details>
       {data?.length ? (
         <p className="mb-2 text-sm">
