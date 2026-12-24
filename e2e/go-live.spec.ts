@@ -32,7 +32,7 @@ test("homepage stays under renovation and the preview retains ordering and addre
 
 test("menu and empty basket remain usable without a signed-in session", async ({ page }) => {
   await openHealthy(page, "/menu");
-  await expect(page.getByRole("heading", { name: "Choose your food", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Café 1 Classics", level: 1 })).toBeVisible();
   await expect(page.getByRole("textbox", { name: /search/i })).toBeVisible();
 
   await openHealthy(page, "/menu?brand=classics");
@@ -100,4 +100,41 @@ test("social consent opens the canonical TikTok creator feed", async ({ page }) 
   const consent = await page.evaluate(() => JSON.parse(localStorage.getItem("cafe1_cookie_consent") || "{}"));
   expect(consent.marketing).toBe(true);
   expect(consent.analytics).toBe(false);
+});
+
+test("browse and customise without blocking setup or clipped controls", async ({page}) => {
+  await page.route("https://e2e.invalid/**", async route=>{
+    const table=new URL(route.request().url()).pathname.split("/").pop();
+    const fixtures:Record<string,unknown[]> = {
+      menu_categories:[{id:"c1",name:"Breakfast"},{id:"c2",name:"Tea and coffee"}],
+      menu_items:[{id:"d1",category_id:"c1",name:"Breakfast roll",price_cents:450,description:"Freshly cooked with your choice of filling",needs_cooking:true},
+        {id:"d2",category_id:"c2",name:"Tea",price_cents:150}],
+      menu_modifiers:[{id:"m1",item_id:"d1",name:"Egg",group_name:"Filling",group_type:"single",required:true,min_selections:1,max_selections:1,price_cents:0}]
+    };
+    if(!table || !fixtures[table]) return route.abort();
+    await route.fulfill({json:fixtures[table],headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,OPTIONS"}});
+  });
+  await openHealthy(page,"/menu");
+  await page.getByRole("button",{name:/reject non-essential/i}).click();
+  const customise=page.getByRole("button",{name:"Customise Breakfast roll"});
+  await expect(customise).toBeVisible();
+  for(const width of [320,360,390,768,1024,1440]){
+    await page.setViewportSize({width,height:810});
+    await expect(customise).toBeInViewport();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  }
+  const search=page.getByRole("textbox",{name:"Search the menu"});
+  await search.fill("Tea");
+  await expect(customise).toHaveCount(0);
+  await search.fill("");
+  await customise.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog",{name:"Breakfast roll"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog",{name:"Breakfast roll"})).toHaveCount(0);
+  await page.setViewportSize({width:360,height:760});
+  await customise.click();
+  await page.getByRole("radio",{name:/egg/i}).check();
+  await page.getByRole("button",{name:/add to basket/i}).click();
+  await expect(page.getByRole("link",{name:/view basket/i})).toContainText("£4.50");
 });

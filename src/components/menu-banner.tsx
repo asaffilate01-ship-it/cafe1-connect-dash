@@ -1,3 +1,6 @@
+import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetDescription, SheetClose } from "@/components/ui/sheet";
+import { Store, ArrowUpRight } from "lucide-react";
+import { DULCIS_CAKES_URL } from "@/lib/cafe-ranges";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CAFE_RANGES, type CafeRangeId } from "@/lib/cafe-ranges";
@@ -23,111 +26,69 @@ const artwork: Partial<Record<CafeRangeId, string>> = {
   icova: "icova",
   moktl: "moktl",
 };
-export function MenuBanner({
-  selected,
-  available,
-}: {
-  selected?: CafeRangeId;
-  available: Set<CafeRangeId>;
+export function MenuBanner({selected,deals,children}:{
+  selected?:CafeRangeId; deals?:boolean; children:React.ReactNode;
 }) {
+  const current = CAFE_RANGES.find(r=>r.id===selected) ?? CAFE_RANGES[0];
+  return <section className="c1-cover">
+    <div>
+      <p className="c1-kicker">St Albans <span>✳</span> Café 1</p>
+      <h1>{deals ? "Meal deals" : current.name}</h1>
+      {children}
+    </div>
+    {selected && selected!=="classics" && artwork[selected] ?
+      <img className="c1-wordmark" src={"/brands/"+artwork[selected]+".webp"} alt="" /> :
+      <img src={food} fetchPriority="high" alt="" />}
+  </section>
+}
+
+export function Kitchens({available,selected,hasDeals,reset}:{
+  available:Set<CafeRangeId>; selected?:CafeRangeId; hasDeals:boolean; reset:()=>void;
+}) {
+  return <Sheet><SheetTrigger className="c1-tool" aria-label="Browse kitchens">
+    <Store size={19}/><span>Kitchens</span>
+  </SheetTrigger>
+  <SheetContent className="c1-panel">
+    <SheetTitle className="font-display text-3xl">Our kitchens</SheetTitle>
+    <SheetDescription>Choose a menu or mix dishes in one basket.</SheetDescription>
+    <div className="my-4 flex flex-wrap gap-2">
+      <SheetClose asChild><Link className="c1-tool" to="/menu" search={{}} onClick={reset}>All dishes</Link></SheetClose>
+      {hasDeals && <SheetClose asChild><Link className="c1-tool" to="/menu" search={{deals:true}} onClick={reset}>Meals up to £6</Link></SheetClose>}
+    </div>
+    {CAFE_RANGES.filter(r=>available.has(r.id)).map(r=>
+      <SheetClose key={r.id} asChild>
+        <Link to="/menu" search={{brand:r.id}} className="c1-kitchen" aria-current={selected===r.id?"page":undefined} onClick={reset}>
+          {artwork[r.id] && <img src={"/brands/"+artwork[r.id]+".webp"} alt="" />}
+          <span><b>{r.name}</b><small>{r.detail}</small></span>
+          <ArrowUpRight size={18}/>
+        </Link>
+      </SheetClose>)}
+    <a href={DULCIS_CAKES_URL} className="c1-kitchen" target="_blank" rel="noopener noreferrer">Dulcis Cakes ↗</a>
+  </SheetContent></Sheet>
+}
+
+export function MenuInfo({search}:{search:(term:string)=>void}) {
   const { data } = useQuery({
     queryKey: ["cafe1-popular-public"],
-    queryFn: () =>
-      callOperationsRpc<string[]>(supabase, "cafe1_public_favourites"),
-    retry: false,
-    staleTime: 3600000,
+    queryFn: () => callOperationsRpc<string[]>(supabase, "cafe1_public_favourites"),
+    retry: false, staleTime: 3600000,
   });
-  const current = CAFE_RANGES.find((b) => b.id === selected) ?? CAFE_RANGES[0];
-  return (
-    <section className="mb-4">
-      <div className="grid overflow-hidden rounded-[2rem] bg-[#302019] text-[#fff7e9] md:grid-cols-[1.3fr_1fr]">
-        <div className="self-center p-6 sm:p-9">
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-amber-200">
-            St Albans · Bricket Road
-          </p>
-          <p className="mt-3 font-display text-4xl font-bold leading-none sm:text-6xl">
-            {current.name}
-          </p>
-          <p className="mt-3">{current.detail}</p>
-          <div className="mt-4 flex flex-wrap gap-2 text-sm">
-            <Link
-              className="rounded-full bg-[#fff7e9] px-4 py-3 font-semibold text-stone-900"
-              to="/menu"
-              search={{}}
-            >
-              All food & drinks
-            </Link>
-            <Link
-              className="rounded-full border px-4 py-3"
-              to="/jury-menu"
-              search={{ code: undefined, room: undefined }}
-            >
-              Jury only
-            </Link>
-            <a className="rounded-full border px-4 py-3" href="/judges">
-              Judges’ room
-            </a>
-          </div>
-        </div>
-        <img
-          className="h-36 w-full object-cover md:h-full md:max-h-80"
-          src={food}
-          alt="Breakfast and lunch at Café 1"
-        />
-      </div>
-      <nav
-        aria-label="Explore the menu"
-        className="flex snap-x gap-3 overflow-x-auto py-3"
-      >
-        {CAFE_RANGES.filter((r) => available.has(r.id)).map((r) => (
-          <Link
-            key={r.id}
-            to="/menu"
-            search={{ brand: r.id }}
-            aria-current={r.id === selected ? "page" : undefined}
-            className="flex w-32 shrink-0 snap-start flex-col items-center justify-center rounded-2xl border bg-white p-2 text-center text-xs font-bold text-stone-900 aria-current:border-red-700"
-          >
-            {artwork[r.id] && (
-              <img
-                src={"/brands/" + artwork[r.id] + ".webp"}
-                alt=""
-                className="h-16 w-full object-contain"
-              />
-            )}
-            {r.name}
-          </Link>
-        ))}
-      </nav>
-      <details className="mb-2 rounded-xl bg-stone-100 p-3 text-sm text-stone-950">
-        <summary className="cursor-pointer font-semibold">What St Albans is searching for</summary>
-        <p className="mt-2">Curry · Coffee · Breakfast · Burgers · Matcha · Pasta</p>
-      </details>
-      {data?.length ? (
-        <p className="mb-2 text-sm">
-          <strong>Popular in St Albans over the last 30 days</strong> ·{" "}
-          {data.join(" · ")}
-        </p>
-      ) : null}
-      <details className="rounded-xl border p-3 text-sm">
-        <summary className="cursor-pointer font-semibold">
-          Loyalty rewards & allergy information
-        </summary>
-        <p className="my-2">
-          Sign in to earn points on eligible paid orders.{" "}
-          {REWARD_TIERS.map((r) => r.points + " points for " + r.label).join(
-            " · ",
-          )}
-        </p>
-        <p>
-          Ask our team about ingredients, allergens and cross-contact before
-          ordering. Missing information does not mean a dish is allergen-free.{" "}
-          <a className="underline" href="tel:+441727753228">
-            01727 753228
-          </a>
-        </p>
-      </details>
-    </section>
-  );
+  return <Sheet>
+    <SheetTrigger className="c1-text">Allergies & more</SheetTrigger>
+    <SheetContent className="c1-panel">
+      <SheetTitle className="font-display text-3xl">Allergy advice</SheetTitle>
+      <SheetDescription className="my-3">Please ask about ingredients and cross-contact before ordering. Missing information does not mean a dish is allergen-free.</SheetDescription>
+      <a className="c1-tool" href="tel:+441727753228">Call 01727 753228</a>
+      <h3>Rewards</h3>
+      <p>Sign in to earn points on eligible paid orders.</p>
+      {REWARD_TIERS.map(r=><div className="c1-kitchen" key={r.points}>{r.points} points <b>{r.label}</b></div>)}
+      {[{title:"Popular in St Albans",terms:data??[]},{title:"Local searches",terms:["Curry","Coffee","Breakfast","Burgers","Matcha","Pasta"]}].map(group=>
+        group.terms.length>0 && <div key={group.title}><h3>{group.title}</h3>
+          <div className="flex flex-wrap gap-2">{group.terms.map(term=>
+            <SheetClose key={term} className="c1-tool" onClick={()=>search(term)}>{term}</SheetClose>)}</div>
+        </div>)}
+    </SheetContent>
+  </Sheet>
 }
 export function Pairings() {
   const { items } = useCart();

@@ -1,3 +1,4 @@
+import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
 import { Leaf, X, Plus, Minus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -82,24 +83,20 @@ export function CustomiseSheet({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Customise ${item.name}`}
-    >
-      <button className="absolute inset-0" aria-label="Close" onClick={onClose} />
-      <div className="relative flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-border bg-card sm:max-h-[88dvh] sm:rounded-3xl">
+    <Dialog.Root open onOpenChange={open=>{if(!open)onClose()}}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50"/>
+        <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[88dvh] sm:rounded-3xl">
         <div className="flex items-start gap-3 border-b border-border p-4">
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-xl font-bold">{item.name}</h3>
+            <Dialog.Title className="font-display text-2xl font-bold">{item.name}</Dialog.Title>
             {item.description && (
-              <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+              <p className="mt-1 max-h-[12dvh] overflow-auto text-sm text-muted-foreground">{item.description}</p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-muted"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -125,15 +122,15 @@ export function CustomiseSheet({
                         : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {g.required ? "Required" : "Optional"}
+                    {needs ? "Required" : chosenCount ? "Selected" : "Optional"}
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">{selectionInstruction(g)}</p>
-                <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
+                <ul className="mt-2 overflow-hidden divide-y divide-border rounded-2xl border border-border">
                   {g.modifiers.map((m) => {
                     const on = !!chosen[m.id];
                     return (
-                      <li key={m.id}>
+                      <li key={m.id} className={on ? "bg-primary-soft/60" : undefined}>
                         <label className="flex cursor-pointer items-center gap-3 p-3">
                           <input
                             type={g.single ? "radio" : "checkbox"}
@@ -198,13 +195,13 @@ export function CustomiseSheet({
         </div>
 
         <div
-          className="sticky bottom-0 flex items-center gap-3 border-t border-border bg-card p-4"
+          className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-card p-4"
           style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
         >
           <div className="flex items-center gap-1 rounded-full border border-border">
             <button
               onClick={() => setQty((q) => Math.max(1, q - 1))}
-              className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"
+              className="grid h-11 w-11 place-items-center rounded-full hover:bg-muted"
               aria-label="Decrease quantity"
             >
               <Minus className="h-4 w-4" />
@@ -212,7 +209,7 @@ export function CustomiseSheet({
             <span className="w-6 text-center font-bold">{qty}</span>
             <button
               onClick={() => setQty((q) => Math.min(50, q + 1))}
-              className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted"
+              className="grid h-11 w-11 place-items-center rounded-full hover:bg-muted"
               aria-label="Increase quantity"
             >
               <Plus className="h-4 w-4" />
@@ -221,7 +218,7 @@ export function CustomiseSheet({
           <button
             onClick={add}
             aria-disabled={selectionErrors.length > 0}
-            className={`h-12 flex-1 rounded-full font-semibold shadow-brand transition ${
+            className={`min-h-12 min-w-36 flex-1 rounded-2xl px-3 py-2 text-sm font-semibold shadow-brand transition ${
               selectionErrors.length
                 ? "cursor-not-allowed bg-muted text-muted-foreground"
                 : "bg-primary text-primary-foreground hover:bg-primary-hover"
@@ -230,7 +227,8 @@ export function CustomiseSheet({
             {selectionErrors.length ? selectionErrors[0] : `Add to basket · ${money(unit * qty)}`}
           </button>
         </div>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
