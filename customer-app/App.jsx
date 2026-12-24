@@ -1,6 +1,8 @@
 import { registerRootComponent } from "expo";
 import React, { useState, useEffect } from "react";
 import {
+  useWindowDimensions,
+  ScrollView,
   View,
   Text,
   FlatList,
@@ -29,6 +31,9 @@ function Action({ label, path }) {
   );
 }
 function App() {
+  const {width}=useWindowDimensions();
+  const columns=width>=1120?3:width>=700?2:1;
+  const [range,setRange]=useState("");
   const [query, setQuery] = useState(""),
     [items, setItems] = useState([]),
     [state, setState] = useState("Loading the menu…"),
@@ -63,11 +68,14 @@ function App() {
       clearTimeout(timer);
     };
   }, [retry]);
+  const brands=[...new Map(items.map(i=>[i.range,i.brand]))];
+  const filtered=items.filter(i=>(!range||range===i.range)&&(i.name+" "+i.brand).toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <View
       style={{
         flex: 1,
         backgroundColor: "#faf6ed",
+        paddingHorizontal: 14,
         paddingTop:
           Platform.OS === "ios"
             ? 64
@@ -75,78 +83,43 @@ function App() {
       }}
     >
       <StatusBar barStyle="dark-content" />
-      <FlatList
-        contentContainerStyle={{ padding: 18, paddingBottom: 72, gap: 12 }}
-        onRefresh={() => setRetry((n) => n + 1)}
-        refreshing={state.startsWith("Loading")}
-        keyExtractor={(i) => i.id}
-        ListHeaderComponent={
-          <View style={{ gap: 14 }}>
-            <Image
-              source={{ uri: origin + "/brands/cafe.webp" }}
-              style={{ width: 84, height: 78 }}
-              resizeMode="contain"
-              accessibilityLabel="Café 1"
-            />
-            <Text style={{ fontSize: 32, fontWeight: "900", color: "#35251d" }}>
-              Café 1 Classics
-            </Text>
-            <Text>
-              St Albans · Choose dine-in, collection or delivery, now or later
-              where available. Customise and pay securely on our website.
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              <Action label="Order online" path="/menu" />
-              <Action label="Jury only" path="/jury-menu" />
-              <Action label="Judges" path="/judges" />
-            </View>
-            <TextInput
-              accessibilityLabel="Search dishes"
-              placeholder="Search dishes or brands"
-              placeholderTextColor="#645950"
-              value={query}
-              onChangeText={setQuery}
-              style={{
-                padding: 15,
-                color: "#231911",
-                backgroundColor: "white",
-                borderRadius: 16,
-              }}
-            />
-            <Text>
-              For allergies, contact the team before ordering on 01727 753228.
-            </Text>
-          </View>
-        }
-        ListEmptyComponent={<Text>{state || "No matching dishes"}</Text>}
-        data={items.filter((i) =>
-          (i.name + " " + i.brand).toLowerCase().includes(query.toLowerCase()),
-        )}
-        renderItem={({ item }) => (
-          <Pressable
-            style={{
-              backgroundColor: "white",
-              padding: 18,
-              borderRadius: 16,
-              gap: 6,
-            }}
-            accessibilityRole="link"
-            onPress={() =>
-              open("/menu?brand=" + encodeURIComponent(item.range))
-            }
-          >
-            <Text style={{ color: "#9d2018", fontWeight: "700" }}>
-              {item.brand}
-            </Text>
-            <Text style={{ fontWeight: "800", fontSize: 19, color: "#302019" }}>
-              {item.name}
-            </Text>
-            <Text style={{ color: "#544738" }}>
-              From £{(item.price / 100).toFixed(2)} · Choose options →
-            </Text>
+      <View style={{flexDirection:"row",alignItems:"center",gap:12,marginBottom:12}}>
+        <Image accessibilityLabel="Café 1" source={{uri:origin+"/brands/cafe.webp"}} resizeMode="contain" style={{width:48,height:48}}/>
+        <Text accessibilityRole="header" style={{flex:1,fontSize:24,fontWeight:"800",letterSpacing:-0.7,color:"#302019"}}>{brands.find(([key])=>key===range)?.[1]||"Café 1 Classics"}</Text>
+      </View>
+      <TextInput accessibilityLabel="Search dishes" placeholder="Find a dish or drink" placeholderTextColor="#645950" value={query}
+        clearButtonMode="while-editing" onChangeText={setQuery} style={{minHeight:48,paddingHorizontal:14,color:"#302019",backgroundColor:"white",fontSize:16,borderRadius:14,borderColor:"#e5dcd3",borderWidth:1}}/>
+      <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingVertical:10}}>
+        {[["","All dishes"],...brands].map(([key,label])=>
+          <Pressable key={key} accessibilityRole="button" accessibilityState={{selected:key===range}}
+            onPress={()=>setRange(key)} style={{justifyContent:"center",backgroundColor:key===range?"#9d2018":"white",borderRadius:22,minHeight:44,paddingHorizontal:16}}>
+            <Text style={{fontWeight:"600",color:key===range?"white":"#302019"}}>{label}</Text>
+          </Pressable>)}
+      </ScrollView></View>
+      <FlatList key={columns+"-"+range} numColumns={columns} keyboardShouldPersistTaps="handled"
+        data={filtered} keyExtractor={i=>i.id} onRefresh={()=>setRetry(n=>n+1)} refreshing={state.startsWith("Loading")}
+        contentContainerStyle={{paddingBottom:22}} columnWrapperStyle={columns>1?{gap:12}:undefined}
+        ListEmptyComponent={<View style={{padding:20,gap:12}}>
+          <Text>{state||"No matching dishes"}</Text>
+          <Pressable accessibilityRole="button" onPress={()=>{setQuery("");setRange("");setRetry(n=>n+1)}} style={{minHeight:44}}>
+            <Text style={{color:"#9d2018",fontWeight:"700"}}>{state?"Try again":"Show all dishes"}</Text>
           </Pressable>
-        )}
+        </View>}
+        renderItem={({item})=>
+          <Pressable accessibilityRole="link" accessibilityHint="Opens the dish on the Café 1 website" onPress={()=>open("/menu?dish="+encodeURIComponent(item.name))}
+            style={({pressed})=>({flex:1,backgroundColor:pressed?"#faede5":"white",padding:17,borderRadius:18,gap:7,marginBottom:10,borderWidth:1,borderColor:"#e8dfd4"})}>
+            <Text style={{color:"#745143",fontSize:13}}>{item.brand}</Text>
+            <Text style={{fontWeight:"700",fontSize:19,color:"#302019"}}>{item.name}</Text>
+            <View style={{flexDirection:"row",flexWrap:"wrap",gap:8,justifyContent:"space-between",marginTop:6}}>
+              <Text style={{color:"#302019",fontWeight:"700"}}>From £{(item.price/100).toFixed(2)}</Text>
+              <Text style={{color:"#9d2018",fontWeight:"700"}}>View dish ↗</Text>
+            </View>
+          </Pressable>}
+        ListFooterComponent={<Text style={{color:"#58493f",marginVertical:12}}>For allergy advice call 01727 753228 before ordering.</Text>}
       />
+      <View style={{paddingVertical:10,paddingBottom:Platform.OS==="ios"?32:26,flexDirection:"row",gap:6,flexWrap:"wrap",justifyContent:"center"}}>
+        <Action label="Order online" path="/menu"/><Action label="Jury" path="/jury-menu"/><Action label="Judges" path="/judges"/>
+      </View>
     </View>
   );
 }

@@ -167,7 +167,7 @@ export function SiteHeader() {
             className="relative inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:border-primary hover:text-primary"
           >
             <ShoppingBag className="h-4 w-4" />
-            Cart
+            Basket
             {count > 0 && (
               <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
                 {count}

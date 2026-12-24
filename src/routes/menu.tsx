@@ -1,6 +1,8 @@
 import {pages} from "@/lib/access-pages";
 import {publicDish} from "@/lib/public-dish";
-import { MenuBanner } from "@/components/menu-banner";
+import "@/components/menu.css";
+import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
+import { Kitchens, MenuInfo, MenuBanner } from "@/components/menu-banner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -22,8 +24,7 @@ import {
   ShoppingBag,
   X,
   Settings2,
-  ChevronLeft,
-  ChevronRight,
+  List,
   Flame,
   Snowflake,
   Tag,
@@ -33,9 +34,9 @@ import { toast } from "sonner";
 import { OrderSetupGate } from "@/components/order-setup-gate";
 import { useJurySession } from "@/lib/jury-session";
 import { describeContext, orderContext, useOrderContext } from "@/lib/order-context";
-import { hasMenuBrowsingIntent, setMenuBrowsingIntent } from "@/lib/menu-intent";
+import { setMenuBrowsingIntent } from "@/lib/menu-intent";
 import { CustomiseSheet, type Modifier } from "@/components/menu-customise";
-import { CAFE_RANGES, cafeRangeFor, rangeLabel, parseCafeRange, hasTwoPortions, isValueMealDeal, DULCIS_CAKES_URL, type CafeRangeId } from "@/lib/cafe-ranges";
+import { CAFE_RANGES, cafeRangeFor, parseCafeRange, hasTwoPortions, isValueMealDeal, type CafeRangeId } from "@/lib/cafe-ranges";
 import { formatCount, matchesMenuQuery } from "@/lib/menu-discovery";
 import { localBusinessJsonLd } from "@/lib/nap";
 import { breadcrumbJsonLd, canonicalLink, jsonLdScript, seoMeta, webPageJsonLd } from "@/lib/seo";
@@ -88,8 +89,9 @@ type PublicMenu = Awaited<ReturnType<typeof loadPublicMenu>>;
 
 export const Route = createFileRoute("/menu")({
   loader: loadPublicMenu,
-  validateSearch: (s: { juror?: unknown; brand?: unknown; deals?: unknown }): { juror?: boolean; brand?: CafeRangeId; deals?: boolean } => ({
+  validateSearch: (s: { juror?: unknown; brand?: unknown; dish?: unknown; deals?: unknown }): { juror?: boolean; brand?: CafeRangeId; dish?: string; deals?: boolean } => ({
     juror: s.juror === true || s.juror === "true" ? true : undefined,
+    dish: typeof s.dish === "string" ? s.dish.slice(0,120) : undefined,
     brand: parseCafeRange(s.brand),
     deals: s.deals === true || s.deals === "true" ? true : undefined,
   }),
@@ -112,37 +114,25 @@ export const Route = createFileRoute("/menu")({
 
 function MenuPage() {
   const initialMenu = Route.useLoaderData() as PublicMenu;
-  const { juror: jurorParam, brand, deals } = Route.useSearch();
+  const { juror: jurorParam, brand, deals, dish } = Route.useSearch();
   const navigate = useNavigate({ from: "/menu" });
   const ctx = useOrderContext();
   const [gateOpen, setGateOpen] = useState(false);
-  const [intentReady, setIntentReady] = useState(false);
-  const [browsingOnly, setBrowsingOnly] = useState(false);
   const jurySessionActive = useJurySession();
-  useEffect(() => {
-    setBrowsingOnly(hasMenuBrowsingIntent());
-    setIntentReady(true);
-  }, []);
-  useEffect(() => {
-    if (!intentReady) return;
-    if (ctx) {
-      setBrowsingOnly(false);
-      setMenuBrowsingIntent(false);
-      return;
-    }
-    if (!browsingOnly) setGateOpen(true);
-  }, [browsingOnly, ctx, intentReady]);
+  // The checkout still requires an explicit order context before payment.
+  useEffect(()=>{setMenuBrowsingIntent(!ctx)},[ctx]);
   const { data, isLoading } = useQuery<PublicMenu>({
     queryKey: ["menu"],
     queryFn: loadPublicMenu,
     initialData: initialMenu,
+    refetchOnMount: initialMenu.unavailable ? "always" : true,
     // The SSR loader has just fetched this exact menu. Treat it as fresh long
     // enough to avoid immediately repeating all three Supabase queries during
     // hydration; normal focus/refetch behaviour resumes after one minute.
     staleTime: PUBLIC_MENU_STALE_TIME_MS,
   });
 
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(dish ?? "");
   const [vegOnly, setVegOnly] = useState(false);
   const [temp, setTemp] = useState<"any" | "hot" | "cold">("any");
   const [under5, setUnder5] = useState(false);
@@ -156,19 +146,18 @@ function MenuPage() {
   const cartState = useCart();
   const cartCount = cartState.items.reduce((a, i) => a + i.qty, 0);
   const cartTotal = cartState.items.reduce((a, i) => a + i.qty * i.price_cents, 0);
-
   function browseMenuOnly() {
     // Browsing replaces any previous order setup; checkout will ask again if
     // the visitor later adds items and tries to pay.
     if (orderContext.get()) orderContext.clear();
     setMenuBrowsingIntent(true);
-    setBrowsingOnly(true);
+
     setGateOpen(false);
   }
 
   function openOrderSetup() {
     setMenuBrowsingIntent(false);
-    setBrowsingOnly(false);
+
     setGateOpen(true);
   }
 
@@ -219,17 +208,21 @@ function MenuPage() {
         return false;
       return matchesMenuQuery(i, q, i.category_id ? (categoryNames.get(i.category_id) ?? "") : "");
     });
-    const cats = data.cats.filter((c) => items.some((i) => i.category_id === c.id));
+    const rank = (name:string) => /^caf[eé] 1 classics$/i.test(name)?0:/^breakfast$/i.test(name)?1:2;
+    const cats = data.cats.filter((c) => items.some((i) => i.category_id === c.id)).sort((a,b)=>rank(a.name)-rank(b.name));
     return { cats, items, mods: data.mods };
   }, [data, q, vegOnly, temp, under5, brand, deals, excludedAllergen, dietaryTag]);
 
   const filtersOn =
     vegOnly || under5 || !!brand || !!deals || temp !== "any" || !!excludedAllergen || !!dietaryTag;
   function clearFilters() {
+    resetLocal();
+    void navigate({search: {juror:jurorParam}, resetScroll:false});
+  }
+  function resetLocal() {
     setQ("");
     setVegOnly(false);
     setUnder5(false);
-    void navigate({ search: (previous) => ({ ...previous, brand: undefined, deals: undefined }) });
     setTemp("any");
     setExcludedAllergen("");
     setDietaryTag("");
@@ -272,24 +265,26 @@ function MenuPage() {
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const pillsRef = useRef<HTMLDivElement | null>(null);
   const stickyBarRef = useRef<HTMLDivElement | null>(null);
-  const [stickyH, setStickyH] = useState(160);
-  const lockRef = useRef(0);
-  useEffect(() => {
-    const measure = () => {
-      const r = stickyBarRef.current?.getBoundingClientRect();
-      if (!r) return;
-      // Distance from viewport top to the bottom of the sticky bar, once pinned.
-      const pinnedTop = Math.min(r.top, 80);
-      setStickyH(Math.max(0, pinnedTop) + r.height + 8);
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure);
-    };
-  }, [filtered?.cats.length]);
+  const [filterOpen,setFilterOpen]=useState(false);
+  const [categoryOpen,setCategoryOpen]=useState(false);
+  const activeFilters=[vegOnly,under5,temp!=="any",excludedAllergen,dietaryTag].filter(Boolean).length;
+  const {available,hasDeals}=useMemo(()=>{
+    const names=new Map(data.cats.map(c=>[c.id,c.name]));
+    const available=new Set(data.items.map(i=>cafeRangeFor(names.get(i.category_id??"")??"",i.name)));
+    const hasDeals=data.items.some(i=>isValueMealDeal(i.price_cents,data.mods.filter(m=>m.item_id===i.id||(!m.item_id&&m.category_id===i.category_id))));
+    return {available,hasDeals};
+  },[data]);
+  const [stickyH,setStickyH]=useState(156);
+  useEffect(()=>{
+    const bar=stickyBarRef.current;
+    if(!bar)return;
+    const measure=()=>setStickyH((parseFloat(getComputedStyle(bar).top)||0)+bar.offsetHeight+8);
+    const ro=new ResizeObserver(measure);
+    ro.observe(bar); measure();
+    window.addEventListener("resize",measure);
+    return ()=>{ro.disconnect();window.removeEventListener("resize",measure)};
+  },[]);
+  
   const catIds = filtered?.cats.map((c) => c.id).join(",") ?? "";
   useEffect(() => {
     const ids = catIds ? catIds.split(",") : [];
@@ -299,7 +294,6 @@ function MenuPage() {
     // top has passed just under the sticky bar. (An IntersectionObserver ties
     // when a section header sits exactly on the boundary line.)
     const onScroll = () => {
-      if (Date.now() < lockRef.current) return; // ignore while a pill jump animates
       const line = stickyH + 8;
       let current = ids[0];
       for (const id of ids) {
@@ -323,153 +317,73 @@ function MenuPage() {
     if (!el) return;
     const target = el.offsetLeft - row.clientWidth / 2 + el.offsetWidth / 2;
     const left = Math.max(0, Math.min(target, row.scrollWidth - row.clientWidth));
-    if (Math.abs(left - row.scrollLeft) > 2) row.scrollTo({ left, behavior: "smooth" });
+    if (Math.abs(left - row.scrollLeft) > 2) row.scrollTo({ left, behavior: "instant" });
   }, [activeCat]);
 
-  // Track whether the pill row can scroll further, to show fades/arrows.
-  const [canScroll, setCanScroll] = useState({ left: false, right: false });
-  useEffect(() => {
-    const row = pillsRef.current;
-    if (!row) return;
-    const update = () => {
-      setCanScroll({
-        left: row.scrollLeft > 4,
-        right: row.scrollLeft + row.clientWidth < row.scrollWidth - 4,
-      });
-    };
-    update();
-    row.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      row.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, [catIds]);
-
-  function nudgePills(dir: 1 | -1) {
-    const row = pillsRef.current;
-    if (!row) return;
-    row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.7), behavior: "smooth" });
-  }
-
-  function scrollToCat(id: string) {
+  function jump(id:string){
     setActiveCat(id);
-    lockRef.current = Date.now() + 1200;
-
-    const jump = (behavior: ScrollBehavior) => {
-      const el = sectionRefs.current[id];
-      if (!el) return false;
-      const bar = stickyBarRef.current?.getBoundingClientRect();
-      const offset = bar ? Math.max(0, Math.min(bar.top, 80)) + bar.height + 8 : stickyH;
-      const y = Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset);
-      if (Math.abs(y - window.scrollY) < 2) return true;
-      window.scrollTo({ top: y, behavior });
-      return true;
-    };
-
-    if (!jump("smooth")) return;
-    // Images finishing loading can shift the page mid-animation: re-correct after it settles.
-    const t1 = window.setTimeout(() => jump("auto"), 450);
-    const t2 = window.setTimeout(() => {
-      jump("auto");
-      lockRef.current = 0;
-    }, 750);
-    void t1;
-    void t2;
+    setCategoryOpen(false);
+    requestAnimationFrame(()=>{
+      const node=sectionRefs.current[id];
+      if(!node)return;
+      node.focus({preventScroll:true});
+      window.scrollTo({top:node.getBoundingClientRect().top+window.scrollY-stickyH,behavior:"instant"});
+    });
   }
-
+  function resultsTop(){
+    const bar=stickyBarRef.current;
+    if(!bar)return;
+    const top=parseFloat(getComputedStyle(bar).top)||0;
+    const origin=bar.previousElementSibling?.getBoundingClientRect().bottom;
+    if(origin!==undefined && origin<top) window.scrollBy({top:origin-top,behavior:"instant"});
+  }
+  const categories=filtered?.cats.map(c=>
+    <button type="button" key={c.id} data-cat={c.id} aria-current={activeCat===c.id?"true":undefined} onClick={()=>jump(c.id)}>
+      {c.name}<small>{filtered.items.filter(i=>i.category_id===c.id).length}</small>
+    </button>);
   return (
-    <div className="min-h-screen bg-background pb-28">
+    <div className="c1-menu">
       <SiteHeader />
       <PromoBanner />
-
-      {/* Restaurant hero */}
-      <div className="bg-gradient-to-b from-primary-soft/40 to-transparent">
-        <div className="mx-auto max-w-6xl px-4 pt-4 pb-3 sm:pt-10 sm:pb-4">
-          <MenuBanner selected={brand} available={new Set((data?.items??[]).map(item=>cafeRangeFor(data?.cats.find(c=>c.id===item.category_id)?.name??"",item.name)))} />
-          <PromoCarousel />
-          <p className="text-[11px] font-medium uppercase tracking-widest text-primary sm:text-xs">
-            Cafe1 · St Albans
-          </p>
-          <h1 className="mt-0.5 font-display text-2xl font-bold sm:mt-1 sm:text-5xl">{brand?CAFE_RANGES.find(r=>r.id===brand)?.name:"Choose your food"}</h1>
-          <p className="mt-1 hidden max-w-xl text-sm text-muted-foreground sm:mt-2 sm:block">
-            Freshly made all day. Delivery, collection or dine-in.
-          </p>
-          <div className="mt-2 sm:mt-3">
-            <StoreStatus />
-          </div>
-          <button
-            type="button"
-            onClick={openOrderSetup}
-            className="mt-2 inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/20 sm:mt-3"
-          >
-            <Settings2 className="h-4 w-4" />
-            {ctx ? describeContext(ctx) : browsingOnly ? "Just browsing" : "Set up order"}
-            <span className="text-xs font-medium opacity-70">
-              {ctx ? "Change" : browsingOnly ? "Order now" : "Choose"}
-            </span>
+      <div className="c1-width">
+        <MenuBanner selected={brand} deals={deals}>
+          <button className="c1-order" onClick={openOrderSetup}>
+            {ctx?describeContext(ctx):"Order options"} <span>{ctx?"Change":"→"}</span>
           </button>
+        </MenuBanner>
+        <div className="c1-service">
+          <StoreStatus />
+          <div><Link to="/jury-menu" search={{code:undefined,room:undefined}}>Jury only</Link>
+          <a href="/judges">Judges’ room</a>
+          <MenuInfo search={term=>{clearFilters();setQ(term)}} /></div>
         </div>
+        {jurorParam && <p className="py-2"><Link to="/jury-menu" search={{ code: undefined, room: undefined }} className="font-semibold text-primary underline">Verify your Juror ID to open the Jury Only Menu</Link></p>}
       </div>
       <OrderSetupGate
         open={gateOpen}
         onClose={() => setGateOpen(false)}
         onBrowse={browseMenuOnly}
-        dismissible={!!ctx}
+        dismissible
         juryOnly={!!jurySessionActive}
       />
 
-      {/* Sticky search + category pills */}
-      <div
-        ref={stickyBarRef}
-        className="sticky top-20 z-30 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
-      >
-        <div className="mx-auto max-w-6xl px-4 py-3">
-          <div className="flex items-center gap-2 lg:max-w-md">
-            <label className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                aria-label="Search the menu"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search the menu"
-                className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-10 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-              />
-              {q && (
-                <button
-                  onClick={() => setQ("")}
-                  className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                  aria-label="Clear search"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </label>
-            {filtered && (
-              <span
-                className="hidden shrink-0 text-xs font-medium text-muted-foreground sm:inline"
-                aria-live="polite"
-              >
-                {formatCount(filtered.items.length, "match", "matches")}
-              </span>
-            )}
-          </div>
-
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-2" aria-label="Café 1 kitchens">
-            <Link to="/menu" search={{}} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${!brand && !deals ? "bg-primary text-primary-foreground" : "bg-card"}`}>All menus</Link>
-            <Link to="/menu" search={{ deals: true }} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${deals ? "bg-primary text-primary-foreground" : "bg-card"}`}>Meal deals up to £6</Link>
-            {CAFE_RANGES.map((range) => (
-              <Link key={range.id} to="/menu" search={{ brand: range.id }} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${brand === range.id ? "ring-2 ring-primary" : ""} ${range.colour}`}>{rangeLabel(range)}</Link>
-            ))}
-            <a href={DULCIS_CAKES_URL} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full border bg-card px-4 py-2 text-sm font-semibold">Dulcis Cakes ↗</a>
-          </div>
-          {jurorParam && <p className="mb-2 text-sm"><Link to="/jury-menu" search={{ code: undefined, room: undefined }} className="font-semibold text-primary underline">Verify your Juror ID to open the Jury Only Menu</Link></p>}
-
-          {/* Dietary & quick filters */}
-          <div className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <span className="hidden shrink-0 text-xs font-semibold uppercase tracking-widest text-muted-foreground lg:inline">
-              Filters
-            </span>
+      <div aria-hidden="true" />
+      <div className="c1-dock" ref={stickyBarRef}>
+        <div className="c1-width">
+          <div className="c1-tools">
+            <div className="c1-find">
+              <Search size={19}/>
+              <input aria-label="Search the menu" placeholder="Find a dish or drink" value={q}
+                onChange={e=>{resultsTop();setQ(e.target.value)}}/>
+              {q && <button aria-label="Clear search" onClick={()=>{resultsTop();setQ("")}}><X size={18}/></button>}
+            </div>
+            <Kitchens available={available} hasDeals={hasDeals} selected={brand} reset={resetLocal}/>
+            <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
+              <SheetTrigger className="c1-tool" aria-label="Filters"><Settings2 size={19}/><span>Filters</span>{activeFilters>0 && <b>{activeFilters}</b>}</SheetTrigger>
+              <SheetContent className="c1-panel">
+                <SheetTitle className="font-display text-3xl">Filters</SheetTitle>
+                <SheetDescription className="my-3">Narrow down the menu.</SheetDescription>
+                <div className="flex flex-wrap gap-2">
             <FilterChip
               active={vegOnly}
               onClick={() => setVegOnly((v) => !v)}
@@ -528,110 +442,35 @@ function MenuPage() {
                 ))}
               </select>
             )}
-            {(filtersOn || q) && (
-              <button
-                onClick={clearFilters}
-                className="ml-1 shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
-              >
-                Clear
-              </button>
-            )}
+                </div>
+                <p className="my-4 text-sm">For allergy advice, call the café before ordering on <a className="underline" href="tel:+441727753228">01727 753228</a>.</p>
+                <div className="flex flex-wrap gap-3">
+                  <SheetClose className="c1-order" onClick={resultsTop}>Show {formatCount(filtered?.items.length??0,"item")}</SheetClose>
+                  <button className="c1-text" onClick={clearFilters}>Reset all</button>
+                </div>
+              </SheetContent>
+            </Sheet>
+            <span className="c1-count" aria-live="polite">{formatCount(filtered?.items.length??0,"item")}</span>
+            {(filtersOn||q) && <button className="c1-reset" onClick={()=>{resultsTop();clearFilters()}}>Reset</button>}
           </div>
-
-          {/* Category pills (mobile/tablet — desktop uses the sidebar) */}
-          {filtered && filtered.cats.length > 0 && (
-            <div className="relative mt-3 lg:hidden">
-              <div
-                aria-hidden
-                className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-background to-transparent transition-opacity ${canScroll.left ? "opacity-100" : "opacity-0"}`}
-              />
-              <div
-                aria-hidden
-                className={`pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-background to-transparent transition-opacity ${canScroll.right ? "opacity-100" : "opacity-0"}`}
-              />
-              <button
-                type="button"
-                aria-label="Scroll categories left"
-                onClick={() => nudgePills(-1)}
-                disabled={!canScroll.left}
-                className="absolute -left-3 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-border bg-card shadow-sm transition hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-0 md:grid"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                aria-label="Scroll categories right"
-                onClick={() => nudgePills(1)}
-                disabled={!canScroll.right}
-                className="absolute -right-3 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-border bg-card shadow-sm transition hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-0 md:grid"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-              <div
-                ref={pillsRef}
-                role="tablist"
-                aria-label="Menu categories"
-                className="flex snap-x gap-2 overflow-x-auto scroll-smooth pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] md:px-1 [&::-webkit-scrollbar]:hidden"
-              >
-                {filtered.cats.map((c) => {
-                  const active = c.id === activeCat;
-                  return (
-                    <button
-                      key={c.id}
-                      data-cat={c.id}
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => scrollToCat(c.id)}
-                      className={`shrink-0 snap-start whitespace-nowrap rounded-full border-2 px-4 py-2.5 text-[15px] font-semibold transition ${
-                        active
-                          ? "border-primary bg-primary text-primary-foreground shadow-brand"
-                          : "border-border bg-card text-foreground hover:border-primary/60 hover:bg-primary-soft/40"
-                      }`}
-                    >
-                      {c.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {categories?.length ? <div className="c1-mobile-index">
+            <Sheet open={categoryOpen} onOpenChange={setCategoryOpen}>
+              <SheetTrigger aria-label="All categories"><List size={21}/></SheetTrigger>
+              <SheetContent className="c1-panel" onCloseAutoFocus={event=>{if(document.activeElement?.id.startsWith("cat-"))event.preventDefault()}}>
+                <SheetTitle className="font-display text-3xl">Categories</SheetTitle>
+                <SheetDescription>Jump to a section</SheetDescription>
+                <nav className="c1-index mt-3">{categories}</nav>
+              </SheetContent>
+            </Sheet>
+            <div ref={pillsRef} className="c1-tabs" role="navigation" aria-label="Menu categories">{categories}</div>
+          </div>:null}
         </div>
       </div>
-
-      <div className="mx-auto max-w-6xl gap-10 px-4 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
-        {/* Desktop category sidebar */}
-        <aside className="sticky top-[11.5rem] hidden max-h-[calc(100vh-13rem)] overflow-y-auto pt-8 pr-2 lg:block">
-          <p className="px-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Categories
-          </p>
-          <nav aria-label="Menu categories" className="mt-3 flex flex-col gap-1">
-            {filtered?.cats.map((c) => {
-              const active = c.id === activeCat;
-              const count = filtered.items.filter((i) => i.category_id === c.id).length;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-current={active ? "true" : undefined}
-                  onClick={() => scrollToCat(c.id)}
-                  className={`flex items-center justify-between gap-2 rounded-xl border-l-4 px-3 py-2.5 text-left text-[15px] font-semibold transition ${
-                    active
-                      ? "border-primary bg-primary-soft/50 text-primary"
-                      : "border-transparent text-foreground hover:border-primary/40 hover:bg-muted"
-                  }`}
-                >
-                  <span className="truncate">{c.name}</span>
-                  <span
-                    className={`shrink-0 text-xs font-medium ${active ? "text-primary/70" : "text-muted-foreground"}`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
+      <div className="c1-width c1-body">
+        <aside className="c1-side">
+          <p className="c1-kicker">Categories</p>
+          <nav aria-label="Menu categories" className="c1-index">{categories}</nav>
         </aside>
-
         <div className="min-w-0">
           {isLoading && (
             <div className="mt-10 grid gap-3 sm:grid-cols-2">
@@ -644,7 +483,7 @@ function MenuPage() {
             </div>
           )}
 
-          {data?.unavailable && <p role="alert" className="mt-8 rounded-2xl border border-border bg-card p-5 text-sm">The menu is temporarily unavailable. Try refreshing the page, or order at the café counter.</p>}
+          {data?.unavailable && <p role="alert" className="mt-8 rounded-2xl border border-border bg-card p-5 text-sm">The menu is temporarily unavailable. Please refresh or order at the counter.</p>}
           {filtered && filtered.cats.length === 0 && !isLoading && !data?.unavailable && (
             <div className="mt-16 rounded-2xl border border-dashed border-border p-10 text-center">
               <p className="font-display text-xl font-semibold">No matches</p>
@@ -655,7 +494,7 @@ function MenuPage() {
                 onClick={clearFilters}
                 className="mt-4 rounded-full border border-border px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary"
               >
-                Clear filters
+                Show all dishes
               </button>
             </div>
           )}
@@ -676,7 +515,7 @@ function MenuPage() {
                 ref={(el) => {
                   sectionRefs.current[cat.id] = el;
                 }}
-                className="scroll-mt-40 pt-8"
+                className="c1-section" tabIndex={-1}
               >
                 <div className="flex items-baseline justify-between gap-4">
                   <h2 className="font-display text-2xl font-bold sm:text-3xl">{cat.name}</h2>
@@ -695,7 +534,7 @@ function MenuPage() {
                         {label}
                       </p>
                     )}
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div className="c1-grid">
                       {gItems.map((i) => (
                         <ItemCard
                           key={i.id}
@@ -713,12 +552,21 @@ function MenuPage() {
               </section>
             );
           })}
-        </div>
-      </div>
 
+          <PromoCarousel />
+        </div>
+        <aside className="c1-slip">
+          <h2><ShoppingBag size={20}/> Your basket</h2>
+          {cartCount===0 ? <p>Choose something from the menu to get started.</p> :
+            <><div className="c1-lines">{cartState.items.map(line=>
+              <div key={line.id}><span>{line.qty} × {line.name}<small>{line.modifiers.map(m=>m.name).join(", ")}</small></span>
+              <b>{money(line.price_cents*line.qty)}</b></div>)}</div>
+              <Link to="/cart" className="c1-order">View basket <b>{money(cartTotal)}</b></Link></>}
+        </aside>
+      </div>
       {/* Floating basket bar */}
       {cartCount > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-center px-4 md:bottom-4">
+        <div className="c1-float fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-center px-4 md:bottom-4">
           <Link
             to="/cart"
             className="group flex w-full items-center justify-between gap-3 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-brand transition hover:bg-primary-hover"
@@ -758,7 +606,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition ${
+      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition ${
         active
           ? "border-primary bg-primary text-primary-foreground shadow-brand"
           : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
@@ -795,6 +643,8 @@ function ItemCard({
 }) {
   const cartState = useCart();
   const [open, setOpen] = useState(false);
+  const actionRef=useRef<HTMLButtonElement>(null);
+  const [failed,setFailed]=useState(false);
   const lines = cartState.items.filter((i) => i.menu_item_id === item.id);
   const qty = lines.reduce((a, i) => a + i.qty, 0);
   const hasMods = mods.length > 0;
@@ -815,36 +665,13 @@ function ItemCard({
 
   return (
     <>
-      <div className="group relative flex gap-3 overflow-hidden rounded-2xl border border-border bg-card p-3 transition hover:border-primary/40 hover:shadow-brand">
-        <button
-          type="button"
-          onClick={onFavourite}
-          aria-label={favourite ? `Remove ${item.name} from favourites` : `Save ${item.name}`}
-          aria-pressed={favourite}
-          className="absolute right-2 top-2 z-10 grid h-9 w-9 place-items-center rounded-full border border-border bg-background/90 text-muted-foreground shadow-sm backdrop-blur hover:text-primary"
-        >
-          <Heart className={`h-4 w-4 ${favourite ? "fill-primary text-primary" : ""}`} />
-        </button>
-        <button
-          type="button"
-          onClick={() => (hasMods ? setOpen(true) : quickAdd())}
-          className="min-w-0 flex-1 text-left"
-        >
-          <div className="flex items-start gap-2">
-            {item.is_veg && (
-              <span
-                className="mt-1.5 grid h-4 w-4 shrink-0 place-items-center rounded-sm border border-green-600"
-                title="Vegetarian"
-                aria-label="Vegetarian"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-green-600" />
-              </span>
-            )}
-            <p className="line-clamp-2 font-semibold">{item.name}</p>
-          </div>
-          {item.description && (
-            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
-          )}
+      <article className="c1-dish" data-selected={qty>0}>
+        <div className="c1-details">
+          {item.image_url && !failed && <img src={item.image_url} loading="lazy" alt="" onError={()=>setFailed(true)}/>}
+          <div>
+            <h3>{item.name}</h3>
+            {item.description && <p>{item.description}</p>}
+            {item.is_veg && <span className="c1-veg"><Leaf size={13}/> Vegetarian</span>}
           {Boolean(item.dietary_tags?.length || item.allergens?.length) && (
             <div className="mt-2 flex flex-wrap gap-1">
               {item.dietary_tags?.map((value) => (
@@ -865,63 +692,25 @@ function ItemCard({
               ))}
             </div>
           )}
-          <p className="mt-2 font-display text-lg font-bold text-primary">
-            {hasTwoPortions(mods) ? "From " : ""}{money(item.price_cents)}
-          </p>
-          {hasTwoPortions(mods) && <p className="text-xs font-medium text-muted-foreground">Small · Regular</p>}
-          {isValueMealDeal(item.price_cents, mods) && <p className="text-xs font-semibold text-primary">Water or squash included</p>}
-          {hasMods && (
-            <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary/80">
-              <Settings2 className="h-3 w-3" /> Customise · {formatCount(mods.length, "add-on")}
-            </p>
-          )}
-        </button>
-
-        <div className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28">
-          {item.image_url ? (
-            <img
-              src={item.image_url}
-              alt={item.name}
-              loading="lazy"
-              className="h-full w-full rounded-xl object-cover"
-            />
-          ) : (
-            <div className="grid h-full w-full place-items-center rounded-xl bg-muted text-muted-foreground">
-              <ShoppingBag className="h-6 w-6 opacity-40" />
-            </div>
-          )}
-
-          {qty === 0 ? (
-            <button
-              onClick={quickAdd}
-              className="absolute -bottom-2 -right-2 grid h-9 w-9 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-brand transition hover:bg-primary-hover"
-              aria-label={`Add ${item.name}`}
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          ) : (
-            <div className="absolute -bottom-2 -right-2 flex items-center gap-1 rounded-full border-2 border-background bg-primary px-1 py-0.5 text-primary-foreground shadow-brand">
-              <button
-                onClick={decrement}
-                className="grid h-9 w-9 place-items-center rounded-full hover:bg-primary-hover"
-                aria-label="Decrease"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="min-w-[1ch] text-center text-sm font-bold">{qty}</span>
-              <button
-                onClick={quickAdd}
-                className="grid h-9 w-9 place-items-center rounded-full hover:bg-primary-hover"
-                aria-label="Increase"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+            {hasTwoPortions(mods) && <small>Small · Regular</small>}
+            {isValueMealDeal(item.price_cents,mods) && <small>Water or squash included</small>}
+          </div>
         </div>
-      </div>
-
-      {open && <CustomiseSheet item={item} mods={mods} onClose={() => setOpen(false)} />}
+        <div className="c1-actions">
+          <strong>{hasTwoPortions(mods)?"From ":""}{money(item.price_cents)}</strong>
+          <button onClick={onFavourite} className="c1-save" aria-label={favourite?`Remove ${item.name} from favourites`:`Save ${item.name}`} aria-pressed={favourite}>
+            <Heart size={18} fill={favourite?"currentColor":"none"}/>
+          </button>
+          {qty>0 ? <div className="c1-qty">
+            <button aria-label={`Decrease ${item.name}`} onClick={decrement}><Minus size={16}/></button>
+            <b>{qty}</b>
+            <button ref={actionRef} aria-label={`Increase ${item.name}`} onClick={quickAdd}><Plus size={16}/></button>
+          </div> : <button ref={actionRef} className="c1-add" onClick={quickAdd} aria-label={`${hasMods?"Customise":"Add"} ${item.name}`}>
+            {hasMods?"Customise":"Add"} <Plus size={16}/>
+          </button>}
+        </div>
+      </article>
+      {open && <CustomiseSheet item={item} mods={mods} onClose={() => {setOpen(false);requestAnimationFrame(()=>actionRef.current?.focus({preventScroll:true}))}} />}
     </>
   );
 }
