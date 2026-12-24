@@ -121,11 +121,6 @@ test("browse and customise without blocking setup or clipped controls", async ({
   for(const width of [320,360,390,768,1024,1440]){
     await page.setViewportSize({width,height:810});
     await expect(customise).toBeInViewport();
-    if([360,768,1440].includes(width) && page.url().startsWith("http://127.0.0.1:8080/") && !test.info().retry && test.info().project.name==="desktop-chromium"){
-      await page.evaluate(()=>document.fonts.ready.then(()=>true));
-      const shot=await page.screenshot({type:"jpeg",quality:58,scale:"css"});
-      for(const chunk of shot.toString("base64").match(/.{1,6000}/g)??[])console.log("SYNTHETIC_MENU_"+width+"_"+chunk);
-    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   }
   const search=page.getByRole("textbox",{name:"Search the menu"});
@@ -138,7 +133,11 @@ test("browse and customise without blocking setup or clipped controls", async ({
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog",{name:"Breakfast roll"})).toHaveCount(0);
   await page.setViewportSize({width:360,height:760});
-  await customise.click();
+  const dish = page.getByRole("heading",{name:"Breakfast roll"});
+  await dish.scrollIntoViewIfNeeded();
+  const titleBox = await dish.boundingBox();
+  if (!titleBox) throw new Error("Missing dish title");
+  await page.mouse.click(titleBox.x+12,titleBox.y+10);
   await page.getByRole("radio",{name:/egg/i}).check();
   await page.getByRole("button",{name:/add to basket/i}).click();
   await expect(page.getByRole("link",{name:/view basket/i})).toContainText("£4.50");

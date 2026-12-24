@@ -32,7 +32,7 @@ export function MenuBanner({selected,deals,children}:{
   const current = CAFE_RANGES.find(r=>r.id===selected) ?? CAFE_RANGES[0];
   return <section className="c1-cover">
     <div>
-      <p className="c1-kicker">St Albans <span>✳</span> Café 1</p>
+      <p className="c1-kicker"><span aria-hidden="true">✳</span> St Albans</p>
       <h1>{deals ? "Meal deals" : current.name}</h1>
       {children}
     </div>

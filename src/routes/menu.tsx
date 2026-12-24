@@ -348,7 +348,7 @@ function MenuPage() {
       <div className="c1-width">
         <MenuBanner selected={brand} deals={deals}>
           <button className="c1-order" onClick={openOrderSetup}>
-            {ctx?describeContext(ctx):"Choose how to order"} <span>{ctx?"Change":"→"}</span>
+            {ctx?describeContext(ctx):"Order options"} <span>{ctx?"Change":"→"}</span>
           </button>
         </MenuBanner>
         <div className="c1-service">
@@ -643,6 +643,7 @@ function ItemCard({
 }) {
   const cartState = useCart();
   const [open, setOpen] = useState(false);
+  const actionRef=useRef<HTMLButtonElement>(null);
   const [failed,setFailed]=useState(false);
   const lines = cartState.items.filter((i) => i.menu_item_id === item.id);
   const qty = lines.reduce((a, i) => a + i.qty, 0);
@@ -703,13 +704,13 @@ function ItemCard({
           {qty>0 ? <div className="c1-qty">
             <button aria-label={`Decrease ${item.name}`} onClick={decrement}><Minus size={16}/></button>
             <b>{qty}</b>
-            <button aria-label={`Increase ${item.name}`} onClick={quickAdd}><Plus size={16}/></button>
-          </div> : <button className="c1-add" onClick={quickAdd} aria-label={`${hasMods?"Customise":"Add"} ${item.name}`}>
+            <button ref={actionRef} aria-label={`Increase ${item.name}`} onClick={quickAdd}><Plus size={16}/></button>
+          </div> : <button ref={actionRef} className="c1-add" onClick={quickAdd} aria-label={`${hasMods?"Customise":"Add"} ${item.name}`}>
             {hasMods?"Customise":"Add"} <Plus size={16}/>
           </button>}
         </div>
       </article>
-      {open && <CustomiseSheet item={item} mods={mods} onClose={() => setOpen(false)} />}
+      {open && <CustomiseSheet item={item} mods={mods} onClose={() => {setOpen(false);requestAnimationFrame(()=>actionRef.current?.focus({preventScroll:true}))}} />}
     </>
   );
 }
