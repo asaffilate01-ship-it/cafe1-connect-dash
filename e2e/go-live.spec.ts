@@ -10,17 +10,15 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://e2e.invalid/**", (route) => route.abort());
 });
 
-test("homepage exposes the public ordering entry point and confirmed address", async ({ page }) => {
+test("homepage stays under renovation and the preview retains ordering and address", async ({ page }) => {
   await openHealthy(page, "/");
 
   await expect(page).toHaveTitle(/Caf[eé]/i);
   await expect(page).toHaveTitle(/St Albans/i);
-  if (Date.now() < Date.parse("2027-01-04T09:00:00Z")) {
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("under renovation");
-    await expect(page.locator("time")).toHaveAttribute("datetime", "2027-01-04T09:00:00Z");
-    await expect(page.getByRole("link", { name: /order now/i })).toHaveCount(0);
-    await openHealthy(page, "/january");
-  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Our site is under renovation.");
+  await expect(page.locator("main time")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /order now/i })).toHaveCount(0);
+  await openHealthy(page, "/january");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("One Café 1");
   await expect(page.getByRole("link", { name: "All stories" })).toHaveAttribute("href", "/blog");
   await expect(page.getByRole("link", { name: "Judges’ tabs" })).toHaveCount(0);
@@ -34,9 +32,11 @@ test("homepage exposes the public ordering entry point and confirmed address", a
 
 test("menu and empty basket remain usable without a signed-in session", async ({ page }) => {
   await openHealthy(page, "/menu");
-  await expect(page.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose your food", level: 1 })).toBeVisible();
   await expect(page.getByRole("textbox", { name: /search/i })).toBeVisible();
 
+  await openHealthy(page, "/menu?brand=classics");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Café 1 Classics");
   await openHealthy(page, "/cart");
   await expect(page.getByRole("heading", { name: /your basket/i, level: 1 })).toBeVisible();
   await expect(page.getByText(/basket is empty/i)).toBeVisible();
