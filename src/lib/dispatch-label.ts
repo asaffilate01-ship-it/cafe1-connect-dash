@@ -1,4 +1,5 @@
 export type Dispatch = {
+  address_line1?: string | null;
   source: string | null;
   pos_terminal: string | null;
   court_location?: string | null;
@@ -14,6 +15,7 @@ export function dispatchLabel(t: Dispatch) {
     if (/crown|^CC\b/i.test(room)) return "Jury CC";
     return "Jury side";
   }
+  if (/magistrates.{0,3} court/i.test(t.address_line1 ?? "")) return "MC";
   if (/^(MAG|MC|Magistrates)\b/i.test(venue)) return "MC";
   if (/^CC\b/i.test(venue)) return "CC";
   const labels: Record<string, string> = {

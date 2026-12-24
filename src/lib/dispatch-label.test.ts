@@ -72,10 +72,35 @@ it("retains all proposed options without republishing the special", () => {
     winterMenu.find((i) => i.name === "Curry box")?.groups.map((g) => g.n),
   ).toEqual(["Choose your curry", "Choose your base", "Add a drink"]);
 });
-import {pages} from "./access-pages";
-it("includes the oldest records and fails closed on a missing page",async()=>{
- const data=Array.from({length:1014},(_,i)=>i)
- const r=await pages(async(a,b)=>({data:data.slice(a,b+1),error:null}))
- expect(r.data).toEqual(data)
- expect((await pages(async(a,b)=>a?{data:null,error:{message:"offline"}}:{data:data.slice(a,b+1),error:null})).data).toBeNull()
-})
+import { pages } from "./access-pages";
+it("includes the oldest records and fails closed on a missing page", async () => {
+  const data = Array.from({ length: 1014 }, (_, i) => i);
+  const r = await pages(async (a, b) => ({
+    data: data.slice(a, b + 1),
+    error: null,
+  }));
+  expect(r.data).toEqual(data);
+  expect(
+    (
+      await pages(async (a, b) =>
+        a
+          ? { data: null, error: { message: "offline" } }
+          : { data: data.slice(a, b + 1), error: null },
+      )
+    ).data,
+  ).toBeNull();
+});
+import { pickupTime, publicCourier } from "./dispatch-time";
+it("keeps scheduled pickup near service and off internal court routes", () => {
+  const now = Date.parse("2027-01-05T09:00:00Z");
+  expect(
+    pickupTime("scheduled", "2027-01-05T13:00:00Z", 15, 45, now)?.toISOString(),
+  ).toBe("2027-01-05T12:30:00.000Z");
+  expect(pickupTime("asap", null, 15, 45, now)?.toISOString()).toBe(
+    "2027-01-05T09:15:00.000Z",
+  );
+  expect(pickupTime("scheduled", null, 15, 45, now)).toBeNull();
+  expect(publicCourier("web", true)).toBe(false);
+  expect(publicCourier("web", false)).toBe(true);
+  expect(publicCourier("deliveroo", false)).toBe(false);
+});

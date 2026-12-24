@@ -1,7 +1,7 @@
 /**
- * Books an Uber Direct courier for delivery orders that fall outside our own
- * driver's half-mile radius. Server only.
+ * Books Uber Direct for eligible public delivery orders only.
  */
+import { pickupTime, publicCourier } from "./dispatch-time";
 import { NAP } from "./nap";
 import type { UberAddress } from "./uber-direct.server";
 import {
@@ -34,17 +34,19 @@ const PICKUP_ADDRESS: UberAddress = {
 export async function dispatchUberForOrder(
   orderId: string,
 ): Promise<DispatchResult> {
-  const { uberDirectConfigured, createDelivery } =
-    await import("./uber-direct.server");
+  const { uberDirectConfigured, createDelivery } = await import(
+    "./uber-direct.server"
+  );
   if (!uberDirectConfigured())
     return { ok: false, reason: "Uber Direct is not configured" };
 
-  const { supabaseAdmin } =
-    await import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } = await import(
+    "@/integrations/supabase/client.server"
+  );
   const { data: order } = await supabaseAdmin
     .from("orders")
     .select(
-      "id, order_number, type, source, jury_room, court_location, staff_member_id, voucher_cents, pos_terminal, status, payment_status, customer_name, customer_phone, address_line1, address_line2, city, postcode, company_name, delivery_notes, total_cents, courier_provider, courier_external_id, courier_status",
+      "id, order_number, site_id, schedule_mode, scheduled_for, account_id, updated_at, type, source, jury_room, court_location, staff_member_id, voucher_cents, pos_terminal, status, payment_status, customer_name, customer_phone, address_line1, address_line2, city, postcode, company_name, delivery_notes, total_cents, courier_provider, courier_external_id, courier_status",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -62,13 +64,40 @@ export async function dispatchUberForOrder(
   const { data: settings } = await supabaseAdmin
     .from("business_settings")
     .select(
-      "delivery_origin_postcode, delivery_radius_m, uber_direct_enabled, uber_direct_max_radius_m, uber_direct_test_mode, prep_minutes",
+      "delivery_origin_postcode, delivery_radius_m, uber_direct_enabled, uber_direct_max_radius_m, uber_direct_test_mode, prep_minutes, delivery_minutes",
     )
-    .limit(1)
+    .eq("site_id", order.site_id)
     .maybeSingle();
   if (!settings?.uber_direct_enabled)
     return { ok: false, reason: "Uber fulfilment is switched off" };
 
+  if (
+    !publicCourier(
+      order.source,
+      Boolean(
+        order.account_id ||
+          /magistrates.{0,3} court|crown court/i.test(
+            order.address_line1 ?? "",
+          ),
+      ),
+    ) ||
+    order.payment_status !== "paid"
+  )
+    return {
+      ok: false,
+      reason: "Use staff handover for internal or unsettled orders",
+    };
+  const pickupReadyAt = pickupTime(
+    order.schedule_mode,
+    order.scheduled_for,
+    settings.prep_minutes ?? 15,
+    settings.delivery_minutes ?? 45,
+  );
+  if (!pickupReadyAt)
+    return {
+      ok: false,
+      reason: "Check the scheduled delivery time before dispatch",
+    };
   const { geocodePostcode, distanceMeters } = await import("./delivery.server");
   const [origin, dest] = await Promise.all([
     geocodePostcode(settings.delivery_origin_postcode),
@@ -81,9 +110,7 @@ export async function dispatchUberForOrder(
       retryable: true,
     };
   const distance = Math.round(distanceMeters(origin, dest));
-  const ownRadius = Math.min(settings.delivery_radius_m ?? 805, 805);
-  if (distance <= ownRadius)
-    return { ok: false, reason: "Inside our own delivery radius" };
+
   if (distance > (settings.uber_direct_max_radius_m ?? 8000)) {
     return { ok: false, reason: "Beyond the Uber delivery limit" };
   }
@@ -132,7 +159,9 @@ export async function dispatchUberForOrder(
     .is("courier_provider", null)
     .is("courier_external_id", null)
     .is("courier_status", null)
-    .in("payment_status", ["paid", "on_account"])
+    .eq("payment_status", "paid")
+    .eq("updated_at", order.updated_at)
+    .is("account_id", null)
     .in("status", [...ELIGIBLE_COURIER_ORDER_STATES])
     .select("id")
     .maybeSingle();
@@ -174,9 +203,7 @@ export async function dispatchUberForOrder(
         price: i.unit_price_cents,
       })),
       totalCents: order.total_cents,
-      pickupReadyAt: new Date(
-        Date.now() + (settings.prep_minutes ?? 15) * 60_000,
-      ),
+      pickupReadyAt,
       testMode: settings.uber_direct_test_mode ?? true,
     });
 

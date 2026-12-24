@@ -47,7 +47,7 @@ async function catalogue() {
       const category = i.category_id && names.get(i.category_id);
       if (!category) return [];
       const range = cafeRangeFor(category, i.name);
-      if (range === "classics") return [];
+      if (range === "classics" || (range==="taconelle" && process.env.MEALDECK_STA_TACONELLE!=="true")) return [];
       return [
         {
           id: i.id,

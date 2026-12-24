@@ -103,23 +103,23 @@ export async function checkDeliveryArea(
       ok: false,
       reason:
         "Delivery availability is temporarily unavailable. Please choose Pickup or try again shortly.",
-      radius_m: radius,
+      radius_m: settings.uber_direct_enabled ? (settings.uber_direct_max_radius_m ?? 8000) : radius,
       ...partners,
     };
   }
   const d = Math.round(distanceMeters(origin, dest));
   const uberMax = settings.uber_direct_max_radius_m ?? 8000;
-  if (d > radius && settings.uber_direct_enabled && d <= uberMax) {
-    // Our own driver covers the half mile; Uber Direct covers the rest.
+  if (settings.uber_direct_enabled && d <= uberMax) {
+    // Public web orders use the configured courier across its service area.
     return { ok: true, distance_m: d, radius_m: uberMax, fulfilled_by: "uber_direct", ...partners };
   }
-  if (d > radius) {
+  if (d > radius || settings.uber_direct_enabled) {
     const miles = (d / 1609.34).toFixed(2);
     return {
       ok: false,
-      reason: `Sorry, you're outside our delivery area — we only deliver within half a mile of ${settings.delivery_origin_postcode} (you're about ${miles} mi away). Please switch to Pickup or Dine-in instead.`,
+      reason: `Sorry, you're outside our delivery area — we deliver within ${settings.uber_direct_enabled ? (uberMax / 1609.34).toFixed(2) + " miles" : "half a mile"} of ${settings.delivery_origin_postcode} (you're about ${miles} mi away). Please switch to Pickup or Dine-in instead.`,
       distance_m: d,
-      radius_m: radius,
+      radius_m: settings.uber_direct_enabled ? (settings.uber_direct_max_radius_m ?? 8000) : radius,
       ...partners,
     };
   }
