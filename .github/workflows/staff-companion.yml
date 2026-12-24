@@ -19,6 +19,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: companion/package-lock.json
+      - name: Compare generated dependency lock
+        run: |
+          mkdir "$RUNNER_TEMP/rootcheck"
+          cp ../package*.json "$RUNNER_TEMP/rootcheck/"
+          cd "$RUNNER_TEMP/rootcheck"
+          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+          diff -u "$GITHUB_WORKSPACE/package-lock.json" package-lock.json || test $? -eq 1
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
