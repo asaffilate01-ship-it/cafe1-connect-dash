@@ -121,6 +121,11 @@ test("browse and customise without blocking setup or clipped controls", async ({
   for(const width of [320,360,390,768,1024,1440]){
     await page.setViewportSize({width,height:810});
     await expect(customise).toBeInViewport();
+    if([360,768,1440].includes(width) && page.url().startsWith("http://127.0.0.1:8080/") && !test.info().retry && test.info().project.name==="desktop-chromium"){
+      await page.evaluate(()=>document.fonts.ready.then(()=>true));
+      const shot=await page.screenshot({type:"jpeg",quality:58,scale:"css"});
+      for(const chunk of shot.toString("base64").match(/.{1,6000}/g)??[])console.log("SYNTHETIC_MENU_"+width+"_"+chunk);
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   }
   const search=page.getByRole("textbox",{name:"Search the menu"});
