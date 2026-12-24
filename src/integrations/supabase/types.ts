@@ -72,6 +72,7 @@ export type Database = {
           created_at: string
           credit_limit_cents: number | null
           id: string
+          judicial_until: string | null
           name: string
           notes: string | null
           updated_at: string
@@ -86,6 +87,7 @@ export type Database = {
           created_at?: string
           credit_limit_cents?: number | null
           id?: string
+          judicial_until?: string | null
           name: string
           notes?: string | null
           updated_at?: string
@@ -99,6 +101,7 @@ export type Database = {
           created_at?: string
           credit_limit_cents?: number | null
           id?: string
+          judicial_until?: string | null
           name?: string
           notes?: string | null
           updated_at?: string
