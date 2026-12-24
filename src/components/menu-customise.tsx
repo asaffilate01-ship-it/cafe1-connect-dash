@@ -1,3 +1,4 @@
+import type { CafeRangeId } from "@/lib/cafe-ranges";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
 import { Leaf, X, Plus, Minus, ShieldCheck } from "lucide-react";
@@ -7,6 +8,7 @@ import { money } from "@/lib/format";
 import { groupModifierOptions, selectionInstruction, toggleModifierSelection, validateModifierSelection, type ModifierRule } from "@/lib/modifier-rules";
 
 type CustomiseItem = {
+  kitchen?: CafeRangeId;
   id: string;
   name: string;
   description: string | null;
@@ -70,6 +72,7 @@ export function CustomiseSheet({
     }
     cart.add(
       {
+        kitchen: item.kitchen,
         menu_item_id: item.id,
         name: item.name,
         base_price_cents: item.price_cents,

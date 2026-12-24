@@ -106,7 +106,7 @@ function App() {
           </Pressable>
         </View>}
         renderItem={({item})=>
-          <Pressable accessibilityRole="link" accessibilityHint="Opens the dish on the Café 1 website" onPress={()=>open("/menu?dish="+encodeURIComponent(item.name))}
+          <Pressable accessibilityRole="link" accessibilityHint="Opens the dish on the Café 1 website" onPress={()=>open("/menu?brand="+encodeURIComponent(item.range)+"&dish="+encodeURIComponent(item.name))}
             style={({pressed})=>({flex:1,backgroundColor:pressed?"#faede5":"white",padding:17,borderRadius:18,gap:7,marginBottom:10,borderWidth:1,borderColor:"#e8dfd4"})}>
             <Text style={{color:"#745143",fontSize:13}}>{item.brand}</Text>
             <Text style={{fontWeight:"700",fontSize:19,color:"#302019"}}>{item.name}</Text>
@@ -115,10 +115,10 @@ function App() {
               <Text style={{color:"#9d2018",fontWeight:"700"}}>View dish ↗</Text>
             </View>
           </Pressable>}
-        ListFooterComponent={<Text style={{color:"#58493f",marginVertical:12}}>For allergy advice call 01727 753228 before ordering.</Text>}
+        ListFooterComponent={<Text style={{color:"#58493f",marginVertical:12}}>Mix brands in one online basket. For allergy advice call 01727 753228 before ordering.</Text>}
       />
       <View style={{paddingVertical:10,paddingBottom:Platform.OS==="ios"?32:26,flexDirection:"row",gap:6,flexWrap:"wrap",justifyContent:"center"}}>
-        <Action label="Order online" path="/menu"/><Action label="Jury" path="/jury-menu"/><Action label="Judges" path="/judges"/>
+        <Action label="Basket" path="/cart"/><Action label="Jury" path="/jury-menu"/><Action label="Judges" path="/judges"/>
       </View>
     </View>
   );

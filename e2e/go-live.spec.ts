@@ -106,7 +106,7 @@ test("browse and customise without blocking setup or clipped controls", async ({
   await page.route("https://e2e.invalid/**", async route=>{
     const table=new URL(route.request().url()).pathname.split("/").pop();
     const fixtures:Record<string,unknown[]> = {
-      menu_categories:[{id:"c1",name:"Breakfast"},{id:"c2",name:"Tea and coffee"}],
+      menu_categories:[{id:"c1",name:"Breakfast"},{id:"c2",name:"Hot Drinks"}],
       menu_items:[{id:"d1",category_id:"c1",name:"Breakfast roll",price_cents:450,description:"Freshly cooked with your choice of filling",needs_cooking:true},
         {id:"d2",category_id:"c2",name:"Tea",price_cents:150}],
       menu_modifiers:[{id:"m1",item_id:"d1",name:"Egg",group_name:"Filling",group_type:"single",required:true,min_selections:1,max_selections:1,price_cents:0}]
@@ -140,5 +140,35 @@ test("browse and customise without blocking setup or clipped controls", async ({
   await page.mouse.click(titleBox.x+12,titleBox.y+10);
   await page.getByRole("radio",{name:/egg/i}).check();
   await page.getByRole("button",{name:/add to basket/i}).click();
-  await expect(page.getByRole("link",{name:/view basket/i})).toContainText("£4.50");
+  const basket = page.getByRole("link",{name:/view basket/i});
+  await expect(basket).toContainText("£4.50");
+  const brands = page.getByRole("navigation",{name:"Choose a brand"});
+  await brands.getByRole("link",{name:/Icova/}).click();
+  await expect(page.getByRole("heading",{level:1})).toHaveText("Icova");
+  await expect(dish).toHaveCount(0);
+  await page.getByRole("button",{name:"Add Tea"}).click();
+  await expect(basket).toContainText("£6.00");
+  await brands.getByRole("link",{name:/Café 1 Classics/}).click();
+  await expect(dish).toBeVisible();
+  await expect(basket).toContainText("2 brands");
+  await basket.click();
+  await expect(page.getByRole("heading",{name:"Your basket"})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Icova",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Café 1 Classics",exact:true})).toBeVisible();
+  await expect(page.getByText("Egg",{exact:true})).toBeVisible();
+  await expect(page.getByText("£6.00",{exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Checkout",exact:true})).toHaveCount(1);
+  await page.getByRole("button",{name:"Remove Tea from basket"}).click();
+  await expect(page.getByRole("heading",{name:"Icova",exact:true})).toHaveCount(0);
+  const another=page.getByRole("navigation",{name:"More brands"}).getByRole("link",{name:"Icova"});
+  await expect(another).toHaveAttribute("href",/brand=icova/);
+  await expect(page.getByText("Egg",{exact:true})).toBeVisible();
+  await page.setViewportSize({width:1440,height:900});
+  await another.click();
+  await page.getByRole("button",{name:"Add Tea"}).click();
+  const summary=page.getByRole("complementary").filter({hasText:"Your basket"});
+  await expect(summary).toContainText("Icova");
+  await expect(summary).toContainText("Café 1 Classics");
+  await expect(summary.getByRole("link",{name:/View basket/i})).toContainText("£6.00");
 });

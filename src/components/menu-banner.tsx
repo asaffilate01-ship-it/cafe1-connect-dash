@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetDescription, SheetClose } from "@/components/ui/sheet";
 import { Store, ArrowUpRight } from "lucide-react";
 import { DULCIS_CAKES_URL } from "@/lib/cafe-ranges";
@@ -5,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CAFE_RANGES, type CafeRangeId } from "@/lib/cafe-ranges";
 import { money } from "@/lib/format";
-import { cart, useCart } from "@/lib/cart";
+import { basketGroups, cart, useCart } from "@/lib/cart";
 import { supabase } from "@/integrations/supabase/client";
 import { callOperationsRpc } from "@/lib/ops-rpc";
 import { validateModifierSelection } from "@/lib/modifier-rules";
@@ -26,13 +27,36 @@ const artwork: Partial<Record<CafeRangeId, string>> = {
   icova: "icova",
   moktl: "moktl",
 };
+export function BrandRail({available,selected,reset,deals}:{
+  available:Set<CafeRangeId>;selected?:CafeRangeId;reset:()=>void;deals?:boolean
+}) {
+  const rail=useRef<HTMLElement>(null);
+  const groups=basketGroups(useCart().items);
+  useEffect(()=>{
+    const el=rail.current;
+    const active=el?.querySelector<HTMLElement>('[data-chosen="true"]');
+    if(el && active)el.scrollLeft=active.offsetLeft-(el.clientWidth-active.offsetWidth)/2;
+  },[selected,deals,available]);
+  return <nav className="c1-brands" aria-label="Choose a brand" ref={rail}>
+    <Link to="/menu" search={{}} data-chosen={!selected&&!deals} onClick={reset}>All dishes</Link>
+    {CAFE_RANGES.filter(r=>available.has(r.id)).map(r=>{
+      const count=groups.find(g=>g.id===r.id)?.count;
+      return <Link key={r.id} to="/menu" search={{brand:r.id}} data-chosen={selected===r.id} onClick={reset}>
+        {artwork[r.id] && <img src={"/brands/"+artwork[r.id]+".webp"} alt="" width={42} height={36}/>}
+        {r.name}
+        {count && <b aria-label={count+" in basket"}>{count}</b>}
+      </Link>
+    })}
+  </nav>
+}
+
 export function MenuBanner({selected,deals,children}:{
   selected?:CafeRangeId; deals?:boolean; children:React.ReactNode;
 }) {
   const current = CAFE_RANGES.find(r=>r.id===selected) ?? CAFE_RANGES[0];
   return <section className="c1-cover">
     <div>
-      <p className="c1-kicker"><span aria-hidden="true">✳</span> St Albans</p>
+      <p className="c1-kicker"><span aria-hidden="true">✳</span> One basket · All brands</p>
       <h1>{deals ? "Meal deals" : current.name}</h1>
       {children}
     </div>
@@ -50,7 +74,7 @@ export function Kitchens({available,selected,hasDeals,reset}:{
   </SheetTrigger>
   <SheetContent className="c1-panel">
     <SheetTitle className="font-display text-3xl">Our kitchens</SheetTitle>
-    <SheetDescription>Choose a menu or mix dishes in one basket.</SheetDescription>
+    <SheetDescription>Mix dishes from any brand and check out together.</SheetDescription>
     <div className="my-4 flex flex-wrap gap-2">
       <SheetClose asChild><Link className="c1-tool" to="/menu" search={{}} onClick={reset}>All dishes</Link></SheetClose>
       {hasDeals && <SheetClose asChild><Link className="c1-tool" to="/menu" search={{deals:true}} onClick={reset}>Meals up to £6</Link></SheetClose>}

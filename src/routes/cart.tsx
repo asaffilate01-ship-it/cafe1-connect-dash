@@ -1,8 +1,13 @@
+import { supabase } from "@/integrations/supabase/client";
+import { publicDish } from "@/lib/public-dish";
+import { useQuery } from "@tanstack/react-query";
+import { CAFE_RANGES,cafeRangeFor } from "@/lib/cafe-ranges";
+import { useJurySession } from "@/lib/jury-session";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTab } from "@/lib/tab";
 import { useEffect, useRef } from "react";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
-import { cart, useCart } from "@/lib/cart";
+import { basketGroups, cart, useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { Minus, Plus, Trash2 } from "lucide-react";
 
@@ -31,6 +36,28 @@ export const Route = createFileRoute("/cart")({
 function CartPage() {
   const c = useCart();
   const session = useTab();
+  const groups=basketGroups(c.items);
+  const jury=useJurySession();
+  const canMix=!session&&!jury&&groups.length>0&&groups.every(g=>g.id);
+  const {data:brands}=useQuery({
+    queryKey:["basket-available-brands"],
+    enabled:canMix,
+    retry:false,
+    staleTime:60000,
+    queryFn:async()=>{
+      const [cats,products]=await Promise.all([
+        supabase.from("menu_categories").select("id,name").eq("active",true),
+        supabase.from("menu_items").select("name,category_id").eq("active",true).eq("juror_menu",false)
+      ]);
+      if(cats.error||products.error)return [];
+      const names=new Map(cats.data.map(c=>[c.id,c.name]));
+      return [...new Set(products.data.flatMap(i=>{
+        const name=publicDish(i.name);
+        const category=i.category_id && names.get(i.category_id);
+        return name && category ? [cafeRangeFor(category,name)] : [];
+      }))];
+    }
+  });
   const menu = session?.judicial ? "/judges" : "/menu";
   const navigate = useNavigate();
   const hadItems = useRef(false);
@@ -46,7 +73,7 @@ function CartPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <div className="mx-auto max-w-3xl px-4 py-12">
+      <div className="mx-auto max-w-3xl px-4 pt-7 pb-32">
         <h1 className="font-display text-4xl font-bold">Your basket</h1>
         {session?.judicial && (
           <p className="mt-3 font-semibold">
@@ -65,10 +92,15 @@ function CartPage() {
           </div>
         ) : (
           <>
-            <ul className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card">
-              {c.items.map((i) => (
-                <li key={i.id} className="flex items-center gap-4 p-4">
-                  <div className="flex-1">
+            {groups.map(group=><section key={group.id??"legacy"} className="mt-5 rounded-2xl border border-border bg-card">
+              {group.id && <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-primary-soft px-4 py-3">
+                <h2 className="font-display text-xl font-bold">{group.name}</h2>
+                <strong>{money(group.subtotal)}</strong>
+              </div>}
+              <ul className="divide-y divide-border">
+              {group.lines.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
+                  <div className="w-full min-w-0 break-words sm:flex-1">
                     <p className="font-semibold">{i.name}</p>
                     {i.modifiers?.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1 text-xs text-primary">
@@ -114,7 +146,7 @@ function CartPage() {
                       <Plus className="h-4 w-4" />
                     </button>
                   </div>
-                  <p className="w-20 text-right font-semibold">
+                  <p className="ml-auto text-right font-semibold">
                     {money(i.price_cents * i.qty)}
                   </p>
                   <button
@@ -127,7 +159,18 @@ function CartPage() {
                   </button>
                 </li>
               ))}
-            </ul>
+              </ul>
+            </section>)}
+            {canMix && <div className="mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-xl font-semibold">Add from another brand</h2>
+                <Link className="inline-flex min-h-11 items-center font-semibold text-primary" to="/menu" search={{}}>All menus →</Link>
+              </div>
+              <nav className="flex gap-2 overflow-x-auto pb-2" aria-label="More brands">
+                {CAFE_RANGES.filter(r=>brands?.includes(r.id)&&!groups.some(g=>g.id===r.id)).map(r=>
+                  <Link key={r.id} to="/menu" search={{brand:r.id}} className="inline-flex min-h-11 shrink-0 items-center rounded-xl border bg-card px-4 text-sm font-semibold hover:border-primary">{r.name}</Link>)}
+              </nav>
+            </div>}
             <div className="mt-6 flex items-center justify-between rounded-2xl border border-border bg-card p-5">
               <span className="text-muted-foreground">Subtotal</span>
               <span className="font-display text-2xl font-bold">
