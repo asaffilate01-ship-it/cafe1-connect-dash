@@ -105,6 +105,208 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_devices: {
+        Row: {
+          approved: boolean
+          consent_at: string
+          created_at: string
+          id: string
+          label: string
+          last_seen_at: string | null
+          site_id: string
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved?: boolean
+          consent_at?: string
+          created_at?: string
+          id: string
+          label: string
+          last_seen_at?: string | null
+          site_id: string
+          staff_id: string
+        }
+        Update: {
+          approved?: boolean
+          consent_at?: string
+          created_at?: string
+          id?: string
+          label?: string
+          last_seen_at?: string | null
+          site_id?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_devices_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_rates: {
+        Row: {
+          effective_from: string
+          hourly_cents: number
+          site_id: string
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          effective_from: string
+          hourly_cents: number
+          site_id: string
+          staff_id: string
+        }
+        Update: {
+          effective_from?: string
+          hourly_cents?: number
+          site_id?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_rates_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_samples: {
+        Row: {
+          accuracy_metres: number
+          boundary_version: string
+          captured_at: string
+          classification: string
+          device_id: string
+          id: string
+          outcome: string
+          received_at: string
+          site_id: string
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accuracy_metres: number
+          boundary_version: string
+          captured_at: string
+          classification: string
+          device_id: string
+          id: string
+          outcome: string
+          received_at?: string
+          site_id: string
+          staff_id: string
+        }
+        Update: {
+          accuracy_metres?: number
+          boundary_version?: string
+          captured_at?: string
+          classification?: string
+          device_id?: string
+          id?: string
+          outcome?: string
+          received_at?: string
+          site_id?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_samples_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_devices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_samples_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_sites: {
+        Row: {
+          boundary: NonNullable<Json>
+          buffer_metres: number
+          enabled: boolean
+          site_id: string
+          updated_at: string
+          verified_note: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          boundary: NonNullable<Json>
+          buffer_metres?: number
+          enabled?: boolean
+          site_id: string
+          updated_at?: string
+          verified_note: string
+          version?: string
+        }
+        Update: {
+          boundary?: NonNullable<Json>
+          buffer_metres?: number
+          enabled?: boolean
+          site_id?: string
+          updated_at?: string
+          verified_note?: string
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_sites_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: true
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_state: {
+        Row: {
+          candidate: string | null
+          candidate_at: string | null
+          last_at: string | null
+          site_id: string
+          staff_id: string
+          version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          candidate?: string | null
+          candidate_at?: string | null
+          last_at?: string | null
+          site_id: string
+          staff_id: string
+          version?: string | null
+        }
+        Update: {
+          candidate?: string | null
+          candidate_at?: string | null
+          last_at?: string | null
+          site_id?: string
+          staff_id?: string
+          version?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_state_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_events: {
         Row: {
           action: string
@@ -2353,6 +2555,7 @@ export type Database = {
         Row: {
           approved_at: string | null
           approved_by: string | null
+          approved_pay_cents: number | null
           break_minutes: number
           clocked_in_at: string
           clocked_out_at: string | null
@@ -2366,6 +2569,7 @@ export type Database = {
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
+          approved_pay_cents?: number | null
           break_minutes?: number
           clocked_in_at?: string
           clocked_out_at?: string | null
@@ -2378,6 +2582,7 @@ export type Database = {
         Update: {
           approved_at?: string | null
           approved_by?: string | null
+          approved_pay_cents?: number | null
           break_minutes?: number
           clocked_in_at?: string
           clocked_out_at?: string | null
@@ -3349,6 +3554,14 @@ export type Database = {
         Args: { _admin_only?: boolean }
         Returns: string
       }
+      cafe1_attendance: {
+        Args: { _action: string; _data?: Json }
+        Returns: Json
+      }
+      cafe1_attendance_distance: {
+        Args: { _boundary: Json; _lat: number; _lng: number }
+        Returns: number
+      }
       cafe1_cancel_tab_order: {
         Args: { _order_id: string; _reason: string }
         Returns: {
@@ -3558,6 +3771,7 @@ export type Database = {
         }
         Returns: Json
       }
+      cafe1_court_today: { Args: Record<PropertyKey, never>; Returns: string }
       cafe1_create_juror_challenge: {
         Args: { _room: string; _token_hash: string }
         Returns: Json
@@ -3587,6 +3801,10 @@ export type Database = {
         Returns: Json
       }
       cafe1_inventory_dashboard: { Args: { _site_id: string }; Returns: Json }
+      cafe1_is_juror_daily_participant: {
+        Args: { _date: string; _holder_id: string }
+        Returns: boolean
+      }
       cafe1_is_landlord: { Args: { _user_id: string }; Returns: boolean }
       cafe1_issue_juror_batch: {
         Args: {
@@ -3599,6 +3817,20 @@ export type Database = {
           code: string
           pin: string
           valid_from: string
+          valid_until: string
+        }[]
+      }
+      cafe1_juror_daily_status_by_id: {
+        Args: { _code: string }
+        Returns: {
+          allocated_cents: number
+          for_date: string
+          held_cents: number
+          juror_code: string
+          opted_in_today: boolean
+          remaining_cents: number
+          status: string
+          used_cents: number
           valid_until: string
         }[]
       }
@@ -3616,9 +3848,23 @@ export type Database = {
         }
         Returns: Json
       }
+      cafe1_mealdeck_reconciliation: {
+        Args: { _from: string; _site: string; _to: string }
+        Returns: Json
+      }
       cafe1_operations_dashboard: {
         Args: { _business_date: string; _site_id: string }
         Returns: Json
+      }
+      cafe1_queue_hubrise: {
+        Args: {
+          _at: string
+          _event: string
+          _kind: string
+          _location: string
+          _order: string
+        }
+        Returns: undefined
       }
       cafe1_quick_add_account: {
         Args: { _name: string }
@@ -3735,6 +3981,7 @@ export type Database = {
         Args: { _site_id: string }
         Returns: number
       }
+      cafe1_reserve_chat: { Args: { _hash: string }; Returns: boolean }
       cafe1_reset_juror_pin: {
         Args: { _holder_id: string; _reason: string }
         Returns: Json
@@ -3743,6 +3990,10 @@ export type Database = {
       cafe1_reveal_tenant_key: {
         Args: { _rotate?: boolean; _tenant_id: string }
         Returns: string
+      }
+      cafe1_review_marketplace: {
+        Args: { _event: string; _location: string; _summary: Json }
+        Returns: undefined
       }
       cafe1_save_expense: {
         Args: { _payload: Json; _site_id: string }
@@ -3867,6 +4118,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      cafe1_setup: { Args: { _actor: string; _spec: Json }; Returns: Json }
       cafe1_staff_dashboard: {
         Args: { _from: string; _site_id: string; _to: string }
         Returns: Json

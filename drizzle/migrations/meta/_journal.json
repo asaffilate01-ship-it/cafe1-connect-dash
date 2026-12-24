@@ -15,6 +15,55 @@
       "when": 1794486802626,
       "tag": "0001_tighten_menu_public_read_and_menu_images_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798133816294,
+      "tag": "0002_staff_attendance_companion",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798133825853,
+      "tag": "0003_staff_attendance_completion",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798133832381,
+      "tag": "0004_staff_attendance_site_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798133840753,
+      "tag": "0005_juror_daily_use_and_weekly_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798133849206,
+      "tag": "0006_marketplace_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798133857722,
+      "tag": "0007_service_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798133866518,
+      "tag": "0008_st_albans_operations",
+      "breakpoints": true
     }
   ]
 }
