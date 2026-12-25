@@ -1,3 +1,4 @@
+import { DishPrint } from "@/components/dish-print";
 import { loadPublicMenu, type PublicMenu } from "@/lib/public-menu";
 import "@/components/menu.css";
 import { CafePrint } from "@/components/cafe-print";
@@ -633,6 +634,7 @@ function FilterChip({
 }
 
 type MenuItem = {
+  sourceCategory: string;
   kitchen: CafeRangeId;
   id: string;
   name: string;
@@ -667,7 +669,6 @@ function ItemCard({
   const cartState = useCart();
   const [open, setOpen] = useState(false);
   const actionRef=useRef<HTMLButtonElement>(null);
-  const [failed,setFailed]=useState(false);
   const lines = cartState.items.filter((i) => i.menu_item_id === item.id);
   const qty = lines.reduce((a, i) => a + i.qty, 0);
   const hasMods = mods.length > 0;
@@ -710,7 +711,7 @@ function ItemCard({
     <>
       <article className="c1-dish" data-selected={qty>0}>
         <div className="c1-details">
-          {item.image_url && !failed && <img src={item.image_url} loading="lazy" alt="" onError={()=>setFailed(true)}/>}
+          <DishPrint category={item.sourceCategory} name={item.name} photo={item.image_url}/>
           <div>
             <h3>{item.name}</h3>
             {item.description && <p>{item.description}</p>}

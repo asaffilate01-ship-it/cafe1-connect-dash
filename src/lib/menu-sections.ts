@@ -78,7 +78,7 @@ export function sectionFor(category: string, name: string): Section {
   const dish = c + " " + normal(name);
   if (/\b(noodles?|pad thai|ramen|udon|chow mein)\b/.test(dish))
     return "noodles";
-  if (/\b(pasta|lasagn[ae]|penne|fusilli|spaghetti|macaroni)\b/.test(dish))
+  if (/\b(mac cheese|mac and cheese|macaroni cheese|pasta|lasagn[ae]|penne|fusilli|spaghetti|macaroni)\b/.test(dish))
     return "pasta";
   if (/\b(curry|curries|biryani|daal|dal)\b/.test(dish)) return "curry";
   if (/\bsamosas?\b/.test(dish)) return "sides";

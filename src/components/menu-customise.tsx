@@ -1,16 +1,18 @@
+import { DishPrint } from "@/components/dish-print";
 import { mealSteps, stepFor, mealCombos } from "@/lib/meal-steps";
 import { type CafeRangeId } from "@/lib/cafe-ranges";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState, useRef } from "react";
 import "./counter-extras.css";
 import { CafePrint } from "./cafe-print";
-import { Leaf, X, Plus, Minus, ShieldCheck, PackageOpen, Utensils } from "lucide-react";
+import { Leaf, X, Plus, Minus, ShieldCheck, Utensils } from "lucide-react";
 import { toast } from "sonner";
 import { cart, type CartItem, type CartModifier } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { groupModifierOptions, selectionInstruction, toggleModifierSelection, validateModifierSelection, type ModifierRule } from "@/lib/modifier-rules";
 
 type CustomiseItem = {
+  sourceCategory?: string;
   kitchen?: CafeRangeId;
   allergens?: string[] | null;
   id: string;
@@ -51,7 +53,7 @@ export function CustomiseSheet({
   const [saved, setSaved] = useState(false);
 
   const groups = useMemo(() => groupModifierOptions(mods), [mods]);
-  const steps = mealSteps(groups);
+  const steps = mealSteps(groups, item.name);
   const meal = item.kitchen && groups.find(g=>mealCombos(g));
   const sides = meal ? mealCombos(meal) : undefined;
   const [side,setSide] = useState(()=>sides?.find(s=>s.drinks.some(d=>chosen[d.option.id]))?.name);
@@ -144,7 +146,9 @@ export function CustomiseSheet({
           <div className="min-w-0 flex-1">
 
             {preview && <p className="text-xs font-bold uppercase text-primary">Private preview · Allergen review pending</p>}
-            <Dialog.Title className="break-words font-display text-2xl font-bold">{item.name}</Dialog.Title>
+            <Dialog.Title className="flex items-center gap-2 break-words font-display text-2xl font-bold">
+              <DishPrint variant="small" category={item.sourceCategory} name={item.name}/><span className="min-w-0">{item.name}</span>
+            </Dialog.Title>
             {!preview && <p aria-live="polite" className="mt-1 text-sm font-medium">
               {money(item.price_cents)} base · {selectionErrors.length ? "Choose required options for total" : money(unit)+" each"}
             </p>}
@@ -210,7 +214,7 @@ export function CustomiseSheet({
                       if(old) pick(g,old,false);
                       setSide(s.price===0?undefined:s.name);
                     }}>
-                    {s.name==="Chips"?<CafePrint section="sides"/>:s.name==="Crisps"?<PackageOpen size={24} aria-hidden/>:<Utensils size={24} aria-hidden/>}
+                    {s.name==="Chips"?<CafePrint section="sides"/>:s.name==="Crisps"?<DishPrint variant="tab" name="Crisps"/>:<Utensils size={24} aria-hidden/>}
                     <b>{s.name}</b><span>{s.price?"+"+money(s.price):"No extra"}</span>
                   </button>)}
               </div>
@@ -265,6 +269,7 @@ export function CustomiseSheet({
                             }}
                             className="h-5 w-5 accent-[var(--color-primary,red)]"
                           />
+                          {stepFor(g.name)==="Side" && <DishPrint variant="tab" name={m.name}/>}
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5 font-medium">
                               {m.name}

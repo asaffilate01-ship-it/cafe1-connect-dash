@@ -1,3 +1,7 @@
+import { DishPrint } from "@/components/dish-print";
+import { sectionFor } from "@/lib/menu-sections";
+import { suggestions } from "@/lib/basket-suggestions";
+import { mealSteps, stepFor } from "@/lib/meal-steps";
 import { CourtHandover } from "@/components/court-handover";
 import { JUROR_APPROVED_ROOMS } from "@/lib/juror";
 import { londonDay } from "@/lib/judicial";
@@ -391,6 +395,7 @@ function Till() {
 
   const [cats, setCats] = useState<Cat[]>([]);
   const [catalogue, setItems] = useState<Item[]>([]);
+  const [menuReady,setMenuReady] = useState(false);
   const [modifiers, setModifiers] = useState<Modifier[]>([]);
   const [catId, setCatId] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -511,6 +516,7 @@ function Till() {
           .order("sort_order"),
       ]);
       if (!active) return;
+      setMenuReady(!!c && !!m);
       setCats((c ?? []) as Cat[]);
       setItems((i ?? []).filter((item) => item.active && item.site_id==="cafe1000-0000-4000-8000-000000000001") as Item[]);
       setModifiers((m ?? []) as Modifier[]);
@@ -573,6 +579,15 @@ function Till() {
     void loadReaders();
   }, [loadReaders]);
 
+  const categoryLabels = useMemo(() => new Map(cats.map(c => [c.id, c.name])), [cats]);
+  const extras=useMemo(()=>{
+    if (!menuReady || !online || !lines.length || courtSale || side!=="public" || manualDiscount || pay || payOpen || tabOpen || busy || locked) return [];
+    const products=items.flatMap(item=>{
+      const category=categoryLabels.get(item.category_id ?? "");
+      return category?[{...item,section:sectionFor(category,item.name)}]:[];
+    });
+    return suggestions(lines.map(l=>({id:l.id,selected:l.modifier_ids})),products,modifiers);
+  },[menuReady,online,lines,courtSale,side,manualDiscount,pay,payOpen,tabOpen,busy,locked,items,categoryLabels,modifiers]);
   const visible = useMemo(() => {
     // Staff scan the grid by name, so keep every list A–Z on every till.
     const byName = (a: Item, b: Item) =>
@@ -1268,7 +1283,7 @@ function Till() {
                       : "bg-white text-slate-700 hover:bg-slate-100"
                   }`}
                 >
-                  <span className="truncate">{category.name}</span>
+                  <span className="min-w-0 text-left"><DishPrint variant="tab" category={category.name}/>{category.name}</span>
                   <span
                     className={`grid h-7 min-w-7 place-items-center rounded-full px-2 text-xs ${
                       active ? "bg-white/20" : "bg-slate-100 text-slate-500"
@@ -1315,7 +1330,7 @@ function Till() {
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
               }`}
             >
-              {c.name}
+              <DishPrint variant="tab" category={c.name}/>{c.name}
             </button>
           ))}
         </nav>
@@ -1397,9 +1412,9 @@ function Till() {
                   <button
                     key={c.id}
                     onClick={() => setCatId(c.id)}
-                    className={`h-9 shrink-0 snap-start rounded-full px-3 text-[11px] font-bold uppercase tracking-wide transition active:scale-95 ${catId === c.id ? "bg-slate-900 text-white shadow-lg shadow-slate-300" : "border border-slate-200 bg-white text-slate-700"}`}
+                    className={`min-h-11 shrink-0 snap-start rounded-full px-3 text-[11px] font-bold uppercase tracking-wide transition active:scale-95 ${catId === c.id ? "bg-slate-900 text-white shadow-lg shadow-slate-300" : "border border-slate-200 bg-white text-slate-700"}`}
                   >
-                    {c.name}
+                    <DishPrint variant="tab" category={c.name}/>{c.name}
                   </button>
                 ))}
               </div>
@@ -1424,23 +1439,7 @@ function Till() {
                     onClick={() => add(i)}
                     className="flex h-full w-full flex-col text-left transition active:scale-[0.97]"
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                      {i.image_url ? (
-                        <>
-                          <img
-                            src={i.image_url}
-                            alt={i.name}
-                            loading="lazy"
-                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                          />
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-neutral-950/70 to-transparent" />
-                        </>
-                      ) : (
-                        <div className="grid h-full w-full place-items-center bg-[radial-gradient(80%_80%_at_50%_20%,rgba(255,255,255,0.06),transparent)] text-slate-300">
-                          <UtensilsCrossed className="h-5 w-5 sm:h-6 sm:w-6" />
-                        </div>
-                      )}
-                    </div>
+                    <DishPrint variant="tile" category={categoryLabels.get(i.category_id ?? "")} name={i.name} photo={i.image_url}/>
                     <div className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-between gap-1 p-2 sm:min-h-[56px]">
                       <span className="line-clamp-2 min-h-[2.2em] text-[11px] font-bold leading-[1.15] min-[390px]:text-xs">
                         {i.name}
@@ -1688,6 +1687,16 @@ function Till() {
                 </li>
               )}
             </ul>
+            {extras.length>0 && <section className="mt-3 border-t pt-2" aria-label="Optional extras">
+              <h3 className="mb-1 text-xs font-bold text-slate-600">Optional extras</h3>
+              <div className="flex gap-2 overflow-x-auto">
+                {extras.map(({item,price,custom})=><button type="button" key={item.id} onClick={()=>setCustomize(item)}
+                  className="flex min-h-12 max-w-44 shrink-0 items-center rounded-lg border bg-white px-2 text-left text-xs text-slate-800">
+                  <DishPrint variant="tab" category={categoryLabels.get(item.category_id??"")} name={item.name}/>
+                  <span>{item.name}<strong className="block">{custom?"From ":""}+{money(price)}</strong></span>
+                </button>)}
+              </div>
+            </section>}
           </div>
 
           {/* Phones/tablets get a bottom sheet so the note field stays above the keyboard. */}
@@ -3120,6 +3129,8 @@ function ItemCustomizeModal({
   const [qty, setQty] = useState(1);
   const chosen = modifiers.filter((modifier) => selected.includes(modifier.id));
   const groups = useMemo(() => groupModifierOptions(modifiers), [modifiers]);
+  const recipe = mealSteps(groups, item.name);
+  const ordered = [...recipe, ...groups.filter(group => !recipe.includes(group))];
   const selectionErrors = useMemo(
     () => validateModifierSelection(modifiers, selected),
     [modifiers, selected],
@@ -3131,12 +3142,12 @@ function ItemCustomizeModal({
   return (
     <Modal title={`Customise ${item.name}`} onClose={onClose}>
       <div className="space-y-5">
-        {groups.map((group) => (
+        {ordered.map((group, index) => (
           <section key={group.name}>
             <div className="mb-2 flex items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-white/70">
-                  {group.name}
+                  {index < recipe.length && (index + 1) + " · "}{group.name}
                 </p>
                 <p className="text-xs text-white/45">{selectionInstruction(group)}</p>
               </div>
@@ -3152,6 +3163,7 @@ function ItemCustomizeModal({
                 return (
                   <button
                     key={modifier.id}
+                    aria-pressed={active}
                     onClick={() => {
                       const result = active
                         ? { selected: new Set(selected.filter((id) => id !== modifier.id)) }
@@ -3163,6 +3175,7 @@ function ItemCustomizeModal({
                   >
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span>
+                        {stepFor(group.name)==="Side" && <DishPrint variant="tab" name={modifier.name}/> }
                         {active ? "✓ " : ""}
                         {modifier.name}
                       </span>

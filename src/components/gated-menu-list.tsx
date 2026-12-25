@@ -1,3 +1,4 @@
+import { DishPrint } from "@/components/dish-print";
 import { useServerFn } from "@tanstack/react-start";
 import { useJurySession } from "@/lib/jury-session";
 import { readJuryMenu } from "@/lib/vouchers.functions";
@@ -154,14 +155,7 @@ export function GatedMenuList({
                     key={item.id}
                     className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4"
                   >
-                    {item.image_url ? (
-                      <img
-                        src={item.image_url}
-                        alt={item.name}
-                        loading="lazy"
-                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
-                      />
-                    ) : null}
+                    <DishPrint name={item.name} category={section.cat.name} photo={item.image_url} variant="small"/>
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 font-semibold">
                         {item.name}
