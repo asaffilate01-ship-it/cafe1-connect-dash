@@ -1,0 +1,23 @@
+name: Café 1 simulator checks
+on:
+  push:
+    branches: [codex/cafe1-device-checks-76]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Android emulator support
+        run: |
+          test -e /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -version
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check iPhone simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
