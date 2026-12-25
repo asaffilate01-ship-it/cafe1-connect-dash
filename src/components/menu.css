@@ -50,8 +50,7 @@
 .c1-side,.c1-slip{position:sticky;top:calc(var(--head) + 154px);max-height:calc(100dvh - var(--head) - 184px);overflow:auto;scrollbar-width:thin}
 .c1-side{padding-right:8px}
 .c1-side p{padding:8px 12px 14px}
-.c1-index button,
-.c1-index button{width:100%;border-radius:12px;padding:8px 12px}
+.c1-index button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;min-height:44px;border-radius:12px;padding:8px 12px}
 .c1-index button:hover{background:oklch(0.9435 0.0099 87.5)}
 .c1-index small{font-size:12px;color:var(--quiet)}
 .c1-index button[aria-current]{background:oklch(0.9155 0.0286 48.4);color:oklch(0.4348 0.1505 29.9);font-weight:750}
@@ -91,12 +90,12 @@
 .c1-dish{display:flex;flex-direction:column;background:white;border:1px solid var(--line);border-radius:18px;padding:17px;gap:14px;transition:border-color .18s,box-shadow .18s}
 .c1-dish[data-selected=true]{border-color:oklch(0.5591 0.1311 31.1)}
 .c1-dish:focus-within,.c1-dish:hover{border-color:oklch(0.7157 0.0705 46.3);box-shadow:0 6px 22px oklch(0.2626 0.0554 75.1 / 0.039)}
-.c1-details{flex:1;display:flex;align-items:flex-start;gap:14px}
+.c1-details{min-width:0;flex:1;display:flex;align-items:flex-start;gap:14px}
 .c1-details img{width:clamp(80px,7.4vw,116px);aspect-ratio:1;object-fit:cover;border-radius:13px;flex-shrink:0}
 .c1-details h3{font-size:18px;font-weight:720;line-height:1.25;letter-spacing:-.025em}
 .c1-details p{margin:6px 0 0;color:var(--quiet);font-size:14px;line-height:1.45}
 .c1-veg{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:oklch(0.4405 0.0926 152.8);margin-top:6px}
-.c1-actions{gap:4px;flex-wrap:wrap}
+.c1-actions{gap:4px;flex-wrap:wrap;margin-top:auto}
  .c1-details>div{min-width:0}
  .c1-dish{container-type:inline-size}
  @container(max-width:270px){.c1-add{padding-inline:10px;gap:5px}.c1-actions strong{font-size:15px}.c1-details{gap:10px}.c1-details img{width:68px}}
@@ -115,10 +114,6 @@
 @media(max-width:1023px){
  .c1-side{display:none}.c1-body{display:block;padding-top:20px}
  .c1-mobile-index{display:flex;align-items:center}
-
-
-
-
  .c1-mobile-index>button{margin-right:8px}
  .c1-cover>div{width:65%}
  .c1-cover img{width:36%}
@@ -164,8 +159,19 @@
 .c1-dish:has(.c1-add:focus-visible){outline:3px solid oklch(0.4979 0.0799 200.6);outline-offset:2px}
 @media(min-width:700px){
  .c1-grid>.c1-dish:only-child{flex-direction:row;align-items:center}
- .c1-grid>.c1-dish:only-child .c1-actions{max-width:49%;justify-content:flex-end}
+ .c1-grid>.c1-dish:only-child .c1-actions{margin-top:0;max-width:49%;justify-content:flex-end}
  .c1-grid>.c1-dish:only-child strong{margin-right:10px}
 }
 @media(max-width:359px){.c1-tools .c1-tool:first-of-type{min-width:48px}.c1-tools input::placeholder{font-size:14px}}
 @media(min-width:1024px) and (max-width:1160px){.c1-menu>header nav{gap:10px;font-size:13px}}
+
+/* Leave the search field usable beside the brand and filter controls. */
+@media(max-width:480px){
+ .c1-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ .c1-tools .c1-reset{grid-column:1/-1;justify-self:start;min-height:36px}
+ .c1-find input{width:100%}
+}
+@media(max-height:540px){
+ .c1-dock{position:relative;top:auto}
+ .c1-menu .c1-float{bottom:calc(4.2rem + env(safe-area-inset-bottom))}
+}

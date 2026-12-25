@@ -1,0 +1,30 @@
+appId: uk.co.cafe1stalbans.customer
+---
+- launchApp
+- extendedWaitUntil:
+    visible: ".*Breakfast roll.*"
+    timeout: 60000
+- tapOn: ".*Breakfast roll.*"
+- tapOn:
+    text: ".*without an account.*"
+    optional: true
+- tapOn:
+    text: ".*No thanks.*"
+    optional: true
+- tapOn:
+    text: "Continue"
+    optional: true
+- extendedWaitUntil:
+    visible: ".*Contains Wheat, Milk.*"
+    timeout: 60000
+- tapOn: ".*Egg.*"
+- tapOn: ".*Add to basket.*5.00.*"
+- tapOn:
+    text: ".*Reject non-essential.*"
+    optional: true
+- tapOn: ".*View basket.*"
+- extendedWaitUntil:
+    visible: ".*Your basket.*"
+    timeout: 30000
+- assertVisible: ".*Breakfast roll.*"
+- assertVisible: ".*Egg.*"
