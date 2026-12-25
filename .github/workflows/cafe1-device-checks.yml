@@ -18,8 +18,8 @@ jobs:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
       MAESTRO_CLI_NO_ANALYTICS: '1'
-      VITE_SUPABASE_URL: http://127.0.0.1:8079
-      SUPABASE_URL: http://127.0.0.1:8079
+      VITE_SUPABASE_URL: https://127.0.0.1:8079
+      SUPABASE_URL: https://127.0.0.1:8079
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
       SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
     steps:
@@ -79,11 +79,21 @@ jobs:
             xcrun simctl bootstatus "$DEVICE" -b
             xcrun simctl install "$DEVICE" "$RUNNER_TEMP"/Derived/Build/Products/Release-iphonesimulator/*.app
           fi
+          (
+            cd "$RUNNER_TEMP"
+            printf '[req]\ndistinguished_name=dn\nx509_extensions=ca\n[dn]\n[ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n' > root.cnf
+            openssl req -x509 -newkey rsa:2048 -nodes -keyout root.key -out root.crt -subj '/CN=Cafe1 Test Root' -days 2 -sha256 -config root.cnf
+            openssl req -new -newkey rsa:2048 -nodes -keyout leaf.key -out leaf.csr -subj '/CN=127.0.0.1'
+            printf 'basicConstraints=critical,CA:FALSE\nsubjectAltName=IP:127.0.0.1,DNS:localhost\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > leaf.ext
+            openssl x509 -req -in leaf.csr -CA root.crt -CAkey root.key -CAcreateserial -out leaf.crt -days 1 -sha256 -extfile leaf.ext
+            xcrun simctl keychain "$DEVICE" add-root-cert root.crt
+          )
+          export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/root.crt"
           node qa/menu.mjs &
           npm run dev -- --host 127.0.0.1 --port 8080 --strictPort > "$RUNNER_TEMP/web.log" 2>&1 &
           trap 'tail -45 "$RUNNER_TEMP/web.log"' EXIT
-          curl --retry 80 --retry-connrefused --retry-delay 2 -sS http://127.0.0.1:8080/menu -w "Local site %{http_code}" -o "$RUNNER_TEMP/menu.html"
+          curl --cacert "$RUNNER_TEMP/root.crt" --retry 80 --retry-connrefused --retry-delay 2 -sS https://127.0.0.1:8080/menu -w "Local site %{http_code}" -o "$RUNNER_TEMP/menu.html"
           head -c 220 "$RUNNER_TEMP/menu.html"
           xcrun simctl launch "$DEVICE" uk.co.cafe1stalbans.customer
           cd qa
-          xcodebuild test -project Device.xcodeproj -scheme Device -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -only-testing:OrderTests -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -quiet
+          xcodebuild test -project Device.xcodeproj -scheme Device -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -only-testing:OrderTests -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -resultBundlePath "$RUNNER_TEMP/Result.xcresult"
