@@ -132,6 +132,7 @@ test("dish link selects the right duplicate, requires choices and preserves the 
   ).toHaveCount(0);
   await drink.getByRole("button", { name: /Add to basket.*£1.50/ }).click();
   await expect(page).toHaveURL(/\/menu\?category=drinks$/);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await page.getByRole("button", { name: /reject non-essential/i }).click();
 
   await page.goto(path + "&dish=Tea&price=1");

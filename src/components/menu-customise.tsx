@@ -127,12 +127,15 @@ export function CustomiseSheet({
     <Dialog.Root open onOpenChange={open=>{if(!open)onClose()}}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50"/>
-        <Dialog.Content aria-modal="true" className="fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[88dvh] sm:rounded-3xl">
-        <div className="flex items-start gap-3 border-b border-border p-4">
+        <Dialog.Content aria-modal="true" className="cafe-choices fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[88dvh] sm:rounded-3xl">
+        <div className="flex items-start gap-3 border-b border-border bg-[oklch(.957_.048_85)] p-4 text-[oklch(.255_.039_179)]">
           <div className="min-w-0 flex-1">
 
             {preview && <p className="text-xs font-bold uppercase text-primary">Private preview · Allergen review pending</p>}
             <Dialog.Title className="break-words font-display text-2xl font-bold">{item.name}</Dialog.Title>
+            {!preview && <p aria-live="polite" className="mt-1 text-sm font-medium">
+              {money(item.price_cents)} base · {selectionErrors.length ? "Choose required options for total" : money(unit)+" each"}
+            </p>}
             {item.description && (
               <p className="mt-1 max-h-[12dvh] overflow-auto text-sm text-muted-foreground">{item.description}</p>
             )}

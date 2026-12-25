@@ -1,5 +1,7 @@
 import { loadPublicMenu, type PublicMenu } from "@/lib/public-menu";
 import "@/components/menu.css";
+import { CafePrint } from "@/components/cafe-print";
+import { menuBudget, startingPrice } from "@/lib/menu-budget";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
 import { MenuInfo, MenuBanner } from "@/components/menu-banner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -22,6 +24,8 @@ import {
   ShoppingBag,
   X,
   Settings2,
+  Rows3,
+  LayoutGrid,
   List,
   Flame,
   Snowflake,
@@ -120,6 +124,9 @@ function MenuPage() {
   const data = checkingDish || checkFailed ? emptyMenu : menu;
 
   const [q, setQ] = useState(dish ?? "");
+  const [compact, setCompact] = useState(false);
+  const [savedOnly,setSavedOnly] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [vegOnly, setVegOnly] = useState(false);
   const [temp, setTemp] = useState<"any" | "hot" | "cold">("any");
   const [under5, setUnder5] = useState(false);
@@ -151,6 +158,7 @@ function MenuPage() {
 
   useEffect(() => {
     if (!user) {
+      setSavedOnly(false);
       setFavourites(new Set());
       return;
     }
@@ -172,6 +180,25 @@ function MenuPage() {
     };
   }, [data]);
 
+  const budget = useMemo(()=>menuBudget(q),[q]);
+  const offerings = useMemo(()=>{
+    const byDish = new Map<string,PublicMenu["mods"]>();
+    const byCategory = new Map<string,PublicMenu["mods"]>();
+    for (const mod of data.mods) {
+      const key = mod.item_id ?? mod.category_id;
+      if(!key) continue;
+      const bucket = mod.item_id ? byDish : byCategory;
+      const rows = bucket.get(key) ?? [];
+      rows.push(mod);
+      bucket.set(key, rows);
+    }
+    const order = new Map(data.mods.map((m,index)=>[m.id,index]));
+    return new Map(data.items.map(item=>{
+      const mods = [...(byDish.get(item.id)??[]), ...(byCategory.get(item.category_id??"")??[])]
+        .sort((a,b)=>(order.get(a.id)??0)-(order.get(b.id)??0));
+      return [item.id,{ mods, price:startingPrice(item.price_cents,mods), deal:isValueMealDeal(item.price_cents,mods) }] as const;
+    }));
+  },[data]);
   const filtered = useMemo(() => {
     if (!data) return null;
 
@@ -180,10 +207,13 @@ function MenuPage() {
       if (i.juror_menu) return false;
 
 
-      if (deals && !isValueMealDeal(i.price_cents, data.mods.filter((m) => m.item_id === i.id || (!m.item_id && m.category_id === i.category_id)))) return false;
+      const offer = offerings.get(i.id);
+      if (!offer || (deals && !offer.deal)) return false;
+      if (savedOnly && !favourites.has(i.id)) return false;
+      if (budget.limit !== undefined && (offer.price===null || offer.price>budget.limit)) return false;
       if (temp === "hot" && !i.needs_cooking) return false;
       if (temp === "cold" && i.needs_cooking) return false;
-      if (under5 && i.price_cents >= 500) return false;
+      if (under5 && (offer.price===null || offer.price >= 500)) return false;
       if (
         excludedAllergen &&
         (!i.allergens?.length || i.allergens.some((value) => value.toLowerCase() === excludedAllergen.toLowerCase()))
@@ -194,12 +224,12 @@ function MenuPage() {
         !(i.dietary_tags ?? []).some((value) => value.toLowerCase() === dietaryTag.toLowerCase())
       )
         return false;
-      return matchesMenuQuery(i, q, sections[i.section]+" "+i.sourceCategory);
+      return matchesMenuQuery(i, budget.text, sections[i.section]+" "+i.sourceCategory);
     });
     const items = selected ? matches.filter(i => i.section === selected) : matches;
     const cats = availableSections(items).map(id=>({id,name:sections[id]}));
-    return { cats, items, mods: data.mods, otherMatches: matches.length - items.length };
-  }, [data, q, vegOnly, temp, under5, selected, deals, excludedAllergen, dietaryTag]);
+    return { cats, items, otherMatches: matches.length - items.length };
+  }, [data, offerings, budget, savedOnly, favourites, vegOnly, temp, under5, selected, deals, excludedAllergen, dietaryTag]);
 
   const linkedItem = linked ? filtered?.items.find(item => item.id === dishId && (!brand || item.kitchen === brand)) : undefined;
 
@@ -207,8 +237,6 @@ function MenuPage() {
     return navigate({ search: { category:category ?? linkedItem?.section, deals, juror: jurorParam }, replace: true, resetScroll: false });
   }
 
-  const filtersOn =
-    vegOnly || under5 || !!selected || !!deals || temp !== "any" || !!excludedAllergen || !!dietaryTag;
   function clearFilters() {
     resetLocal();
     void navigate({search: {juror:jurorParam}, replace: linked, resetScroll:false});
@@ -216,6 +244,7 @@ function MenuPage() {
   function resetLocal() {
     setQ("");
     setAdded(undefined);
+    setSavedOnly(false);
     setVegOnly(false);
     setUnder5(false);
     setTemp("any");
@@ -260,9 +289,9 @@ function MenuPage() {
   const railRef = useRef<HTMLElement | null>(null);
   const [filterOpen,setFilterOpen]=useState(false);
   const [categoryOpen,setCategoryOpen]=useState(false);
-  const activeFilters=[vegOnly,under5,temp!=="any",excludedAllergen,dietaryTag].filter(Boolean).length;
+  const activeFilters=[savedOnly,vegOnly,under5,temp!=="any",excludedAllergen,dietaryTag].filter(Boolean).length;
   const available = useMemo(() => availableSections(data.items), [data]);
-  const hasDeals = useMemo(()=>data.items.some(i=>isValueMealDeal(i.price_cents,data.mods.filter(m=>m.item_id===i.id||(!m.item_id&&m.category_id===i.category_id)))),[data]);
+  const hasDeals = [...offerings.values()].some(o=>o.deal);
   useEffect(()=>{
     const rail=railRef.current;
     const current=rail?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -292,7 +321,7 @@ function MenuPage() {
     </Link>)}
   </>;
   return (
-    <div className="c1-menu">
+    <div className="c1-menu" data-compact={compact}>
       <SiteHeader menuBasket={cartCount > 0 && (
         <Link to="/cart" className="c1-header-basket xl:hidden">
           <span className="c1-header-count">{cartCount}</span>
@@ -302,7 +331,7 @@ function MenuPage() {
       )} />
       <PromoBanner />
       <div className="c1-width">
-        <MenuBanner title={deals ? "Meal deals" : selected ? sections[selected] : "Café 1 menu"}>
+        <MenuBanner section={selected} title={deals ? "Meal deals" : selected ? sections[selected] : "Café 1 menu"}>
           <button className="c1-order" onClick={openOrderSetup}>
             {ctx?describeContext(ctx):"Order options"} <span>{ctx?"Change":"→"}</span>
           </button>
@@ -311,7 +340,10 @@ function MenuPage() {
           <StoreStatus />
           <div><Link to="/jury-menu" search={{code:undefined,room:undefined}}>Jury only</Link>
           <a href="/judges">Judges’ room</a>
-          <MenuInfo search={term=>{clearFilters();setQ(term)}} /></div>
+          <MenuInfo search={term=>{
+            void navigate({search:{juror:jurorParam},replace:linked,resetScroll:false});
+            setQ(term);setAdded(undefined);resultsTop();
+          }} /></div>
         </div>
         {checkingDish && <p role="status" className="py-3">Checking dish availability…</p>}
         {linked && !checkingDish && !linkedItem && !data.unavailable && (
@@ -338,9 +370,10 @@ function MenuPage() {
           <div className="c1-tools">
             <div className="c1-find">
               <Search size={19}/>
-              <input aria-label="Search the menu" placeholder="Find a dish or drink" value={q}
+              <input ref={searchRef} aria-label="Search the menu" placeholder="Dish or budget" value={q} maxLength={120}
+                onKeyDown={e=>{if(e.key==="Escape"){setQ("");resultsTop()}}}
                 onChange={e=>{resultsTop();setAdded(undefined);setQ(e.target.value)}}/>
-              {q && <button aria-label="Clear search" onClick={()=>{resultsTop();setQ("")}}><X size={18}/></button>}
+              {q && <button aria-label="Clear search" onClick={()=>{resultsTop();setQ("");searchRef.current?.focus()}}><X size={18}/></button>}
             </div>
 
             <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
@@ -349,6 +382,7 @@ function MenuPage() {
                 <SheetTitle className="font-display text-3xl">Filters</SheetTitle>
                 <SheetDescription className="my-3">Narrow down the menu.</SheetDescription>
                 <div className="flex flex-wrap gap-2">
+            {user && <FilterChip active={savedOnly} onClick={()=>setSavedOnly(v=>!v)} icon={<Heart size={16}/>}>My favourites</FilterChip>}
             <FilterChip
               active={vegOnly}
               onClick={() => setVegOnly((v) => !v)}
@@ -408,6 +442,7 @@ function MenuPage() {
               </select>
             )}
                 </div>
+                <p className="my-4 text-sm">Try “pasta under £7” in search. Starting prices include required choices. Extras and delivery can cost more.</p>
                 <p className="my-4 text-sm">For allergy advice, call the café before ordering on <a className="underline" href="tel:+441727753228">01727 753228</a>.</p>
                 <div className="flex flex-wrap gap-3">
                   <SheetClose className="c1-order" onClick={resultsTop}>Show {formatCount(filtered?.items.length??0,"item")}</SheetClose>
@@ -415,8 +450,12 @@ function MenuPage() {
                 </div>
               </SheetContent>
             </Sheet>
+            <button type="button" className="c1-tool c1-layout" aria-label="Compact list" aria-pressed={compact}
+              title={compact?"Show full menu cards":"Show compact list"} onClick={()=>{resultsTop();setCompact(v=>!v)}}>
+              {compact?<LayoutGrid size={18}/>:<Rows3 size={18}/>}<span>{compact?"Cards":"List"}</span>
+            </button>
             <span className="c1-count" aria-live="polite">{formatCount(filtered?.items.length??0,"item")}</span>
-            {(filtersOn||q) && <button className="c1-reset" onClick={()=>{resultsTop();clearFilters()}}>Reset</button>}
+            {activeFilters>0 && <button className="c1-reset" onClick={()=>{resultsTop();clearFilters()}}>Reset</button>}
           </div>
           {available.length ? <div className="c1-mobile-index">
             <Sheet open={categoryOpen} onOpenChange={setCategoryOpen}>
@@ -437,6 +476,17 @@ function MenuPage() {
           <nav aria-label="Menu categories" className="c1-index">{categories}</nav>
         </aside>
         <div className="min-w-0">
+          {(activeFilters>0||budget.amount!==undefined)&&<div className="c1-applied" aria-label="Active filters" role="group">
+            {budget.amount!==undefined && <button onClick={()=>setQ(budget.text)}>{budget.inclusive?"Up to":"Under"} {money(budget.amount)} <X size={14}/></button>}
+            {under5 && <button onClick={()=>setUnder5(false)}>Under £5 <X size={14}/></button>}
+            {savedOnly && <button onClick={()=>setSavedOnly(false)}>My favourites <X size={14}/></button>}
+            {vegOnly && <button onClick={()=>setVegOnly(false)}>Vegetarian <X size={14}/></button>}
+            {temp!=="any" && <button onClick={()=>setTemp("any")}>{temp==="hot"?"Hot food":"Cold & drinks"} <X size={14}/></button>}
+            {dietaryTag && <button onClick={()=>setDietaryTag("")}>{dietaryTag} <X size={14}/></button>}
+            {excludedAllergen && <button onClick={()=>setExcludedAllergen("")}>Exclude {excludedAllergen} <X size={14}/></button>}
+            {(budget.amount!==undefined||under5)&&<p>Starting prices include required choices. Extras and delivery may cost more.</p>}
+            {excludedAllergen && <p>Filters use listed ingredients only. Ask the café about changes and cross-contact.</p>}
+          </div>}
           {isLoading && (
             <div className="mt-10 grid gap-3 sm:grid-cols-2">
               {Array.from({ length: 6 }).map((_, i) => (
@@ -453,7 +503,7 @@ function MenuPage() {
             <div className="mt-6 rounded-2xl border border-border bg-card p-6 text-center">
               <p className="font-display text-xl font-semibold">No matches</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {q ? `Nothing matches “${q}”.` : "No matching items are available just now."}
+                {q ? `Nothing matches “${q}”.` : savedOnly ? "No saved dishes match these filters." : "No matching items are available just now."}
               </p>
               {selected && filtered.otherMatches > 0 && (
                 <button className="c1-order mt-4" onClick={() => {
@@ -464,10 +514,10 @@ function MenuPage() {
                 </button>
               )}
               <button
-                onClick={clearFilters}
-                className="mt-4 rounded-full border border-border px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary"
+                onClick={()=>{setQ("");setAdded(undefined);void navigate({search:{juror:jurorParam},resetScroll:false});resultsTop()}}
+                className="mt-4 min-h-11 rounded-full border border-border px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary"
               >
-                Show all dishes
+                {activeFilters ? "All categories with these filters" : "Show all dishes"}
               </button>
             </div>
           )}
@@ -487,7 +537,8 @@ function MenuPage() {
                 id={`cat-${cat.id}`}
                 className="c1-section" tabIndex={-1}
               >
-                <div className="flex items-baseline justify-between gap-4">
+                <div className="c1-chapter">
+                  <CafePrint section={cat.id}/>
                   <h2 className="font-display text-2xl font-bold sm:text-3xl">{cat.name}</h2>
                   <span className="text-xs text-muted-foreground">
                     {formatCount(items.length, "item")}
@@ -521,9 +572,8 @@ function MenuPage() {
                           dismissLink={i.id === linkedItem?.id ? dismissDish : undefined}
                           favourite={favourites.has(i.id)}
                           onFavourite={() => void changeFavourite(i.id)}
-                          mods={filtered.mods.filter(
-                            (m) => m.item_id === i.id || (!m.item_id && m.category_id === i.category_id),
-                          )}
+                          mods={offerings.get(i.id)!.mods}
+                          price={offerings.get(i.id)!.price}
                         />
                       ))}
                     </div>
@@ -596,6 +646,7 @@ type MenuItem = {
 
 function ItemCard({
   item,
+  price,
   mods,
   favourite,
   onAdded,
@@ -604,6 +655,7 @@ function ItemCard({
   onFavourite,
 }: {
   item: MenuItem;
+  price: number | null;
   mods: Modifier[];
   favourite: boolean;
   onAdded: () => void;
@@ -618,6 +670,7 @@ function ItemCard({
   const lines = cartState.items.filter((i) => i.menu_item_id === item.id);
   const qty = lines.reduce((a, i) => a + i.qty, 0);
   const hasMods = mods.length > 0;
+  const fromPrice = hasTwoPortions(mods) || price !== item.price_cents;
   const hasUpgrade = mods.some(m=>m.price_cents>0 && /meal|upgrade/i.test(m.group_name??""));
   const offer = useRef<HTMLDivElement>(null);
   const showNext=!!next;
@@ -638,7 +691,7 @@ function ItemCard({
   }
 
   function quickAdd() {
-    if (hasMods) {
+    if (hasMods || lines.some(line=>line.notes || line.modifiers.length)) {
       setOpen(true);
       return;
     }
@@ -667,7 +720,7 @@ function ItemCard({
               {item.dietary_tags?.map((value) => (
                 <span
                   key={`diet-${value}`}
-                  className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+                  className="c1-tag"
                 >
                   {value}
                 </span>
@@ -675,7 +728,7 @@ function ItemCard({
               {item.allergens?.map((value) => (
                 <span
                   key={`allergen-${value}`}
-                  className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+                  className="c1-contains"
                 >
                   Contains {value}
                 </span>
@@ -688,7 +741,8 @@ function ItemCard({
           </div>
         </div>
         <div className="c1-actions">
-          <strong>{hasTwoPortions(mods)?"From ":""}{money(item.price_cents)}</strong>
+          <strong>{price===null?"Check options":(fromPrice?"From ":"")+money(price)}</strong>
+          {!hasMods && !qty && <button className="c1-notes" onClick={()=>setOpen(true)} aria-label={"Notes and allergy information for "+item.name}>Details</button>}
           <button onClick={onFavourite} className="c1-save" aria-label={favourite?`Remove ${item.name} from favourites`:`Save ${item.name}`} aria-pressed={favourite}>
             <Heart size={18} fill={favourite?"currentColor":"none"}/>
           </button>

@@ -1,3 +1,6 @@
+import "@/components/order-paper.css";
+import { startingPrice } from "@/lib/menu-budget";
+import { CafePrint } from "@/components/cafe-print";
 import { loadPublicMenu } from "@/lib/public-menu";
 import { CustomiseSheet } from "@/components/menu-customise";
 import { useQuery } from "@tanstack/react-query";
@@ -43,7 +46,7 @@ function CartPage() {
   const [extra, setExtra]=useState<string>();
   const [editing, setEditing] = useState<CartItem | null>(null);
   const editButton = useRef<HTMLButtonElement | null>(null);
-  const { data: catalogue, isFetching, isError, isPaused } = useQuery({
+  const { data: catalogue, isFetching, isError, isPaused, refetch } = useQuery({
     queryKey: ["menu"],
     enabled: canMix,
     queryFn: loadPublicMenu,
@@ -94,9 +97,9 @@ function CartPage() {
   }, [c.items.length, navigate, menu]);
   const subtotal = c.items.reduce((s, i) => s + i.price_cents * i.qty, 0);
   return (
-    <div className="min-h-screen bg-background">
+    <div className="cafe-paper min-h-screen">
       <SiteHeader />
-      <div className="mx-auto max-w-3xl px-4 pt-7 pb-32">
+      <div className="mx-auto max-w-4xl px-4 pt-6 pb-32">
         {c.items.length > 0 && <Link to={menu} search={{code: undefined, room: undefined}} className="mb-2 inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
           <ChevronLeft size={18}/> Continue ordering
         </Link>}
@@ -110,7 +113,8 @@ function CartPage() {
           </p>
         )}
         {c.items.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-border bg-card p-10 text-center">
+          <div className="paper-ticket mt-8 border border-border bg-card p-8 text-center">
+            <CafePrint section="drinks"/>
             <p className="text-muted-foreground">Your basket is empty.</p>
             <Link
               to={menu} search={{code: undefined, room: undefined}}
@@ -121,7 +125,7 @@ function CartPage() {
           </div>
         ) : (
           <>
-            <div className="sticky top-[calc(81px+env(safe-area-inset-top))] z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm [@media(max-height:540px)]:static">
+            <div className="paper-ticket sticky top-[calc(81px+env(safe-area-inset-top))] z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm [@media(max-height:540px)]:static">
               <div aria-live="polite">
                 <p className="text-sm text-muted-foreground">Subtotal</p>
                 <p className="font-display text-2xl font-bold">{money(subtotal)}</p>
@@ -134,8 +138,8 @@ function CartPage() {
                 </Link>
               )}
             </div>
-            {canMix && !checked && !isFetching && <p className="my-3" role="alert">We couldn’t refresh your options. Please reload before editing.</p>}
-            <section aria-label="Order items" className="mt-5 rounded-2xl border border-border bg-card">
+            {canMix && !checked && !isFetching && <p className="my-3" role="alert">We couldn’t refresh your options. <button className="paper-back" type="button" onClick={()=>void refetch()}>Try again</button></p>}
+            <section aria-label="Order items" className="paper-lines mt-5 border border-border bg-card">
               <ul className="divide-y divide-border">
               {c.items.map((i) => (
                 <li key={i.id} className="flex scroll-mt-48 flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
@@ -211,22 +215,24 @@ function CartPage() {
               </ul>
             </section>
             {checked && !isFetching && courses.length>0 && (
-              <section className="mt-7" aria-label="Complete your meal">
+              <section className="paper-suggest mt-7" aria-label="Complete your meal">
                 <h2 className="font-display text-2xl font-bold">Complete your meal</h2>
                 {courses.map(category=>{
                   const choices = catalogue.items.filter(item=>item.section===category && !c.items.some(line=>line.menu_item_id===item.id));
                   return <div key={category} className="mt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-bold">{sections[category]}</h3>
+                      <h3 className="flex items-center gap-2 font-bold"><CafePrint section={category}/>{sections[category]}</h3>
                       <Link to="/menu" search={{category}} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">All {sections[category].toLowerCase()} →</Link>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-3">
-                      {choices.slice(0,3).map(item=>
-                        <button key={item.id} type="button" onClick={event=>{editButton.current=event.currentTarget;setEditing(null);setExtra(item.id)}}
+                      {choices.slice(0,3).map(item=>{
+                        const options=optionsFor(item);
+                        const from=startingPrice(item.price_cents,options);
+                        return <button key={item.id} type="button" onClick={event=>{editButton.current=event.currentTarget;setEditing(null);setExtra(item.id)}}
                           className="flex min-h-14 items-center justify-between gap-2 rounded-2xl border bg-card px-3 py-3 text-left text-sm hover:border-primary">
-                          <span><b>{item.name}</b><span className="block text-muted-foreground">{optionsFor(item).length?"From ":""}{money(item.price_cents)}</span></span>
+                          <span><b>{item.name}</b><span className="block text-muted-foreground">{from===null?"Check options":(options.length?"From ":"")+money(from)}</span></span>
                           <Plus className="size-5 shrink-0 text-primary" aria-hidden />
-                        </button>)}
+                        </button>})}
                     </div>
                   </div>;
                 })}
