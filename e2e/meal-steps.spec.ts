@@ -100,6 +100,8 @@ for (const category of ["Pasta", "Noodles", "Curry"]) {
         .getByRole("link", { name: /View basket/ })
         .first()
         .click();
+      await expect(page).toHaveURL(/\/cart(?:[?#]|$)/);
+      await expect(page.getByText("Subtotal", { exact: true })).toBeVisible();
       await expect(page.getByText("£11.50", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: /Edit Build your own/ }).click();
       await sheet.getByRole("button", { name: /Protein · Chicken/ }).click();

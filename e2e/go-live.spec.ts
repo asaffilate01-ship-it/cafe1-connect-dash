@@ -31,7 +31,7 @@ test("homepage stays under renovation and the preview retains ordering and addre
 
 test("menu and empty basket remain usable without a signed-in session", async ({ page }) => {
   await openHealthy(page, "/menu");
-  await expect(page.getByRole("heading", { name: "Café 1 Classics", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Café 1 menu", level: 1 })).toBeVisible();
   await expect(page.getByRole("textbox", { name: /search/i })).toBeVisible();
 
   await openHealthy(page, "/menu?brand=classics");
