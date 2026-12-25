@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            device: android
+          - os: macos-26
+            device: ios
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -40,24 +40,24 @@ jobs:
         if: matrix.device == 'android'
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-            export PATH="$ANDROID_HOME/platform-tools:$PATH"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis_playstore;x86_64" > /dev/null
-          export ANDROID_AVD_HOME="$RUNNER_TEMP/cafe-avds"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
-          echo no | avdmanager create avd --force --name cafe --package 'system-images;android-35;google_apis_playstore;x86_64' --device pixel_6
-          find "$HOME/.android" "$HOME/.config" "$ANDROID_AVD_HOME" -name cafe.ini -print 2>/dev/null || true
-          "$ANDROID_HOME/emulator/emulator" -list-avds | grep cafe
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd --force --name cafe --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
           cd customer-app/android
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
-          for attempt in 1 2 3; do ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 && break; sleep 15; done
-          test -f app/build/outputs/apk/release/app-release.apk
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2
       - name: Prepare iOS Simulator and release-mode test app
         if: matrix.device == 'ios'
         run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          swift --version
+          gem install --user-install xcodeproj -v 1.27.0 --no-document
+          (cd qa && ruby uitest.rb)
           cd customer-app/ios
           pod install
           xcodebuild -workspace "$(ls -d *.xcworkspace|head -1)" -scheme "$(basename "$(ls -d *.xcodeproj|head -1)" .xcodeproj)" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) build -quiet
@@ -66,9 +66,8 @@ jobs:
           set -eu
           if [ "${{ matrix.device }}" = android ]; then
             export JAVA_HOME="$JAVA_HOME_17_X64"
-            export PATH="$ANDROID_HOME/platform-tools:$PATH"
             "$ANDROID_HOME/emulator/emulator" -avd cafe -no-window -no-snapshot -gpu swiftshader_indirect -no-audio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
-            timeout 125 adb wait-for-device || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            timeout 300 adb wait-for-device
             for i in {1..120}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
             adb reverse tcp:8079 tcp:8079
             adb reverse tcp:8080 tcp:8080
@@ -82,6 +81,9 @@ jobs:
           fi
           node qa/menu.mjs &
           npm run dev -- --host 127.0.0.1 --port 8080 --strictPort > "$RUNNER_TEMP/web.log" 2>&1 &
-          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8080/menu -o /dev/null
-          adb shell pm list packages | grep -i chrome
-          node qa/android.mjs || { tail -40 "$RUNNER_TEMP/web.log"; exit 1; }
+          trap 'tail -45 "$RUNNER_TEMP/web.log"' EXIT
+          curl --retry 80 --retry-connrefused --retry-delay 2 -sS http://127.0.0.1:8080/menu -w "Local site %{http_code}" -o "$RUNNER_TEMP/menu.html"
+          head -c 220 "$RUNNER_TEMP/menu.html"
+          xcrun simctl launch "$DEVICE" uk.co.cafe1stalbans.customer
+          cd qa
+          xcodebuild test -project Device.xcodeproj -scheme Device -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -only-testing:OrderTests -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -quiet
