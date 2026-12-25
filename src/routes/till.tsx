@@ -1,3 +1,5 @@
+import { CourtHandover } from "@/components/court-handover";
+import { JUROR_APPROVED_ROOMS } from "@/lib/juror";
 import { londonDay } from "@/lib/judicial";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -134,6 +136,7 @@ export const Route = createFileRoute("/till")({
 
 type Cat = { id: string; name: string; sort_order: number };
 type Item = {
+  juror_menu: boolean;
   id: string;
   name: string;
   price_cents: number;
@@ -392,7 +395,7 @@ function Till() {
   const findSimilar = useServerFn(findSimilarAccountOrder);
 
   const [cats, setCats] = useState<Cat[]>([]);
-  const [items, setItems] = useState<Item[]>([]);
+  const [catalogue, setItems] = useState<Item[]>([]);
   const [modifiers, setModifiers] = useState<Modifier[]>([]);
   const [catId, setCatId] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -431,6 +434,10 @@ function Till() {
     reason: string;
   }>(null);
   const [discountOpen, setDiscountOpen] = useState(false);
+  const [handoverOpen,setHandoverOpen]=useState(false);
+  const [destination,setDestination]=useState("");
+  const courtSale=side==="jury"||!!voucher;
+  const items=useMemo(()=>catalogue.filter(item=>!!item.juror_menu===(side==="jury")),[catalogue,side]);
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [customize, setCustomize] = useState<Item | null>(null);
   const [shift, setShift] = useState<TillShift | null>(null);
@@ -509,7 +516,7 @@ function Till() {
       ]);
       if (!active) return;
       setCats((c ?? []) as Cat[]);
-      setItems((i ?? []).filter((item) => item.active) as Item[]);
+      setItems((i ?? []).filter((item) => item.active && item.site_id==="cafe1000-0000-4000-8000-000000000001") as Item[]);
       setModifiers((m ?? []) as Modifier[]);
       setCatId((current) =>
         current === FAVOURITES_CATEGORY ||
@@ -851,6 +858,7 @@ function Till() {
       setName("");
       setTable("");
       setLaterTime("");
+      setDestination("");
       setPay(null);
       setTendered(0);
       setShowOrder(false);
@@ -871,9 +879,9 @@ function Till() {
           data: {
             idempotency_key: crypto.randomUUID(),
             shift_id: shift.id,
-            customer_name: name.trim() || "Counter",
-            type,
-            table_number: table.trim() || undefined,
+            customer_name: courtSale ? "Juror" : name.trim() || "Counter",
+            type: courtSale ? "dine_in" : type,
+            table_number: courtSale ? destination : table.trim() || undefined,
             payment_method,
             manual_card_reference: manualCardReference,
             pos_terminal: side,
@@ -897,6 +905,8 @@ function Till() {
     },
     [
       completeSale,
+      courtSale,
+      destination,
       create,
       lines,
       manualDiscountArgs,
@@ -1005,11 +1015,12 @@ function Till() {
     setManualDiscount(null);
     setPay(null);
     setTendered(0);
+    setName(""); setTable(""); setDestination(""); setLaterTime("");
     setSide(next);
   }
 
   const fulfilChoice: FulfilChoice = side === "judge" ? "judges_room" : type;
-  const fulfilLabel =
+  const fulfilLabel = courtSale ? "Court delivery" :
     FULFIL_CHOICES.find((item) => item.id === fulfilChoice)?.label ?? String(type);
 
   async function selectFulfilment(next: FulfilChoice) {
@@ -1327,7 +1338,10 @@ function Till() {
             className="shrink-0 border-b border-slate-200 bg-white/95 px-2 py-1.5 min-[960px]:hidden"
           >
             <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200 bg-white/95 p-1">
-              {FULFIL_CHOICES.map(({ id, label, Icon }) => (
+              {courtSale ? <select className="col-span-full min-h-11 w-full rounded-xl border bg-white px-2 text-sm font-bold text-slate-900" aria-label="Court delivery point" value={destination} onChange={event=>setDestination(event.target.value)}>
+                <option value="">Select court delivery point</option>
+                {JUROR_APPROVED_ROOMS.map(room=><option key={room.id} value={room.id}>{room.label}</option>)}
+              </select> : FULFIL_CHOICES.map(({ id, label, Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -1509,7 +1523,10 @@ function Till() {
               data-pos-region="order-fulfilment"
               className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5 md:gap-1 md:p-1"
             >
-              {FULFIL_CHOICES.map(({ id, label, Icon }) => (
+              {courtSale ? <select className="col-span-full min-h-11 w-full rounded-xl border bg-white px-2 text-sm font-bold text-slate-900" aria-label="Court delivery point" value={destination} onChange={event=>setDestination(event.target.value)}>
+                <option value="">Select court delivery point</option>
+                {JUROR_APPROVED_ROOMS.map(room=><option key={room.id} value={room.id}>{room.label}</option>)}
+              </select> : FULFIL_CHOICES.map(({ id, label, Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -1547,7 +1564,7 @@ function Till() {
                 Pre-order · kitchen will hold this until {laterTime}
               </p>
             )}
-            <div className="grid grid-cols-2 gap-1.5">
+            {!courtSale && <div className="grid grid-cols-2 gap-1.5">
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -1564,7 +1581,7 @@ function Till() {
               ) : (
                 <div className="hidden sm:block" />
               )}
-            </div>
+            </div>}
           </div>
 
           <div
@@ -1851,7 +1868,7 @@ function Till() {
                 <>
                   <div className="flex items-center justify-between text-slate-600">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-300">
-                      <Ticket className="h-3.5 w-3.5" /> Juror {voucher.code}
+                      <Ticket className="h-3.5 w-3.5" /> Juror ··{voucher.code.slice(-2)}
                     </span>
                     <button
                       onClick={() => setVoucher(null)}
@@ -1875,7 +1892,7 @@ function Till() {
                     </div>
                   )}
                 </>
-              ) : (
+              ) : side !== "judge" && (
                 <button
                   onClick={() => setVoucherOpen(true)}
                   className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-indigo-500/40 text-xs font-bold uppercase tracking-wide text-indigo-300 hover:border-indigo-400 md:h-9"
@@ -1884,6 +1901,11 @@ function Till() {
                 </button>
               )}
 
+              {side === "jury" && !voucher && !manualDiscount && (
+                <button type="button" disabled={!online||!shift||busy||!!laterTime}
+                  className="min-h-11 w-full rounded-xl bg-indigo-700 px-3 font-bold text-white disabled:opacity-50"
+                  onClick={()=>setHandoverOpen(true)}>Deliberation · usher handover</button>
+              )}
               {manualDiscount ? (
                 <div className="flex items-center justify-between text-amber-300">
                   <span className="truncate">
@@ -1904,7 +1926,7 @@ function Till() {
                   </span>
                 </div>
               ) : (
-                lines.length > 0 && (
+                lines.length > 0 && side !== "jury" && (
                   <button
                     onClick={() => setDiscountOpen(true)}
                     className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 text-xs font-bold uppercase tracking-wide text-amber-300 hover:border-amber-400 md:h-9"
@@ -1962,6 +1984,8 @@ function Till() {
                   Back
                 </button>
               </div>
+            ) : courtSale && !destination ? (
+              <p className="py-2 text-center font-semibold text-indigo-800">Select a court delivery point above</p>
             ) : side === "judge" && !voucher && due > 0 ? (
               <button type="button" disabled={!lines.length || busy || !shift || !online}
                 className="min-h-14 w-full rounded-xl bg-primary px-4 font-bold text-primary-foreground disabled:opacity-50"
@@ -2202,9 +2226,9 @@ function Till() {
           basket={{
             idempotency_key: readerSaleKey,
             shift_id: shift.id,
-            customer_name: name.trim() || "Counter",
-            type,
-            table_number: table.trim() || undefined,
+            customer_name: courtSale ? "Juror" : name.trim() || "Counter",
+            type: courtSale ? "dine_in" : type,
+            table_number: courtSale ? destination : table.trim() || undefined,
             pos_terminal: side,
             voucher_code: voucher?.code,
             voucher_pin: voucher?.pin,
@@ -2229,6 +2253,13 @@ function Till() {
           }}
         />
       )}
+      {handoverOpen && shift && <Modal title="Deliberation order" onClose={()=>setHandoverOpen(false)}>
+        <CourtHandover shift={shift.id} subtotal={total} lines={lines} onDone={(number,policy)=>{
+          setHandoverOpen(false); setLines([]); setName(""); setTable(""); setDestination(""); setTendered(0);
+          setShowOrder(false); setPay(null); setSplitCash(0);
+          toast.success(`Order #${number} · ${policy==="covered"?"Voucher paid":policy==="later"?"Balance due in jury menu":"Held for payment"}`);
+        }}/>
+      </Modal>}
       {voucherOpen && (
         <VoucherModal
           onClose={() => setVoucherOpen(false)}

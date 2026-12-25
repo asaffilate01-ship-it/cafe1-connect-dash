@@ -26,7 +26,7 @@ export const confirmPayment = createServerFn({ method: "POST" })
     const { data: order, error } = await supabaseAdmin
       .from("orders")
       .select(
-        "id, customer_id, tracking_token_hash, created_at, payment_status, status, total_cents, sumup_checkout_id, sumup_reference, sumup_transaction_id",
+        "id, customer_id, tracking_token_hash, created_at, jury_room, payment_status, status, total_cents, sumup_checkout_id, sumup_reference, sumup_transaction_id",
       )
       .eq("id", data.order_id)
       .maybeSingle();
@@ -67,16 +67,21 @@ export const confirmPayment = createServerFn({ method: "POST" })
     }
     if (!checkout.transaction_id) throw new Error("SumUp transaction ID is missing");
 
+    const handover = !!order.jury_room && order.sumup_reference === "JURY-" + order.id;
+    if (order.status !== "pending_payment" && (!handover || !["preparing","ready","out_for_delivery","delivered","completed"].includes(order.status))) {
+      throw Error("This order needs a payment review");
+    }
+    const next = order.status === "pending_payment" ? "preparing" : order.status;
     const { error: updateError } = await supabaseAdmin
       .from("orders")
       .update({
         payment_status: "paid",
-        status: "preparing",
+        status: next,
         sumup_transaction_id: checkout.transaction_id,
       })
       .eq("id", order.id)
       .eq("payment_status", "pending")
-      .eq("status", "pending_payment");
+      .eq("status", order.status).eq("sumup_checkout_id", order.sumup_checkout_id);
     if (updateError) throw new Error(updateError.message);
     // A simultaneous webhook may have settled it already. Conversely, a
     // cancelled/refunded order must not be revived by a late checkout callback.
@@ -93,6 +98,7 @@ export const confirmPayment = createServerFn({ method: "POST" })
       await recordAttempt("payment", identity, false);
       return { paid: false, status: "pending" as const, provider_status: providerStatus };
     }
+    if (handover) return { paid: true, status: next };
     const { awardLoyaltyForOrder } = await import("./loyalty.server");
     await awardLoyaltyForOrder(order.id);
     // Deliveries beyond our own half-mile radius are handed to an Uber courier.

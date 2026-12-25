@@ -52,7 +52,7 @@ type CounterModifierRow = ModifierRule & {
 
 async function validateCounterModifierRules(
   supabase: SupabaseClient<Database>,
-  data: CounterBasket,
+  data: Pick<CounterBasket, "items">,
 ) {
   const itemIds = [...new Set(data.items.map((item) => item.menu_item_id))];
   const { data: menu, error: menuError } = await supabase
@@ -258,4 +258,51 @@ export const cancelCounterOrder = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     return { ok: cancelled };
+  });
+
+const handoverSummary = z.object({
+  voucher: z.number().int().nonnegative(),
+  discount: z.number().int().nonnegative(),
+  excess: z.number().int().nonnegative(),
+});
+export type HandoverSummary = z.infer<typeof handoverSummary>;
+
+export const juryHandover = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    shift: z.string().uuid(),
+    code: z.string().trim().min(3).max(40),
+    court: z.number().int().min(1).max(999),
+    receipt: z.string().trim().regex(/^[a-z0-9-]{6,40}$/i),
+    verified: z.literal(true),
+    room: z.string().max(60),
+    items: z.array(CounterLineSchema).min(1).max(60),
+    subtotal: z.number().int().positive(),
+    policy: z.enum(["later", "before_release", "saved_card"]).optional(),
+    confirm: handoverSummary.optional(),
+  }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const { requireTabOperator } = await import("./tab-authorization.server");
+    await requireTabOperator(context);
+    const { serviceWindow } = await import("./st-albans");
+    if (!serviceWindow(new Date())) throw Error("Use the handover during court service hours.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: shop, error } = await supabaseAdmin.from("business_settings")
+      .select("accepting_orders").eq("site_id", "cafe1000-0000-4000-8000-000000000001").single();
+    if (error || !shop?.accepting_orders) throw Error("The kitchen is not taking orders.");
+    if (data.policy === "saved_card") throw Error("No verified payment mandate. Choose another method.");
+    const { checkThrottle, recordAttempt } = await import("./rate-limit.server");
+    const identity = "handover:" + context.userId;
+    const gate = await checkThrottle("voucher", identity);
+    if (!gate.allowed) throw Error(gate.message);
+    await validateCounterModifierRules(context.supabase, data);
+    try {
+      const summary = await callOperationsRpc<HandoverSummary & {order_number?: number; policy?: string}>(
+        supabaseAdmin, "cafe1_jury_handover", { _actor: context.userId, _shift: data.shift, _request: data });
+      await recordAttempt("voucher", identity, true);
+      return summary;
+    } catch (error) {
+      await recordAttempt("voucher", identity, false);
+      throw error;
+    }
   });

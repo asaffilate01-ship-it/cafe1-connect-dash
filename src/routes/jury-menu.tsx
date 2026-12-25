@@ -1,3 +1,4 @@
+import { JuryBalance } from "@/components/jury-balance";
 import { cart } from "@/lib/cart";
 import { tab } from "@/lib/tab";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -270,6 +271,7 @@ function JuryMenuPage() {
         </div>
       </section>
 
+      {session.code && <JuryBalance code={session.code} />}
       <section className="mx-auto max-w-3xl px-4 py-5">
         <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">
           Delivery point

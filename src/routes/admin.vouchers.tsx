@@ -1,3 +1,4 @@
+import { JuryOperators } from "@/components/jury-operators";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AdminNav } from "@/components/admin-nav";
 import { useEffect, useMemo, useState } from "react";
@@ -641,6 +642,7 @@ function AdminVouchers() {
           </div>
         </div>
 
+        {manager && <JuryOperators />}
         <section aria-label="Juror voucher operating snapshot" className="mt-7">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
