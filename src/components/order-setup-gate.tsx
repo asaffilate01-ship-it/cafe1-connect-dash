@@ -41,7 +41,7 @@ export function OrderSetupGate({
   const checkArea = useServerFn(checkDeliveryPostcode);
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [mode, setMode] = useState<OrderMode>(juryOnly ? existing?.mode === "dine_in" ? "dine_in" : "delivery" : existing?.mode ?? "collection");
+  const [mode, setMode] = useState<OrderMode>(juryOnly ? "delivery" : existing?.mode ?? "collection");
   const [postcode, setPostcode] = useState(existing?.postcode ?? "");
   const [area, setArea] = useState<
     null | {
@@ -70,7 +70,11 @@ export function OrderSetupGate({
 
   useEffect(() => {
     if (!open) setStep(1);
-  }, [open]);
+    if (open && juryOnly) {
+      setMode("delivery");
+      setJuryRoom(existing?.jury_room ?? "");
+    }
+  }, [open, juryOnly, existing?.jury_room]);
 
   async function verify() {
     const pc = postcode.trim();
@@ -110,12 +114,13 @@ export function OrderSetupGate({
   }
 
   function canContinueStep1() {
-    if (juryOnly) return mode !== "collection" && !!juryRoom;
+    if (juryOnly) return mode === "delivery" && JURY_DELIVERY_ROOMS.some(r => r.label === juryRoom);
     if (mode !== "delivery") return true;
     return !!area?.ok;
   }
 
   function finish() {
+    if (juryOnly && !canContinueStep1()) return;
     const next: OrderContext = {
       mode,
       schedule_mode: scheduleMode,
@@ -152,13 +157,13 @@ export function OrderSetupGate({
       }}
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
+      <div className="w-full max-w-lg max-h-[95dvh] overflow-y-auto rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-widest text-primary">Cafe1</p>
             <h2 id="order-setup-title" className="font-display text-lg font-bold">
               {step === 1
-                ? onBrowse
+                ? juryOnly ? "Choose a delivery point" : onBrowse
                   ? "Order now or just browse?"
                   : "How would you like your order?"
                 : "When?"}
@@ -179,17 +184,14 @@ export function OrderSetupGate({
         <div className="space-y-5 px-5 py-5">
           {step === 1 && (
             <>
-              {onBrowse && (
+              {!juryOnly && onBrowse && (
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Choose an ordering option, or look through the menu without selecting delivery,
                   pickup or dine-in.
                 </p>
               )}
-              <div className={juryOnly ? "grid grid-cols-2 gap-2" : "grid grid-cols-3 gap-2"}>
-                {(juryOnly ? [
-                  { m: "delivery" as const, label: "To my jury room", icon: Bike },
-                  { m: "dine_in" as const, label: "In the jury lounge", icon: Utensils },
-                ] : [
+              {!juryOnly && <div className="grid grid-cols-3 gap-2">
+                {([
                   { m: "collection" as const, label: "Pickup", icon: Store },
                   { m: "delivery" as const, label: "Delivery", icon: Bike },
                   { m: "dine_in" as const, label: "Dine in", icon: Utensils },
@@ -211,7 +213,7 @@ export function OrderSetupGate({
                     {label}
                   </button>
                 ))}
-              </div>
+              </div>}
 
               {juryOnly && (
                 <div className="rounded-2xl border border-border bg-background p-4">
@@ -236,7 +238,7 @@ export function OrderSetupGate({
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">
                     Jury Only orders are delivered to these jury areas only — we can't deliver
-                    anywhere else. You can also choose Pickup or Dine in at Café 1.
+                    anywhere else.
                   </p>
                 </div>
               )}
@@ -361,7 +363,7 @@ export function OrderSetupGate({
                 Continue
               </button>
 
-              {onBrowse && (
+              {!juryOnly && onBrowse && (
                 <>
                   <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
                     <span className="h-px flex-1 bg-border" /> Or{" "}

@@ -1,3 +1,4 @@
+import { londonDay } from "@/lib/judicial";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -618,13 +619,13 @@ function Till() {
   const manualDiscountCents = pricing.manualDiscountCents;
   const due = pricing.dueCents;
   /** Sent with every counter order so the discount is priced and audited server-side. */
-  const manualDiscountArgs = manualDiscount
+  const manualDiscountArgs = useMemo(() => manualDiscount
     ? {
         manual_discount_type: manualDiscount.type,
         manual_discount_value: manualDiscount.value,
         manual_discount_reason: manualDiscount.reason,
       }
-    : {};
+    : {}, [manualDiscount]);
 
   // mirror the basket onto the customer-facing second screen (/display)
   useEffect(() => {
@@ -1961,6 +1962,10 @@ function Till() {
                   Back
                 </button>
               </div>
+            ) : side === "judge" && !voucher && due > 0 ? (
+              <button type="button" disabled={!lines.length || busy || !shift || !online}
+                className="min-h-14 w-full rounded-xl bg-primary px-4 font-bold text-primary-foreground disabled:opacity-50"
+                onClick={() => setTabOpen(true)}>Choose judge’s tab · {money(due)}</button>
             ) : due > 0 ? (
               <button
                 disabled={!lines.length || busy || !shift || !online}
@@ -2142,7 +2147,7 @@ function Till() {
                   }}
                 />
               )}
-              {!voucher && (
+              {!voucher && side !== "judge" && (
                 <PayChoice
                   icon={Ticket}
                   label="Apply juror voucher"
@@ -2152,15 +2157,15 @@ function Till() {
                   }}
                 />
               )}
-              <PayChoice
+              {!voucher && side !== "jury" && <PayChoice
                 icon={ReceiptText}
-                label="House tab"
+                label={side === "judge" ? "Judge’s tab" : "House tab"}
                 hint="Choose an account · bill now, settle later"
                 onClick={() => {
                   setPayOpen(false);
                   setTabOpen(true);
                 }}
-              />
+              />}
             </div>
             <button
               onClick={() => setPayOpen(false)}
@@ -2184,7 +2189,8 @@ function Till() {
         <AccountTabModal
           total={due}
           busy={busy}
-          canCreate={has("admin")}
+          judicial={side === "judge"}
+          canCreate={has("admin") && side !== "judge"}
           onClose={() => setTabOpen(false)}
           onConfirm={(account: { id: string; name: string }) => void chargeAccountTab(account)}
         />
@@ -2514,6 +2520,7 @@ function ManualDiscountModal({
 }
 
 function AccountTabModal({
+  judicial,
   total,
   busy,
   canCreate,
@@ -2523,6 +2530,7 @@ function AccountTabModal({
   total: number;
   busy: boolean;
   canCreate: boolean;
+  judicial: boolean;
   onClose: () => void;
   onConfirm: (account: { id: string; name: string }) => void;
 }) {
@@ -2541,14 +2549,14 @@ function AccountTabModal({
     let live = true;
     void load()
       .then((rows) => {
-        if (live) setAccounts(rows.filter((row) => row.active));
+        if (live) setAccounts(rows.filter((row) => row.active && (judicial ? !!row.judicial_until && row.judicial_until >= londonDay() : !row.judicial_until)));
       })
       .catch(() => toast.error("Could not load house tabs"))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [load]);
+  }, [load, judicial]);
 
   const term = query.trim().toLowerCase();
   const shown = accounts.filter(
@@ -2591,12 +2599,12 @@ function AccountTabModal({
   }
 
   return (
-    <Modal title="Charge a house tab" onClose={onClose} wide>
+    <Modal title={judicial ? "Charge a judge’s tab" : "Charge a house tab"} onClose={onClose} wide>
       <div className="space-y-3">
         {!selected ? (
           <>
             <p className="text-sm text-white/60">
-              Select the customer or business. {money(total)} is added to their running balance and
+              {judicial ? "Confirm the judge or recorder for the Judges’ Room." : "Select the customer or business."} {money(total)} is added to their running balance and
               this order is sent to the KDS once.
             </p>
             <input

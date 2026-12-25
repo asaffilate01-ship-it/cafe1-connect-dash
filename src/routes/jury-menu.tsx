@@ -80,7 +80,7 @@ function JuryMenuPage() {
 
   // As soon as the Jury Only menu unlocks, ask how they'd like their order.
   useEffect(() => {
-    if (session && !ctx) setGateOpen(true);
+    if (session && (ctx?.mode !== "delivery" || !ROOMS.some(r => r.label === ctx.jury_room))) setGateOpen(true);
   }, [session, ctx]);
 
   const jurorFilter = useCallback((item: { juror_menu: boolean }) => item.juror_menu, []);
@@ -106,7 +106,7 @@ function JuryMenuPage() {
         juror_id: res.code,
         opted_in: res.opted_in,
         remaining_cents: 0,
-        jury_room: roomParam ?? null,
+        jury_room: ROOMS.find(room => room.label === roomParam)?.label ?? null,
         verified_at: Date.now(),
       });
       toast.success("Verified — this is the Jury Only menu");
@@ -117,20 +117,12 @@ function JuryMenuPage() {
     }
   }
 
-  function chooseFulfilment(kind: "lounge_counter" | (typeof ROOMS)[number]["id"]) {
-    if (kind === "lounge_counter") {
-      orderContext.set({
-        mode: "dine_in",
-        schedule_mode: "asap",
-        jury_room: ROOMS[0].label,
-      });
-      toast.success("Eating in the Jury Lounge — pay at the counter");
-      return;
-    }
+  function chooseFulfilment(kind: (typeof ROOMS)[number]["id"]) {
     const room = ROOMS.find((r) => r.id === kind)!;
     orderContext.set({
       mode: "delivery",
-      schedule_mode: "asap",
+      schedule_mode: ctx?.schedule_mode ?? "asap",
+      scheduled_for: ctx?.scheduled_for,
       postcode: room.venue.postcode,
       jury_room: room.label,
     });
@@ -243,8 +235,7 @@ function JuryMenuPage() {
             JURY ONLY MENU — Café 1
           </h1>
           <p className="mt-3 text-primary-foreground/85">
-            Meals are provided <strong>only</strong> in the Jury Lounges and Jury Rooms at St Albans
-            Crown Court and St Albans Magistrates' Court.
+            Delivery to the Crown Court jury lounge or juror rooms at either St Albans court.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
             {session.code ? (
@@ -281,32 +272,23 @@ function JuryMenuPage() {
 
       <section className="mx-auto max-w-3xl px-4 py-5">
         <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">
-          Where are you eating?
+          Delivery point
         </p>
         <button
           type="button"
           onClick={() => setGateOpen(true)}
           className="mt-2 inline-flex h-9 items-center rounded-full border border-primary px-4 text-xs font-bold text-primary hover:bg-primary/5"
         >
-          {ctx ? "Change how you'd like your order" : "How would you like your order?"}
+          {ctx ? "Change delivery time or room" : "Choose delivery time and room"}
         </button>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={() => chooseFulfilment("lounge_counter")}
-            className="rounded-2xl border-2 border-primary bg-primary/5 p-3 text-left text-sm font-semibold hover:bg-primary/10"
-          >
-            Eating in the Jury Lounge
-            <span className="mt-1 block text-xs font-normal text-muted-foreground">
-              Order for the Jury Lounge; ask Café 1 staff about payment
-            </span>
-          </button>
           {ROOMS.map((room) => (
             <button
               key={room.id}
               type="button"
               onClick={() => chooseFulfilment(room.id)}
-              className="rounded-2xl border border-border bg-card p-3 text-left text-sm font-semibold hover:border-primary"
+              aria-pressed={ctx?.jury_room === room.label}
+              className="rounded-2xl border border-border bg-card p-3 text-left text-sm font-semibold hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10"
             >
               <Building2 className="mb-1 h-4 w-4 text-primary" />
               {room.label}
@@ -318,7 +300,7 @@ function JuryMenuPage() {
       <GatedMenuList
         juryOnly
         filter={jurorFilter}
-        emptyMessage="The Jury Only menu is being updated. Please order at the Café 1 counter today."
+        emptyMessage="The Jury Only menu is being updated. Please check back shortly."
       />
 
       <OrderSetupGate

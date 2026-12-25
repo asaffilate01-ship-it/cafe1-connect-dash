@@ -102,7 +102,7 @@ export const listAccounts = createServerFn({ method: "GET" })
     const { data: accounts, error } = await context.supabase
       .from("accounts")
       .select(
-        "id,name,contact_name,contact_email,contact_phone,credit_limit_cents,notes,active,created_at,updated_at",
+        "id,name,contact_name,contact_email,contact_phone,credit_limit_cents,notes,active,judicial_until,created_at,updated_at",
       )
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -171,7 +171,7 @@ export const createAccount = createServerFn({ method: "POST" })
           access_code_hash: await codeHash(code),
         })
         .select(
-          "id,name,contact_name,contact_email,contact_phone,credit_limit_cents,notes,active,created_at,updated_at",
+          "id,name,contact_name,contact_email,contact_phone,credit_limit_cents,notes,active,judicial_until,created_at,updated_at",
         )
         .single();
       if (!error) return { ...row, access_code: code };
@@ -286,7 +286,7 @@ export const getAccountStatement = createServerFn({ method: "GET" })
     const { data: account, error: aErr } = await context.supabase
       .from("accounts")
       .select(
-        "id,name,contact_name,contact_email,contact_phone,credit_limit_cents,notes,active,created_at,updated_at",
+        "id,name,contact_name,contact_email,contact_phone,credit_limit_cents,notes,active,judicial_until,created_at,updated_at",
       )
       .eq("id", data.account_id)
       .maybeSingle();

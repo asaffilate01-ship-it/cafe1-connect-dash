@@ -68,7 +68,7 @@ function CartPage() {
       else document.getElementById("basket-title")?.focus();
     });
   }
-  const menu = session?.judicial ? "/judges" : "/menu";
+  const menu = jury ? "/jury-menu" : session?.judicial ? "/judges" : "/menu";
   const navigate = useNavigate();
   const hadItems = useRef(false);
   useEffect(() => {
@@ -76,7 +76,7 @@ function CartPage() {
       hadItems.current = true;
     } else if (hadItems.current) {
       hadItems.current = false;
-      navigate({ to: menu });
+      navigate({ to: menu, search: {code: undefined, room: undefined} });
     }
   }, [c.items.length, navigate, menu]);
   const subtotal = c.items.reduce((s, i) => s + i.price_cents * i.qty, 0);
@@ -84,7 +84,7 @@ function CartPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-4 pt-7 pb-32">
-        {c.items.length > 0 && <Link to={menu} className="mb-2 inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
+        {c.items.length > 0 && <Link to={menu} search={{code: undefined, room: undefined}} className="mb-2 inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
           <ChevronLeft size={18}/> Continue ordering
         </Link>}
         <h1 id="basket-title" tabIndex={-1} className="font-display text-4xl font-bold">Your basket</h1>
@@ -100,7 +100,7 @@ function CartPage() {
           <div className="mt-8 rounded-2xl border border-border bg-card p-10 text-center">
             <p className="text-muted-foreground">Your basket is empty.</p>
             <Link
-              to={menu}
+              to={menu} search={{code: undefined, room: undefined}}
               className="mt-4 inline-flex h-11 items-center rounded-full bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary-hover"
             >
               Browse the menu

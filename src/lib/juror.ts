@@ -22,7 +22,7 @@ export const JUROR_PIN_LENGTH = 6;
 
 /**
  * Voucher orders may only be delivered inside the court estate — never to a
- * home or office address. Anything else must be collected.
+ * home or office address. Collection is unavailable.
  */
 export const JUROR_DELIVERY_VENUES = [
   {
@@ -56,7 +56,7 @@ export function isCourtDeliveryAddress(
 }
 
 export const JUROR_DELIVERY_RULE_MESSAGE =
-  "Juror meals can only be provided in the Jury Lounges or Jury Rooms at St Albans Crown Court or St Albans Magistrates' Court.";
+  "Choose the Crown Court jury lounge, Crown Court juror rooms or Magistrates’ Court juror rooms for delivery.";
 /** Fixed validity window for each activated HMCTS Juror ID. */
 /** Approved court room destinations. Juror meals must not be taken off site. */
 export const JUROR_APPROVED_ROOMS = [

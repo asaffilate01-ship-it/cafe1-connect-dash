@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 /**
  * Verified juror session for the gated Jury Only menu.
  * The PIN is NEVER stored — only the code and the balance shown on screen.
- * Held in sessionStorage so it dies with the tab (shared jury-room devices).
+ * Keep the verified ID in memory only, including on shared devices.
  */
 export type JurySession = {
   /** null when the juror has not opted into the voucher scheme — pay as normal. */
@@ -23,39 +23,16 @@ const TTL_MS = 45 * 60 * 1000;
 
 const listeners = new Set<() => void>();
 let cached: JurySession = null;
-let hydrated = false;
-
-function read(): JurySession {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as NonNullable<JurySession>;
-    if (!parsed?.verified_at || Date.now() - parsed.verified_at > TTL_MS) {
-      window.sessionStorage.removeItem(KEY);
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
+if (typeof window !== "undefined") {
+  try { window.sessionStorage.removeItem(KEY); } catch { /* storage disabled */ }
 }
 
 export const jurySession = {
   get(): JurySession {
-    if (!hydrated && typeof window !== "undefined") {
-      cached = read();
-      hydrated = true;
-    }
     return cached;
   },
   set(next: JurySession) {
     cached = next;
-    hydrated = true;
-    if (typeof window !== "undefined") {
-      if (next) window.sessionStorage.setItem(KEY, JSON.stringify(next));
-      else window.sessionStorage.removeItem(KEY);
-    }
     listeners.forEach((l) => l());
   },
   clear() {

@@ -32,8 +32,6 @@ import {
   jurorFoodDiscount,
   approvedJuryRoom,
   JUROR_APPROVED_ROOMS,
-  JUROR_DELIVERY_VENUES,
-  isCourtDeliveryAddress,
 } from "@/lib/juror";
 
 export const Route = createFileRoute("/checkout")({
@@ -61,7 +59,7 @@ type ScheduleMode = "asap" | "scheduled";
 function Checkout() {
   const c = useCart();
   const navigate = useNavigate();
-  const { user, loading } = useSession();
+  const { user: signedIn, loading } = useSession();
   const tabSession = useTab();
   const { status, settings, hours, holidays } = useStoreStatus();
   const place = useServerFn(createOrder);
@@ -71,9 +69,10 @@ function Checkout() {
   const checkPromo = useServerFn(validatePromo);
   const ctx = useOrderContext();
   const jurySessionActive = useJurySession();
+  const user = jurySessionActive ? null : signedIn;
   const [gateOpen, setGateOpen] = useState(false);
   const [requestedMode, setMode] = useState<Mode>(ctx?.mode ?? "collection");
-  const mode: Mode = tabSession?.judicial ? "dine_in" : requestedMode;
+  const mode: Mode = jurySessionActive ? "delivery" : tabSession?.judicial ? "dine_in" : requestedMode;
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>(
     ctx?.schedule_mode ?? "asap",
   );
@@ -128,6 +127,8 @@ function Checkout() {
   // Keep local state in sync when the setup gate updates the shared context.
   useEffect(() => {
     if (!ctx) return;
+    setJuryRoom(ctx.jury_room ?? "");
+    setCourtNumber("");
     setMode(ctx.mode);
     setScheduleMode(ctx.schedule_mode);
     setScheduledFor(ctx.scheduled_for ?? "");
@@ -335,7 +336,7 @@ function Checkout() {
     { id: string; label: string }[]
   >([]);
   const [courtLocation, setCourtLocation] = useState("");
-  const staffApproved = staffDiscountPercent > 0;
+  const staffApproved = !jurySessionActive && staffDiscountPercent > 0;
   useEffect(() => {
     if (!user) {
       setStaffDiscountPercent(0);
@@ -377,7 +378,6 @@ function Checkout() {
   const [beverageIds, setBeverageIds] = useState<string[]>([]);
   const [voucherBusy, setVoucherBusy] = useState(false);
   const [juryRoom, setJuryRoom] = useState(ctx?.jury_room ?? "");
-  // Jury Lounge orders: verified jurors may settle at the Café 1 counter.
   const jurorMenuId =
     jurySessionActive?.juror_id ?? jurySessionActive?.code ?? null;
   const [courtNumber,setCourtNumber]=useState("");
@@ -436,12 +436,7 @@ function Checkout() {
     loyaltyDiscount + promoDiscount + freeDrinkDiscount,
   );
   const grossTotal = Math.max(0, subtotal - discount) + delivery;
-  const counterEligible =
-    !!jurorMenuId && !onTab && selectedRoom?.id==="crown-lounge" && mode==="dine_in";
-  const [payAtCounter, setPayAtCounter] = useState(false);
-  useEffect(() => {
-    if (!counterEligible && payAtCounter) setPayAtCounter(false);
-  }, [counterEligible, payAtCounter]);
+
   const [voucherError, setVoucherError] = useState<string | null>(null);
   async function applyVoucher() {
     const code = voucherInput.trim().toUpperCase();
@@ -511,7 +506,7 @@ function Checkout() {
   const pointsDiscount =
     user && !onTab ? rewardDiscountCents(pointsToRedeem, total) : 0;
   const afterPoints = Math.max(0, total - pointsDiscount);
-  const tipCents = onTab
+  const tipCents = onTab || jurorMenuId
     ? 0
     : tipPercent === "custom"
       ? Math.max(
@@ -580,21 +575,11 @@ function Checkout() {
     }
     if (jurorMenuId || voucher) {
       const courtRoom = approvedJuryRoom(juryRoom.trim() || ctx?.jury_room);
-      if (!courtRoom || mode === "collection" || (mode==="dine_in" && courtRoom.id!=="crown-lounge")) {
+      if (!courtRoom || mode !== "delivery") {
         toast.error(
           "Juror meals are only served in approved Jury Lounges and Jury Rooms.",
         );
         setGateOpen(true);
-        return;
-      }
-      if (
-        mode === "delivery" &&
-        form.address_line1 &&
-        !isCourtDeliveryAddress(form.address_line1, courtRoom.venue.postcode)
-      ) {
-        toast.error(
-          "Please use the selected court Jury Lounge or Jury Room only.",
-        );
         return;
       }
     }
@@ -620,10 +605,10 @@ function Checkout() {
           customer_phone: jurorMenuId || onTab ? "" : form.customer_phone,
           customer_email: jurorMenuId || onTab ? "" : form.customer_email,
           company_name:
-            mode === "delivery" ? form.company_name || undefined : undefined,
-          address_line1: mode === "delivery" ? form.address_line1 : undefined,
-          city: mode === "delivery" ? form.city : undefined,
-          postcode: mode === "delivery" ? form.postcode : undefined,
+            mode === "delivery" && !internalJury ? form.company_name || undefined : undefined,
+          address_line1: mode === "delivery" ? selectedRoom?.venue.address_line1 ?? form.address_line1 : undefined,
+          city: mode === "delivery" ? selectedRoom?.venue.city ?? form.city : undefined,
+          postcode: mode === "delivery" ? selectedRoom?.venue.postcode ?? form.postcode : undefined,
           court_number: internalJury && selectedRoom?.id!=="crown-lounge" && courtNumber ? courtNumber:undefined,
           delivery_notes: internalJury || tabSession?.judicial
             ? undefined
@@ -655,7 +640,7 @@ function Checkout() {
             (voucher || jurorMenuId) && (juryRoom.trim() || ctx?.jury_room)
               ? (juryRoom.trim() || ctx?.jury_room)!.slice(0, 60)
               : undefined,
-          pay_at_counter: payAtCounter && counterEligible,
+          pay_at_counter: false,
           juror_id: jurorMenuId ?? undefined,
           court_location:
             staffApproved && mode === "delivery" ? courtLocation : undefined,
@@ -675,13 +660,6 @@ function Checkout() {
         toast.success(
           `Paid in full by court voucher (${money(res.voucher_cents)})`,
         );
-        navigate({
-          to: "/order/$orderId",
-          params: { orderId: res.order_id },
-          search: { token: res.tracking_token },
-        });
-      } else if (res.pay_at_counter) {
-        toast.success("Order sent to the kitchen — pay at the Café 1 counter");
         navigate({
           to: "/order/$orderId",
           params: { orderId: res.order_id },
@@ -791,7 +769,7 @@ function Checkout() {
               </button>
             </div>
           )}
-          {!user && !loading && !tabSession && (
+          {!user && !loading && !tabSession && !jurorMenuId && (
             <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
               <p className="font-semibold text-primary">
                 Earn loyalty points & get access to offers
@@ -833,7 +811,7 @@ function Checkout() {
             <p className="rounded-xl border p-4 font-bold">
               Judges’ Room only · No delivery charge
             </p>
-          ) : (
+          ) : jurorMenuId ? null : (
             <div className="rounded-2xl border border-border bg-card p-5">
               <p className="font-semibold">How would you like your order?</p>
               <div className="mt-3 grid grid-cols-3 gap-2">
@@ -911,7 +889,7 @@ function Checkout() {
               if(target)setForm(f=>({...f,address_line1:target.venue.address_line1,city:target.venue.city,postcode:target.venue.postcode}));
             }}>
               <option disabled value="">Choose a court location</option>
-              {JUROR_APPROVED_ROOMS.filter(room=>mode==="delivery"||room.id==="crown-lounge").map(room=><option key={room.id} value={room.label}>{room.label}</option>)}
+              {JUROR_APPROVED_ROOMS.map(room=><option key={room.id} value={room.label}>{room.label}</option>)}
             </select></label>
             {selectedRoom && selectedRoom.id!=="crown-lounge" && <label className="block">Court number if the usher has asked for it
             <input className="mt-2 block h-12 w-full rounded-xl border px-3" inputMode="numeric" maxLength={3} value={courtNumber} onChange={e=>{if(/^(?:[1-9]\d{0,2})?$/.test(e.target.value))setCourtNumber(e.target.value)}}/>
@@ -989,7 +967,7 @@ function Checkout() {
             </div>
           )}
 
-          {mode === "delivery" && (
+          {mode === "delivery" && !jurorMenuId && !voucher && (
             <div className="rounded-2xl border border-border bg-card p-5">
               <p className="font-semibold">Delivery address</p>
               {staffApproved && courtLocations.length > 0 ? (
@@ -1022,58 +1000,6 @@ function Checkout() {
                     placeholder="Notes for the driver (optional)"
                     className="h-11 w-full rounded-xl border border-border bg-background px-4"
                   />
-                </div>
-              ) : voucher || jurorMenuId ? (
-                <div className="mt-3 space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    Juror orders are served only in the approved Jury Lounges
-                    and Jury Rooms. Choose your court:
-                  </p>
-                  {JUROR_DELIVERY_VENUES.map((v) => {
-                    const selected =
-                      isCourtDeliveryAddress(
-                        form.address_line1,
-                        form.postcode,
-                      ) && form.address_line1 === v.address_line1;
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => {
-                          setForm({
-                            ...form,
-                            address_line1: v.address_line1,
-                            city: v.city,
-                            postcode: v.postcode,
-                          });
-                          setArea(null);
-                        }}
-                        className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm ${selected ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-background"}`}
-                      >
-                        <span>{v.label}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {v.postcode}
-                        </span>
-                      </button>
-                    );
-                  })}
-                  <textarea
-                    placeholder="Jury room / court room and any notes (optional)"
-                    value={form.delivery_notes}
-                    onChange={(e) =>
-                      setForm({ ...form, delivery_notes: e.target.value })
-                    }
-                    className="min-h-20 w-full rounded-xl border border-border bg-background p-3"
-                  />
-                  {!isCourtDeliveryAddress(
-                    form.address_line1,
-                    form.postcode,
-                  ) && (
-                    <p className="text-xs text-destructive">
-                      Select your permitted jury-room location above. Collection
-                      outside jury areas is not available.
-                    </p>
-                  )}
                 </div>
               ) : (
                 <>
@@ -1225,7 +1151,7 @@ function Checkout() {
             ))}
             </ul>
           </section>)}
-          {!onTab && (
+          {!onTab && !jurorMenuId && (
             <div className="mt-4 border-t border-border pt-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Promo code
@@ -1523,7 +1449,7 @@ function Checkout() {
                 <span>−{money(pointsDiscount)}</span>
               </div>
             )}
-            {!onTab && (
+            {!onTab && !jurorMenuId && (
               <div className="!mt-3 rounded-xl border border-border bg-background p-3">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Add a tip for the team
@@ -1578,25 +1504,6 @@ function Checkout() {
               </p>
             )}
           </div>
-          {counterEligible && (
-            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-primary/40 bg-primary/5 p-4 text-sm">
-              <input
-                type="checkbox"
-                checked={payAtCounter}
-                onChange={(e) => setPayAtCounter(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
-              />
-              <span>
-                <span className="font-semibold text-primary">
-                  Pay at the Café 1 counter
-                </span>
-                <span className="mt-1 block text-muted-foreground">
-                  Jury Lounge orders only. We start your order straight away and
-                  you settle at the counter by card or cash when you collect it.
-                </span>
-              </span>
-            </label>
-          )}
           <button
             type="submit"
             form="checkout-form"
@@ -1618,8 +1525,8 @@ function Checkout() {
                     ? `Add £${((minOrder - subtotal) / 100).toFixed(2)} more`
                     : onTab
                       ? "Add to tab"
-                      : payAtCounter && counterEligible
-                        ? "Place order — pay at the counter"
+                      : voucher && total === 0
+                        ? "Place order with voucher"
                         : "Place order & pay"}
           </button>
           <p className="mt-2 text-center text-xs text-muted-foreground">
