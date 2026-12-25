@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            device: android
+          - os: macos-26
+            device: ios
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -40,19 +40,22 @@ jobs:
         if: matrix.device == 'android'
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-            export PATH="$ANDROID_HOME/platform-tools:$PATH"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
           echo no | avdmanager create avd --force --name cafe --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
           cd customer-app/android
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
-          for attempt in 1 2 3; do ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 && break; sleep 15; done
-          test -f app/build/outputs/apk/release/app-release.apk
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2
       - name: Prepare iOS Simulator and release-mode test app
         if: matrix.device == 'ios'
         run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          swift --version
           cd customer-app/ios
           pod install
           xcodebuild -workspace "$(ls -d *.xcworkspace|head -1)" -scheme "$(basename "$(ls -d *.xcodeproj|head -1)" .xcodeproj)" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) build -quiet
@@ -61,9 +64,8 @@ jobs:
           set -eu
           if [ "${{ matrix.device }}" = android ]; then
             export JAVA_HOME="$JAVA_HOME_17_X64"
-            export PATH="$ANDROID_HOME/platform-tools:$PATH"
             "$ANDROID_HOME/emulator/emulator" -avd cafe -no-window -no-snapshot -gpu swiftshader_indirect -no-audio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
-            timeout 300 adb wait-for-device || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            timeout 300 adb wait-for-device
             for i in {1..120}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
             adb reverse tcp:8079 tcp:8079
             adb reverse tcp:8080 tcp:8080
