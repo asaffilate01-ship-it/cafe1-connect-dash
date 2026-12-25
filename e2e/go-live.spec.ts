@@ -172,3 +172,25 @@ test("browse and customise without blocking setup or clipped controls", async ({
   await expect(summary).toContainText("Café 1 Classics");
   await expect(summary.getByRole("link",{name:/View basket/i})).toContainText("£6.00");
 });
+
+test("usher balances have their own private entry without starting a delivery", async ({ page }) => {
+  await openHealthy(page, "/jury-menu");
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  const usher = page.getByRole("button", { name: "Usher orders", exact: true });
+  await usher.click();
+  const id = page.getByLabel("Juror ID", { exact: true });
+  const pin = page.getByLabel("Private six-digit PIN");
+  await expect(id).toHaveAttribute("type", "password");
+  await expect(pin).toHaveAttribute("type", "password");
+  await id.fill("FIXTURE-ONLY");
+  await pin.fill("123");
+  await page.getByRole("button", { name: "Check balance" }).click();
+  expect(await pin.evaluate((input) => input.matches(":invalid"))).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect(pin).toHaveValue("");
+  await expect(id).toHaveValue("");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Order food", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Open the Jury Only menu/i })).toBeVisible();
+  await expect(pin).toHaveCount(0);
+});
