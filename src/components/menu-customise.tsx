@@ -134,7 +134,7 @@ export function CustomiseSheet({
             {preview && <p className="text-xs font-bold uppercase text-primary">Private preview · Allergen review pending</p>}
             <Dialog.Title className="break-words font-display text-2xl font-bold">{item.name}</Dialog.Title>
             {!preview && <p aria-live="polite" className="mt-1 text-sm font-medium">
-              {money(item.price_cents)} base{selected.length>0 && <> · {selected.length} {selected.length===1?"choice":"choices"}</>} · {money(unit)} each
+              {money(item.price_cents)} base · {selectionErrors.length ? "Choose required options for total" : money(unit)+" each"}
             </p>}
             {item.description && (
               <p className="mt-1 max-h-[12dvh] overflow-auto text-sm text-muted-foreground">{item.description}</p>

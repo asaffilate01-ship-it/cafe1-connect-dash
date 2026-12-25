@@ -111,3 +111,60 @@ test("counter search accounts for required extras, keeps allergy filters and pre
     page.getByRole("link", { name: "Checkout", exact: true }),
   ).toHaveCount(0);
 });
+
+test("checkout retains preparations in a single Café 1 order without submitting", async ({
+  page,
+}) => {
+  await page.route("https://e2e.invalid/**", (route) => route.abort());
+  await page.addInitScript(() => {
+    const updated_at = Date.now();
+    localStorage.setItem(
+      "cafe1_order_ctx_v1",
+      JSON.stringify({
+        mode: "collection",
+        schedule_mode: "asap",
+        updated_at,
+      }),
+    );
+    localStorage.setItem(
+      "cafe1_cart_v1",
+      JSON.stringify({
+        updated_at,
+        items: [
+          {
+            menu_item_id: "10000000-0000-4000-8000-000000000001",
+            kitchen: "classics",
+            name: "Toast",
+            qty: 2,
+            price_cents: 225,
+            base_price_cents: 200,
+            notes: "Lightly toasted",
+            modifiers: [
+              { id: "spread", name: "Extra spread", price_cents: 25 },
+            ],
+          },
+          {
+            menu_item_id: "10000000-0000-4000-8000-000000000002",
+            kitchen: "icova",
+            name: "Tea",
+            qty: 1,
+            price_cents: 150,
+            base_price_cents: 150,
+            modifiers: [],
+          },
+        ],
+      }),
+    );
+  });
+  await page.goto("/checkout");
+  const summary = page.getByRole("complementary", { name: "Order summary" });
+  await expect(summary.getByRole("listitem")).toHaveCount(2);
+  await expect(summary).toContainText("Lightly toasted");
+  await expect(summary).toContainText("Extra spread");
+  await expect(summary).toContainText("£4.50");
+  await expect(summary).toContainText("£1.50");
+  await expect(summary).not.toContainText(/Icova|Café 1 Classics/);
+  await expect(
+    summary.getByRole("link", { name: "Edit basket" }),
+  ).toHaveAttribute("href", "/cart");
+});

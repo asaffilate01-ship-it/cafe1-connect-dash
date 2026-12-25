@@ -237,8 +237,6 @@ function MenuPage() {
     return navigate({ search: { category:category ?? linkedItem?.section, deals, juror: jurorParam }, replace: true, resetScroll: false });
   }
 
-  const filtersOn =
-    savedOnly || vegOnly || under5 || !!selected || !!deals || temp !== "any" || !!excludedAllergen || !!dietaryTag;
   function clearFilters() {
     resetLocal();
     void navigate({search: {juror:jurorParam}, replace: linked, resetScroll:false});
@@ -457,7 +455,7 @@ function MenuPage() {
               {compact?<LayoutGrid size={18}/>:<Rows3 size={18}/>}<span>{compact?"Cards":"List"}</span>
             </button>
             <span className="c1-count" aria-live="polite">{formatCount(filtered?.items.length??0,"item")}</span>
-            {(filtersOn||q) && <button className="c1-reset" onClick={()=>{resultsTop();clearFilters()}}>Reset</button>}
+            {activeFilters>0 && <button className="c1-reset" onClick={()=>{resultsTop();clearFilters()}}>Reset</button>}
           </div>
           {available.length ? <div className="c1-mobile-index">
             <Sheet open={categoryOpen} onOpenChange={setCategoryOpen}>

@@ -180,7 +180,6 @@
 .c1-follow{width:100%;scroll-margin:calc(var(--head) + 140px) 0 calc(5rem + env(safe-area-inset-bottom))}
 .c1-next{border:0;border-top:1px solid var(--line);margin:0;border-radius:0;padding:8px 0 0;gap:0 12px}
 .c1-next span{flex-basis:100%;font-size:14px}
-.c1-grid>.c1-dish:only-child:has(.c1-follow){flex-wrap:wrap}
 /* The illustrated counter and the printed menu share the same two inks. */
 .c1-cover {
   position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
@@ -219,7 +218,7 @@
 .c1-applied button{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:650;padding:6px 12px;min-height:44px;border:1px solid var(--line);background:oklch(.957 .048 85);border-radius:8px}
 .c1-applied p{width:100%;font-size:14px;color:var(--quiet)}
 @media(min-width:768px){.c1-grid>.c1-dish:only-child .c1-details{flex-basis:205px}}
-.c1-grid>.c1-dish:only-child .c1-follow{flex-basis:100%}
+@media(min-width:700px){.c1-grid>.c1-dish:only-child .c1-follow{flex-basis:100%}}
 @media(max-width:1023px){
  .c1-table svg:last-child{display:none}
  .c1-table svg{width:46%}
