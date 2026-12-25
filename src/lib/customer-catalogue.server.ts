@@ -1,5 +1,6 @@
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
-import { cafeRangeFor, CAFE_RANGES } from "./cafe-ranges";
+import { sectionFor, sections, sectionIds } from "./menu-sections";
+import { cafeRangeFor } from "./cafe-ranges";
 import { publicDish, ST_ALBANS_SITE } from "./public-dish";
 export async function customerCatalogue() {
   const [cats, items] = await Promise.all([
@@ -24,14 +25,16 @@ export async function customerCatalogue() {
       cat = i.category_id && names.get(i.category_id);
     if (!cat || !name) return [];
     const range = cafeRangeFor(cat, name);
+    const section = sectionFor(cat,name);
     return [
       {
         id: i.id,
         name,
-        category: cat,
+        section,
+        category: sections[section],
         description: i.description,
         range,
-        brand: CAFE_RANGES.find((r) => r.id === range)?.name,
+        brand: "Café 1",
         price: i.price_cents,
       },
     ];
@@ -40,7 +43,7 @@ export async function customerCatalogue() {
     {
       items: rows.sort(
         (a, b) =>
-          Number(b.range === "classics") - Number(a.range === "classics"),
+          sectionIds.indexOf(a.section) - sectionIds.indexOf(b.section),
       ),
     },
     { headers: { "Cache-Control": "no-store" } },

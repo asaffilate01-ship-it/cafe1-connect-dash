@@ -56,7 +56,7 @@ function App() {
       : width / Math.max(1, fontScale || 1) >= 700
         ? 2
         : 1;
-  const [range, setRange] = useState("");
+  const [category, setCategory] = useState("");
   const [query, setQuery] = useState(""),
     [items, setItems] = useState([]),
     [state, setState] = useState("Loading the menu…"),
@@ -91,21 +91,21 @@ function App() {
       clearTimeout(timer);
     };
   }, [retry]);
-  const brands = [...new Map(items.map((i) => [i.range, i.brand]))];
+  const categories = [...new Set(items.map((i) => i.category).filter(Boolean))];
   const words = normalise(query).split(" ");
   const matches = items.filter((item) => {
     const text = normalise(
-      [item.name, item.brand, item.category, item.description].join(" "),
+      [item.name, item.category, item.description].join(" "),
     );
     return words.every((word) => text.includes(word));
   });
-  const filtered = range
-    ? matches.filter((item) => item.range === range)
+  const filtered = category
+    ? matches.filter((item) => item.category === category)
     : matches;
-  const searchAll = range && matches.length > 0 && filtered.length === 0;
+  const searchAll = category && matches.length > 0 && filtered.length === 0;
   function resetSearch() {
     if (!searchAll) setQuery("");
-    setRange("");
+    setCategory("");
     if (state) setRetry((n) => n + 1);
   }
   return (
@@ -146,7 +146,7 @@ function App() {
               color: "#302019",
             }}
           >
-            {brands.find(([key]) => key === range)?.[1] || "Café 1 menu"}
+            {category || "Café 1 menu"}
           </Text>
         </View>
       )}
@@ -196,18 +196,18 @@ function App() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 8, paddingVertical: 10 }}
         >
-          {[["", "All dishes"], ...brands].map(([key, label]) => (
+          {["", ...categories].map((key) => (
             <Pressable
               key={key}
               accessibilityRole="button"
-              accessibilityState={{ selected: key === range }}
+              accessibilityState={{ selected: key === category }}
               onPress={() => {
-                setRange(key);
+                setCategory(key);
                 setQuery("");
               }}
               style={{
                 justifyContent: "center",
-                backgroundColor: key === range ? "#9d2018" : "white",
+                backgroundColor: key === category ? "#9d2018" : "white",
                 borderRadius: 22,
                 minHeight: 44,
                 paddingHorizontal: 16,
@@ -216,10 +216,10 @@ function App() {
               <Text
                 style={{
                   fontWeight: "600",
-                  color: key === range ? "white" : "#302019",
+                  color: key === category ? "white" : "#302019",
                 }}
               >
-                {label}
+                {key || "All dishes"}
               </Text>
             </Pressable>
           ))}
@@ -227,7 +227,7 @@ function App() {
       </View>
       <FlatList
         style={{ flex: 1 }}
-        key={columns + "-" + range}
+        key={columns + "-" + category}
         numColumns={columns}
         keyboardShouldPersistTaps="handled"
         data={filtered}
@@ -243,7 +243,7 @@ function App() {
               style={{ marginBottom: 10, color: "#645950" }}
             >
               {filtered.length} {filtered.length === 1 ? "dish" : "dishes"} ·
-              One basket across all brands
+              Café 1 St Albans
             </Text>
           ) : null
         }
@@ -259,7 +259,7 @@ function App() {
                 {state
                   ? "Try again"
                   : searchAll
-                    ? "Search all brands"
+                    ? "Search all categories"
                     : "Show all dishes"}
               </Text>
             </Pressable>
@@ -282,7 +282,7 @@ function App() {
             })}
           >
             <Text style={{ color: "#745143", fontSize: 13 }}>
-              {[item.brand, item.category].filter(Boolean).join(" · ")}
+              {item.category}
             </Text>
             <Text style={{ fontWeight: "700", fontSize: 19, color: "#302019" }}>
               {item.name}
@@ -315,7 +315,7 @@ function App() {
         )}
         ListFooterComponent={
           <Text style={{ color: "#58493f", marginVertical: 12 }}>
-            Mix brands in one online basket. For allergy advice call 01727
+            For allergy advice call 01727
             753228 before ordering.
           </Text>
         }
