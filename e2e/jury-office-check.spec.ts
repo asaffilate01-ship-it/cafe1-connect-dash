@@ -6,10 +6,10 @@ test("jury-office reports only the newest complete local comparison", async ({ p
     const nativeText = File.prototype.text;
     File.prototype.text = function () {
       if (this.name !== "old-slow.csv") return nativeText.call(this);
-      const file = this;
+      const readText = nativeText.bind(this);
       return new Promise<string>((resolve, reject) => {
         window.addEventListener("release-synthetic-court-file", () => {
-          void nativeText.call(file).then((value) => {
+          void readText().then((value) => {
             resolve(value);
             document.documentElement.dataset.slowCourtRead = "completed";
           }, reject);
@@ -26,9 +26,13 @@ test("jury-office reports only the newest complete local comparison", async ({ p
   const file = (name: string, csv: string) => ({
     name, mimeType: "text/csv", buffer: Buffer.from(csv),
   });
+  await expect(cafe).toBeEnabled();
+  await expect(court).toBeEnabled();
   await cafe.setInputFiles(file("cafe.csv", "Date,Juror ID,Transactions,Amount claimed GBP\n2026-11-02,J-TEST,2,5.71"));
+  await expect(page.getByText("1 funded juror-days in claim")).toBeVisible();
   const overlap = "Juror ID,Date,Status\nJ-TEST,2026-11-02,paid";
   await court.setInputFiles(file("court.csv", overlap));
+  await expect(page.getByText("1 eligible paid records loaded")).toBeVisible();
   await expect(page.getByText("1 matching entries to check")).toBeVisible();
   const download = page.getByRole("button", { name: "Export review CSV" });
   await expect(download).toBeVisible();

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import {
   cafeClaimsFromCsv,
@@ -29,6 +29,8 @@ export const Route = createFileRoute("/jury-office-check")({
 });
 
 function JuryOfficeCheck() {
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => { setInteractive(true); }, []);
   const [days, setDays] = useState(["", "", ""]);
   const [attended, used, claimed] = days.map(Number);
   const complete = days.every((d) => /^\d{1,3}$/.test(d) && Number(d) <= 366);
@@ -182,6 +184,7 @@ function JuryOfficeCheck() {
             this checker. Use Juror IDs only. Leave out names and case details.
           </p>
         </div>
+        {!interactive && <p role="status" className="mt-3 text-sm text-muted-foreground">Preparing the local file checker…</p>}
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <section className="rounded-2xl border border-border bg-card p-6">
             <FileSpreadsheet className="h-7 w-7 text-primary" />
@@ -202,6 +205,7 @@ function JuryOfficeCheck() {
             <input
               id="cafe-claim-file"
               type="file"
+              disabled={!interactive}
               accept=".csv,text/csv"
               className="mt-2 block min-h-11 w-full rounded-xl border border-border p-2 text-sm"
               onChange={(event) => {
@@ -240,6 +244,7 @@ function JuryOfficeCheck() {
             <input
               id="court-claim-file"
               type="file"
+              disabled={!interactive}
               accept=".csv,text/csv"
               className="mt-2 block min-h-11 w-full rounded-xl border border-border p-2 text-sm"
               onChange={(event) => {
