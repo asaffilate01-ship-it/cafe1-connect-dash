@@ -55,6 +55,7 @@ function JuryMenuPage() {
     opted_in_today: boolean;
   }>(null);
 
+  const [checkingBalance, setCheckingBalance] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,70 +123,98 @@ function JuryMenuPage() {
     return (
       <div className="min-h-screen bg-background">
         <SiteHeader />
-        <div className="mx-auto max-w-md px-4 py-14">
-          <div className="rounded-3xl border border-border bg-card p-8 shadow-brand">
-            <div className="mb-5 grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground">
-              <Lock className="h-6 w-6" />
+        <div className="mx-auto max-w-md px-4 pt-5 pb-28 sm:pt-12">
+          <div className="rounded-3xl border border-border bg-card p-5 shadow-brand sm:p-8">
+            <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[.18em] text-primary">
+              <Lock className="size-4" /> Jury only menu
+            </p>
+            <div role="group" aria-label="Jury services" className="mt-4 grid grid-cols-2 rounded-2xl bg-muted p-1 text-sm font-bold">
+              {["Order food", "Usher orders"].map((label, index) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={checkingBalance === (index === 1)}
+                  className="min-h-12 rounded-xl px-2 aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
+                  onClick={() => {
+                    if (checkingBalance === (index === 1)) return;
+                    setCheckingBalance(index === 1);
+                    setCode("");
+                    setError(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <p className="text-xs font-black uppercase tracking-[.25em] text-primary">
-              Jury only menu
-            </p>
-            <details className="my-4 rounded-xl border p-4 text-left text-sm">
-              <summary className="cursor-pointer font-bold">How to use your jury voucher</summary>
-              <ol className="ml-5 mt-3 list-decimal space-y-2">
-                <li>
-                  Enter your Juror ID here or on the café tablet. If you need help, show the ID
-                  privately at the till. Keep your PIN private.
-                </li>
-                <li>
-                  Choose your meal and check the included drink, allergens and any extras. Ask staff
-                  about allergies before ordering.
-                </li>
-                <li>
-                  Select your approved court handover point. During deliberations, follow the
-                  usher’s instructions. Never enter case information or use a phone where
-                  prohibited.
-                </li>
-                <li>
-                  Check your allowance, enter your PIN privately and pay any balance. Keep the
-                  receipt and sign out on shared devices.
-                </li>
-                <li>
-                  Tell the Jury Office which meals were funded when claiming expenses. Ask them
-                  about any remaining entitlement or corrected orders.
-                </li>
-              </ol>
-            </details>
-            <h1 className="mt-2 font-display text-3xl font-black">Open the jury menu</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Enter the Juror ID on your summons or jury sheet. Looking at the menu costs nothing.
-              You’ll need your private PIN to use a voucher.
-            </p>
-            {(cart.get().items.length > 0 || tab.get()) && (
-              <p className="my-3 text-sm">
-                Opening the jury menu starts a fresh basket and closes any open tab.
-              </p>
+            {checkingBalance ? (
+              <>
+                <h1 className="mt-5 font-display text-2xl font-black">Check an usher order</h1>
+                <p className="my-3 text-sm text-muted-foreground">
+                  If an usher placed your order, check what’s left to pay after your voucher.
+                  Your basket stays as it is.
+                </p>
+                <JuryBalance />
+              </>
+            ) : (
+              <>
+                <h1 className="mt-2 font-display text-3xl font-black">Open the jury menu</h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Enter the Juror ID on your summons or jury sheet.
+                  You’ll need your private PIN to use a voucher.
+                </p>
+                {(cart.get().items.length > 0 || tab.get()) && (
+                  <p className="my-3 text-sm">
+                    Opening the jury menu starts a fresh basket and closes any open tab.
+                  </p>
+                )}
+                <form onSubmit={verify} className="mt-6 space-y-3">
+                  <input
+                    required
+                    type="password"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    aria-label="Juror ID"
+                    autoComplete="off"
+                    placeholder="JUROR ID"
+                    className="h-14 w-full rounded-2xl border border-border bg-background px-4 text-center font-mono text-xl tracking-[0.3em]"
+                  />
+                  {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
+                  <button
+                    disabled={busy}
+                    className="h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground shadow-brand disabled:opacity-60"
+                  >
+                    {busy ? "Checking…" : "Open the Jury Only menu"}
+                  </button>
+                </form>
+                <details className="my-4 rounded-xl border p-4 text-left text-sm">
+                  <summary className="cursor-pointer font-bold">How to use your jury voucher</summary>
+                  <ol className="ml-5 mt-3 list-decimal space-y-2">
+                    <li>
+                      Enter your Juror ID here or on the café tablet. If you need help, show the ID
+                      privately at the till. Keep your PIN private.
+                    </li>
+                    <li>
+                      Choose your meal and check the included drink, allergens and any extras. Ask staff
+                      about allergies before ordering.
+                    </li>
+                    <li>
+                      Select your approved court handover point. During deliberations, follow the
+                      usher’s instructions. Never enter case information or use a phone where
+                      prohibited.
+                    </li>
+                    <li>
+                      Check your allowance, enter your PIN privately and pay any balance. Keep the
+                      receipt and sign out on shared devices.
+                    </li>
+                    <li>
+                      Tell the Jury Office which meals were funded when claiming expenses. Ask them
+                      about any remaining entitlement or corrected orders.
+                    </li>
+                  </ol>
+                </details>
+              </>
             )}
-            <form onSubmit={verify} className="mt-6 space-y-3">
-              <input
-                required
-                type="password"
-                autoFocus
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                aria-label="Juror ID"
-                autoComplete="off"
-                placeholder="JUROR ID"
-                className="h-14 w-full rounded-2xl border border-border bg-background px-4 text-center font-mono text-xl tracking-[0.3em]"
-              />
-              {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
-              <button
-                disabled={busy}
-                className="h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground shadow-brand disabled:opacity-60"
-              >
-                {busy ? "Checking…" : "Open the Jury Only menu"}
-              </button>
-            </form>
             <p className="mt-5 text-center text-xs text-muted-foreground">
               Need your daily allowance or spending PIN?{" "}
               <Link
