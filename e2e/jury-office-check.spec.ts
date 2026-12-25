@@ -9,13 +9,15 @@ test("jury-office reports only the newest complete local comparison", async ({ p
       const file = this;
       return new Promise<string>((resolve, reject) => {
         window.addEventListener("release-synthetic-court-file", () => {
-          void nativeText.call(file).then(resolve, reject);
+          void nativeText.call(file).then((value) => {
+            resolve(value);
+            document.documentElement.dataset.slowCourtRead = "completed";
+          }, reject);
         }, { once: true });
         document.documentElement.dataset.slowCourtRead = "started";
       });
     };
-    const source = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem")?.value;
-    if (source) localStorage.setItem("cafe1_cookie_consent", JSON.stringify({ analytics: false, marketing: false }));
+    localStorage.setItem("cafe1_cookie_consent", JSON.stringify({ analytics: false, marketing: false }));
   });
   await page.goto("/jury-office-check");
   await expect(page.getByRole("heading", { name: "Check meal claims" })).toBeVisible();
@@ -37,6 +39,7 @@ test("jury-office reports only the newest complete local comparison", async ({ p
   await court.setInputFiles(file("new.csv", "Juror ID,Date,Status\nJ-OTHER,2026-11-02,paid"));
   await expect(page.getByText("0 matching entries to check")).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("release-synthetic-court-file")));
+  await expect(page.locator("html")).toHaveAttribute("data-slow-court-read", "completed");
   await expect(page.getByText("0 matching entries to check")).toBeVisible();
 
   await court.setInputFiles(file("malformed.csv", "Juror ID,Date,Status\nJ-TEST,,paid"));
