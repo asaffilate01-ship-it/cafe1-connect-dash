@@ -21,7 +21,11 @@ create function pg_temp.submit(changes jsonb) returns jsonb language sql as $$
 $$;
 select throws_ok($$select pg_temp.submit('{}')$$,'P0001','Manager or designated till staff required','ordinary staff refused');
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111112',true);
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111112","role":"authenticated","aal":"aal1"}',true);
+select throws_ok($$select public.cafe1_designate_jury_operator('11111111-1111-4111-8111-111111111111','2027-01-06')$$,'P0001','Manager multi-factor authentication is required','manager must complete MFA before delegating');
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111112","role":"authenticated","aal":"aal2"}',true);
 select public.cafe1_designate_jury_operator('11111111-1111-4111-8111-111111111111','2027-01-06');
+select is((select count(*) from public.cafe1_jury_operators() where id='11111111-1111-4111-8111-111111111111'),1::bigint,'manager sees the designated staff member');
 select throws_ok($$select pg_temp.submit('{}')$$,'P0001','Check active Juror ID, PIN setup and today’s verified attendance','attendance required');
 insert into public.juror_daily_presence(holder_id,for_date,room) values('33333333-3333-4333-8333-333333333333','2027-01-05','Crown');
 select throws_ok($$select pg_temp.submit('{"room":"Outside"}')$$,'P0001','Verified court handover required','invalid destination');

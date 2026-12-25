@@ -24,7 +24,7 @@ grant select on public.jury_handovers to service_role;
 
 create function public.cafe1_designate_jury_operator(_staff uuid, _until date)
 returns void language plpgsql security definer set search_path='' as $$
-declare manager uuid:=auth.uid();
+declare manager uuid:=public.cafe1_assert_finance_manager();
 begin
   if manager is null or public.has_role(manager,'admin') is not true then
     raise exception 'Manager required';
@@ -247,7 +247,7 @@ create function public.cafe1_jury_operators()
 returns table(id uuid,name text,until date)
 language plpgsql security definer set search_path='' as $$
 begin
-  if auth.uid() is null or public.has_role(auth.uid(),'admin') is not true then raise exception 'Manager required'; end if;
+  perform public.cafe1_assert_finance_manager();
   return query select r.user_id,coalesce(nullif(p.full_name,''),p.email,'Staff')||' · '||right(r.user_id::text,6),j.expires_on
     from public.user_roles r left join public.profiles p on p.id=r.user_id
     left join public.jury_operators j on j.staff_id=r.user_id
