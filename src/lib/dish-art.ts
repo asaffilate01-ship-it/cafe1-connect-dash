@@ -69,6 +69,25 @@ export function dishArt(category: string, name: string) {
       ? "shawarma"
       : section;
   if (/\b(mac|macaroni) (and )?cheese\b/.test(n)) return "mac";
+  if (/sprinkle/.test(n)) return "sprinkle";
+  if (/croissant/.test(label)) return "croissant";
+  if (/crisps?\b/.test(n)) return "crisps";
+  if (/desi breakfast/.test(label) && /omelette.*chana|full desi/.test(n))
+    return "desi";
+  if (/chana|chickpea/.test(n)) return "chana";
+  if (/grilled tomato/.test(n)) return "tomatoes";
+  if (/fish fingers?/.test(n) && !n.includes("chips")) return "fish";
+  if (/mushroom/.test(n)) return "mushrooms";
+  if (/fried egg/.test(n)) return "fried";
+  if (/scrambled/.test(n)) return "scrambled";
+  if (/boiled/.test(n)) return "boiled";
+  if (/rashers?/.test(n)) return "rashers";
+  if (/beans on toast/.test(n)) return "beanToast";
+  if (/cheese on toast/.test(n)) return "cheeseToast";
+  if (/chocolate spread/.test(n)) return "spread";
+  if (/\bjam\b/.test(n)) return "jam";
+  if (/marmalade/.test(n)) return "marmalade";
+  if (/butter/.test(n) && /toast/.test(label)) return "butter";
   if (/gulab|jamun/.test(n)) return "jamun";
   if (/kheer|rice pudding/.test(n)) return "pudding";
   if (/pasty|pasties/.test(label)) return "pasty";

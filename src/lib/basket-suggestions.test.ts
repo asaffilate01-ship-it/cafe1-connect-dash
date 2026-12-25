@@ -122,3 +122,17 @@ it("validates the standalone dish, mandatory side and exact bowl choice counts",
   expect(ordered("Chicken curry", [side])).toEqual(["Side"]);
   expect(ordered("Noodle bowl", groups)).toEqual(["Type", "Sauce", "Protein"]);
 });
+it.each([
+  ["Toast", "Beans on toast", "beanToast"],
+  ["Toast", "Strawberry jam", "jam"],
+  ["Extras", "Fried egg", "fried"],
+  ["Extras", "Fish fingers", "fish"],
+  ["Desserts", "Sprinkle cake", "sprinkle"],
+  ["Snacks", "Crisps", "crisps"],
+  ["Side", "Naan", "naan"],
+  ["Side", "Paratha", "flatbread"],
+  ["Side", "Rice", "rice"],
+  ["Curry", "Chana", "chana"],
+])("uses a specific illustration for %s / %s", (cat, item, art) =>
+  expect(dishArt(cat, item)).toBe(art),
+);
