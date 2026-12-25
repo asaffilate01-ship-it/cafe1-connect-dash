@@ -2,7 +2,9 @@ import { mealSteps, stepFor, mealCombos } from "@/lib/meal-steps";
 import { type CafeRangeId } from "@/lib/cafe-ranges";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState, useRef } from "react";
-import { Leaf, X, Plus, Minus, ShieldCheck } from "lucide-react";
+import "./counter-extras.css";
+import { CafePrint } from "./cafe-print";
+import { Leaf, X, Plus, Minus, ShieldCheck, PackageOpen, Utensils } from "lucide-react";
 import { toast } from "sonner";
 import { cart, type CartItem, type CartModifier } from "@/lib/cart";
 import { money } from "@/lib/format";
@@ -95,6 +97,15 @@ export function CustomiseSheet({
       is_veg: m.is_veg,
     }));
   const unit = item.price_cents + selected.reduce((s, m) => s + m.price_cents, 0);
+  const optional=groups.filter(g=>!g.required).flatMap(g=>g.modifiers).filter(m=>chosen[m.id]);
+  const optionalCost=optional.reduce((sum,m)=>sum+m.price_cents,0);
+  const delta=editing?unit*qty-editing.price_cents*editing.qty:0;
+  function clearExtras(){
+    setProblem("");
+    setSide(undefined);
+    const removable=new Set(optional.map(m=>m.id));
+    setChosen(current=>Object.fromEntries(Object.entries(current).filter(([id])=>!removable.has(id))));
+  }
   const changesVegetarianItem = item.is_veg && selected.some((modifier) => !modifier.is_veg);
 
   function add() {
@@ -162,7 +173,10 @@ export function CustomiseSheet({
                 <span className="font-semibold text-primary">Change</span>
               </button>)}
           </div>}
-          {editing && <p className="mb-3 font-semibold">Edit your item · {money(editing.price_cents * editing.qty)} in basket</p>}
+          {editing && <div className="counter-diff">
+            <span>{editing.qty} × in basket <b>{money(editing.price_cents * editing.qty)}</b></span>
+            {!selectionErrors.length && <span aria-live="polite">{delta===0 ? "Price unchanged" : money(Math.abs(delta))+(delta>0?" more":" less")}</span>}
+          </div>}
           {retiredOptions.length > 0 && (
             <p className="mb-3 text-sm font-semibold text-red-800" role="alert">
               No longer available — {retiredOptions.map(m => m.name).join(", ")}. Updating will remove these options.
@@ -175,12 +189,17 @@ export function CustomiseSheet({
             Options may change allergens. For allergies or cross-contact advice, call{" "}
             <a href="tel:+441727753228" className="font-semibold underline">01727 753228</a> before ordering.
           </Dialog.Description>
+          {!active && optional.length>0 && !preview && <div className="counter-picked" role="group" aria-label="Selected extras">
+            <div><strong>Extras · {money(optionalCost*qty)}{qty>1?" for "+qty:""}</strong>
+            <button type="button" onClick={clearExtras}>Clear extras</button></div>
+            <p>{optional.map(m=>m.name).join(" · ")}</p>
+          </div>}
           {!active && visible.length>0 && !!steps.length && <h3 className="mb-3 font-display text-xl font-bold">Upgrades & extras</h3>}
           {visible.map((g) => {
             if(g===meal && sides) return <fieldset key={g.name} className="mb-5">
               <legend className="font-display text-xl font-bold">Make it a meal</legend>
               <p className="mb-3 text-sm text-muted-foreground">Choose a side and a drink, or keep your dish on its own.</p>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="counter-sides" style={{gridTemplateColumns:"repeat("+(1+sides.length)+", minmax(0,1fr))"}}>
                 {[{name:"On its own",price:0},...sides].map(s=>
                   <button key={s.name} type="button" className="min-h-16 rounded-xl border px-1 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary"
                     aria-pressed={s.price===0?!side:side===s.name}
@@ -190,12 +209,13 @@ export function CustomiseSheet({
                       if(old) pick(g,old,false);
                       setSide(s.price===0?undefined:s.name);
                     }}>
-                    {s.name}<span className="block text-xs">{s.price?"+"+money(s.price):"No extra"}</span>
+                    {s.name==="Chips"?<CafePrint section="sides"/>:s.name==="Crisps"?<PackageOpen size={24} aria-hidden/>:<Utensils size={24} aria-hidden/>}
+                    <b>{s.name}</b><span>{s.price?"+"+money(s.price):"No extra"}</span>
                   </button>)}
               </div>
               {drinks && <label className="mt-3 block text-sm font-semibold">
-                Choose your drink
-                <select required className="mt-1 min-h-12 w-full rounded-xl border bg-card px-3 text-base"
+                <span className="counter-drink"><CafePrint section="juice"/>Choose your drink <small>Included</small></span>
+                <select aria-label="Choose your drink" required className="mt-1 min-h-12 w-full rounded-xl border bg-card px-3 text-base"
                   value={drinks.find(d=>chosen[d.option.id])?.option.id??""}
                   onChange={e=>{
                     const selected=drinks.find(d=>d.option.id===e.target.value);
@@ -209,7 +229,7 @@ export function CustomiseSheet({
             const chosenCount = g.modifiers.filter((m) => chosen[m.id]).length;
             const needs = chosenCount < g.min;
             return (
-              <section key={g.name} className="mb-5" role="group" aria-label={g.name}>
+              <section key={g.name} className="mb-5 counter-options" role="group" aria-label={g.name}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                     {g.name}
@@ -226,7 +246,7 @@ export function CustomiseSheet({
                     {needs ? "Required" : chosenCount ? "Selected" : "Optional"}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">{selectionInstruction(g)}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{selectionInstruction(g)}{chosenCount>0 && !g.single && " · "+chosenCount+" selected"}</p>
                 <ul className="mt-2 overflow-hidden divide-y divide-border rounded-2xl border border-border">
                   {g.modifiers.map((m) => {
                     const on = !!chosen[m.id];
@@ -300,6 +320,7 @@ export function CustomiseSheet({
           className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-card p-4"
           style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
         >
+          {!preview && !active && qty>1 && !selectionErrors.length && <p className="counter-math">{qty} × {money(unit)}{optionalCost>0?" · Extras included "+money(optionalCost*qty):""}</p>}
           {active ? <>
             {page>0 && <button type="button" className="min-h-12 px-2 font-bold" onClick={()=>move(page-1)}>Back</button>}
             <button type="button" disabled={!active.modifiers.some(m=>chosen[m.id])} onClick={()=>move(page+1)}

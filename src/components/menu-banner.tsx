@@ -1,10 +1,16 @@
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetDescription, SheetClose } from "@/components/ui/sheet";
 import { useQuery } from "@tanstack/react-query";
-import { money } from "@/lib/format";
-import { cart, useCart } from "@/lib/cart";
+import { useCart, type CartItem } from "@/lib/cart";
+import { useState, useRef } from "react";
+import { useJurySession } from "@/lib/jury-session";
+import { useTab } from "@/lib/tab";
+import { CustomiseSheet } from "./menu-customise";
+import { UpgradeButton } from "./upgrade-button";
+import { loadPublicMenu } from "@/lib/public-menu";
+import { lineOffer } from "@/lib/upgrade-offer";
 import { supabase } from "@/integrations/supabase/client";
 import { callOperationsRpc } from "@/lib/ops-rpc";
-import { validateModifierSelection } from "@/lib/modifier-rules";
+
 import { CafePrint } from "./cafe-print";
 import type { Section } from "@/lib/menu-sections";
 import { REWARD_TIERS } from "@/lib/loyalty-tiers";
@@ -48,93 +54,32 @@ export function MenuInfo({search}:{search:(term:string)=>void}) {
 }
 export function Pairings() {
   const { items } = useCart();
-  const { data } = useQuery({
-    queryKey: ["current-cafe-pairings", items.map((i) => i.menu_item_id)],
-    queryFn: async () => {
-      const products = await supabase
-        .from("menu_items")
-        .select("id,category_id,price_cents")
-        .in(
-          "id",
-          items.map((i) => i.menu_item_id),
-        )
-        .eq("active", true)
-        .eq("juror_menu", false);
-      if (!products.data?.length) return [];
-      const options = await supabase
-        .from("menu_modifiers")
-        .select(
-          "id,item_id,category_id,name,price_cents,is_veg,group_name,group_type,required,min_selections,max_selections,is_exclusive",
-        )
-        .eq("active", true)
-        .or(
-          "item_id.in.(" +
-            products.data.map((i) => i.id).join(",") +
-            "),item_id.is.null",
-        )
-        .order("sort_order");
-      if (!options.data) return [];
-      return products.data.map((p) => ({
-        ...p,
-        mods: options.data.filter(
-          (m) =>
-            m.item_id === p.id ||
-            (!m.item_id && p.category_id && m.category_id === p.category_id),
-        ),
-      }));
-    },
-    staleTime: 30000,
+  const jury=useJurySession();
+  const tab=useTab();
+  const enabled=!jury&&!tab&&items.length>0&&items.every(line=>!!line.kitchen);
+  const [editing,setEditing]=useState<CartItem|null>(null);
+  const returnTo=useRef<HTMLButtonElement|null>(null);
+  const summary=useRef<HTMLElement|null>(null);
+  const {data,isFetching,isError,isPaused,isFetchedAfterMount}=useQuery({
+    queryKey:["menu"],queryFn:loadPublicMenu,enabled,refetchOnMount:"always",retry:false,
   });
-  if (!data) return null;
-  const offers = items.flatMap((line) => {
-    const product = data.find(
-      (p) =>
-        p.id === line.menu_item_id && p.price_cents === line.base_price_cents,
-    );
-    if (!product) return [];
-    const selected = line.modifiers.map((m) => m.id);
-    if (
-      line.modifiers.some(
-        (m) =>
-          !product.mods.some(
-            (x) => x.id === m.id && x.price_cents === m.price_cents,
-          ),
-      )
-    )
-      return [];
-    return product.mods
-      .filter(
-        (m) =>
-          !selected.includes(m.id) &&
-          m.price_cents > 0 &&
-          /meal|drink|can\b|custard|upgrade/i.test(
-            (m.group_name ?? "") + " " + m.name,
-          ) &&
-          !validateModifierSelection(product.mods, [...selected, m.id]).length,
-      )
-      .slice(0, 8)
-      .map((m) => ({ line, m }));
+  if(!enabled||!data||data.unavailable||isFetching||isError||isPaused||!isFetchedAfterMount)return null;
+  const offers=items.flatMap(line=>{
+    const item=data.items.find(i=>i.id===line.menu_item_id);
+    if(!item)return [];
+    const mods=data.mods.filter(m=>m.item_id?m.item_id===item.id:m.category_id===item.category_id);
+    return lineOffer(line,item,mods)?[{item,line,mods}]:[];
   });
-  if (!offers.length) return null;
-  return (
-    <details className="rounded-2xl border bg-amber-50 p-4 text-stone-950">
-      <summary className="cursor-pointer font-semibold">
-        Make it a meal or add an extra
-      </summary>
-      <p className="my-2 text-sm">
-        Prices include every portion on the selected line.
-      </p>
-      {offers.map(({ line, m }) => (
-        <button
-          className="my-1 block min-h-12 w-full rounded-xl border bg-white p-3 text-left text-sm"
-          type="button"
-          key={line.id + m.id}
-          onClick={() => cart.upgrade(line.id, m)}
-        >
-          {line.qty} × {line.name} · {m.name}{" "}
-          <b>+{money(m.price_cents * line.qty)}</b>
-        </button>
-      ))}
-    </details>
-  );
+  if(!offers.length)return null;
+  const active=offers.find(offer=>offer.line===editing);
+  return <details className="counter-pairings">
+    <summary ref={summary}>Make it a meal or add an extra</summary>
+    {offers.map(({line,mods,item})=><UpgradeButton key={line.id} line={line} item={item} mods={mods} showItem
+      open={button=>{returnTo.current=button;setEditing(line)}}/>)}
+    {active&&<CustomiseSheet key={active.line.id} item={active.item} mods={active.mods} editing={active.line}
+      onClose={()=>{
+        setEditing(null);
+        requestAnimationFrame(()=>{(returnTo.current?.isConnected?returnTo.current:summary.current)?.focus({preventScroll:true})});
+      }}/>}
+  </details>;
 }

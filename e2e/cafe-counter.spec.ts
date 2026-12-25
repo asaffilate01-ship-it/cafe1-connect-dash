@@ -168,3 +168,97 @@ test("checkout retains preparations in a single Café 1 order without submitting
     summary.getByRole("link", { name: "Edit basket" }),
   ).toHaveAttribute("href", "/cart");
 });
+
+test("checkout upgrades only the chosen preparation after explicit review", async ({
+  page,
+}) => {
+  test.setTimeout(75000);
+  const id = "10000000-0000-4000-8000-000000000001";
+  const rows: Record<string, unknown[]> = {
+    menu_categories: [{ id: "main", name: "Toasties" }],
+    menu_items: [{ id, category_id: "main", name: "Cheese", price_cents: 375 }],
+    menu_modifiers: [
+      {
+        id: "spread",
+        item_id: id,
+        name: "Extra spread",
+        group_name: "Extras",
+        group_type: "multi",
+        required: false,
+        price_cents: 25,
+      },
+    ],
+  };
+  await page.route("https://e2e.invalid/**", (route) => {
+    const key = new URL(route.request().url()).pathname.split("/").pop()!;
+    if (!rows[key]) return route.abort();
+    return route.fulfill({
+      json: rows[key],
+      headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "*",
+        "access-control-allow-methods": "GET,OPTIONS",
+      },
+    });
+  });
+  await page.addInitScript((itemId) => {
+    const updated_at = Date.now();
+    localStorage.setItem(
+      "cafe1_order_ctx_v1",
+      JSON.stringify({ mode: "collection", schedule_mode: "asap", updated_at }),
+    );
+    localStorage.setItem(
+      "cafe1_cart_v1",
+      JSON.stringify({
+        updated_at,
+        items: ["Lightly toasted", "Well done"].map((notes, i) => ({
+          menu_item_id: itemId,
+          kitchen: "classics",
+          name: "Cheese",
+          qty: i + 1,
+          price_cents: 375,
+          base_price_cents: 375,
+          notes,
+          modifiers: [],
+        })),
+      }),
+    );
+  }, id);
+  await page.goto("/checkout");
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  const summary = page.getByRole("complementary", { name: "Order summary" });
+  await page
+    .getByText("Make it a meal or add an extra", { exact: true })
+    .click();
+  const target = page.getByRole("button", { name: /Well done/ });
+  await expect(target).toContainText("From +£0.50 for 2");
+  await target.click();
+  const sheet = page.getByRole("dialog", { name: "Cheese" });
+  await sheet.getByRole("checkbox", { name: /Extra spread/ }).check();
+  await expect(sheet.getByText("£0.50 more")).toBeVisible();
+  const stored = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem("cafe1_cart_v1")!).items,
+    );
+  expect((await stored())[1].modifiers).toEqual([]);
+  await sheet.getByRole("button", { name: /Update basket.*8.00/ }).click();
+  await expect(summary.getByRole("listitem")).toHaveCount(2);
+  await expect(summary).toContainText("£8.00");
+  await expect(page).toHaveURL(/\/checkout/);
+  expect(await stored()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        notes: "Lightly toasted",
+        qty: 1,
+        price_cents: 375,
+        modifiers: [],
+      }),
+      expect.objectContaining({
+        notes: "Well done",
+        qty: 2,
+        price_cents: 400,
+        modifiers: [expect.objectContaining({ id: "spread" })],
+      }),
+    ]),
+  );
+});

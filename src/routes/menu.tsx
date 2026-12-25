@@ -1,6 +1,7 @@
 import { loadPublicMenu, type PublicMenu } from "@/lib/public-menu";
 import "@/components/menu.css";
 import { CafePrint } from "@/components/cafe-print";
+import { upgradeOffer } from "@/lib/upgrade-offer";
 import { menuBudget, startingPrice } from "@/lib/menu-budget";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
 import { MenuInfo, MenuBanner } from "@/components/menu-banner";
@@ -317,7 +318,7 @@ function MenuPage() {
     <Link to="/menu" search={{}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={!selected&&!deals?"page":undefined}>All dishes</Link>
     {hasDeals && <Link to="/menu" search={{deals:true}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={deals?"page":undefined}>Meals up to £6</Link>}
     {available.map(id=><Link key={id} to="/menu" search={{category:id}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={selected===id?"page":undefined}>
-      {sections[id]}
+      <CafePrint section={id}/><span>{sections[id]}</span>
     </Link>)}
   </>;
   return (
@@ -462,8 +463,8 @@ function MenuPage() {
               <SheetTrigger aria-label="All categories"><List size={21}/></SheetTrigger>
               <SheetContent className="c1-panel" >
                 <SheetTitle className="font-display text-3xl">Categories</SheetTitle>
-                <SheetDescription>Choose a section</SheetDescription>
-                <nav className="c1-index mt-3" aria-label="Choose a category">{categories}</nav>
+                <SheetDescription>Jump straight to a dish, drink or dessert.</SheetDescription>
+                <nav className="c1-index c1-picker mt-3" aria-label="Choose a category">{categories}</nav>
               </SheetContent>
             </Sheet>
             <nav aria-label="Food categories" className="c1-categories" ref={railRef}>{categories}</nav>
@@ -671,7 +672,7 @@ function ItemCard({
   const qty = lines.reduce((a, i) => a + i.qty, 0);
   const hasMods = mods.length > 0;
   const fromPrice = hasTwoPortions(mods) || price !== item.price_cents;
-  const hasUpgrade = mods.some(m=>m.price_cents>0 && /meal|upgrade/i.test(m.group_name??""));
+  const upgrade = price === null ? undefined : upgradeOffer(mods);
   const offer = useRef<HTMLDivElement>(null);
   const showNext=!!next;
   useEffect(()=>{
@@ -735,7 +736,7 @@ function ItemCard({
               ))}
             </div>
           )}
-            {hasUpgrade && <small>Meal upgrades available</small>}
+            {upgrade && <small className="c1-offer">{upgrade.meal ? "Make it a meal" : "Extras"} from +{money(upgrade.price)}</small>}
             {hasTwoPortions(mods) && <small>Small · Regular</small>}
             {isValueMealDeal(item.price_cents,mods) && <small>Water or squash included</small>}
           </div>
