@@ -1,35 +1,87 @@
-name: Café 1 court database rehearsal
+name: Café 1 simulator checks
 on:
   push:
     branches: [codex/cafe1-device-checks-76]
 permissions:
   contents: read
 jobs:
-  database:
-    name: Supabase migrations and pgTAP
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  ordering:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            device: android
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+      VITE_SUPABASE_URL: http://127.0.0.1:8079
+      SUPABASE_URL: http://127.0.0.1:8079
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Supabase CLI
-        uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          version: 2.111.0
-
-      - name: Verify immutable migration history
-        run: node scripts/verify-migration-integrity.mjs
-
-      - name: Start local database and apply every migration
-        run: supabase db start
-
-      - name: Rebuild database from every migration
-        run: supabase db reset
-
-      - name: Run database assertions
-        run: supabase test db
-
-      - name: Stop local database
-        if: always()
-        run: supabase stop --no-backup
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 22
+      - name: Prepare isolated customer app and synthetic menu
+        run: |
+          node qa/prepare.mjs
+          npm ci
+          cd customer-app
+          npm ci
+          npx expo prebuild --platform ${{ matrix.device }} --no-install
+      - name: Prepare Android SDK and release-mode test APK
+        if: matrix.device == 'android'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+            export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis_playstore;x86_64" > /dev/null
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/cafe-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | avdmanager create avd --force --name cafe --package 'system-images;android-35;google_apis_playstore;x86_64' --device pixel_6
+          find "$HOME/.android" "$HOME/.config" "$ANDROID_AVD_HOME" -name cafe.ini -print 2>/dev/null || true
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep cafe
+          cd customer-app/android
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
+          for attempt in 1 2 3; do ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 && break; sleep 15; done
+          test -f app/build/outputs/apk/release/app-release.apk
+      - name: Prepare iOS Simulator and release-mode test app
+        if: matrix.device == 'ios'
+        run: |
+          cd customer-app/ios
+          pod install
+          xcodebuild -workspace "$(ls -d *.xcworkspace|head -1)" -scheme "$(basename "$(ls -d *.xcodeproj|head -1)" .xcodeproj)" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) build -quiet
+      - name: Launch device against local fixtures and exercise ordering
+        run: |
+          set -eu
+          if [ "${{ matrix.device }}" = android ]; then
+            export JAVA_HOME="$JAVA_HOME_17_X64"
+            export PATH="$ANDROID_HOME/platform-tools:$PATH"
+            "$ANDROID_HOME/emulator/emulator" -avd cafe -no-window -no-snapshot -gpu swiftshader_indirect -no-audio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            timeout 125 adb wait-for-device || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            for i in {1..120}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
+            adb reverse tcp:8079 tcp:8079
+            adb reverse tcp:8080 tcp:8080
+            adb install customer-app/android/app/build/outputs/apk/release/*.apk
+            adb shell input keyevent 82
+          else
+            DEVICE=$(xcrun simctl list devices available -j | node -pe "Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat().filter(d=>d.name.startsWith('iPhone')).at(-1).udid")
+            xcrun simctl boot "$DEVICE"
+            xcrun simctl bootstatus "$DEVICE" -b
+            xcrun simctl install "$DEVICE" "$RUNNER_TEMP"/Derived/Build/Products/Release-iphonesimulator/*.app
+          fi
+          node qa/menu.mjs &
+          npm run dev -- --host 127.0.0.1 --port 8080 --strictPort > "$RUNNER_TEMP/web.log" 2>&1 &
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8080/menu -o /dev/null
+          adb shell pm list packages | grep -i chrome
+          node qa/android.mjs || { tail -40 "$RUNNER_TEMP/web.log"; exit 1; }
