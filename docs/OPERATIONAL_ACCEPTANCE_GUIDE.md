@@ -51,7 +51,7 @@ Run these checks from the project root using the local test configuration. Leave
 | --- | --- |
 | `node --test scripts/device-bridge.test.mjs` | Pairing, origin restrictions, invalid batches, receipt and drawer bytes, and a disconnected loopback printer |
 | `npx vitest run src/lib/__tests__/counter-devices.test.ts` | Storage failure, second-screen presence, PIN exclusion, expired confirmations and bridge responses |
-| `npm run test:e2e -- e2e/customer-display.spec.ts e2e/till-responsive.spec.ts` | The rendered balance after voucher and discount, a simulated receipt, the next basket, and narrow till layouts |
+| `npm run test:e2e -- e2e/customer-display.spec.ts e2e/till-responsive.spec.ts` | The rendered balance after voucher and discount, a simulated receipt, the next basket, narrow till layouts and kitchen recovery after a feed outage |
 | `npm run operational:plan` | A checklist with the owner role and required evidence for every gate |
 
 A successful bridge request confirms that a command was sent. Verify paper output

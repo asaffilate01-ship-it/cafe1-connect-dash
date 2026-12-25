@@ -264,3 +264,104 @@ test("till action menu stays above the product grid on a phone", async ({ page }
   expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(viewport.width + 1);
   await expectNoHorizontalOverflow(page);
 });
+
+test("kitchen restores line checks and blocks handover while the feed is stale", async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(!baseURL || new URL(baseURL).hostname !== "127.0.0.1", "Local synthetic till only");
+  await installStaffSession(page);
+  const order = {
+    id: "11111111-1111-4111-8111-111111111112",
+    order_number: 6001,
+    source: "till",
+    pos_terminal: "jury",
+    jury_room: "Magistrates Court juror rooms",
+    customer_name: "Synthetic",
+    created_at: new Date().toISOString(),
+    status: "preparing",
+    payment_status: "paid",
+    type: "delivery",
+    voucher_cents: 500,
+  };
+  const lines = ["Chicken curry", "Tea"].map((name, index) => ({
+    id: "22222222-2222-4222-8222-22222222222" + index,
+    order_id: order.id,
+    name,
+    qty: 1,
+    category_label: index ? "Drinks" : "Curry",
+    menu_item_id: null,
+    notes: index ? null : "Test allergy note",
+  }));
+  const checks = lines.map((line) => ({
+    line_id: line.id,
+    order_id: order.id,
+    checked: false,
+    revision: "a",
+  }));
+  const fixtures: Record<string, unknown> = {
+    orders: [order, { ...order, id: "refund", payment_status: "refunded" }],
+    order_items: [...lines, { ...lines[0], order_id: "refund", name: "Refunded sale" }],
+    cafe1_read_kitchen_checks: checks,
+  };
+  let offline = false;
+  let writes = 0;
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) {
+      if (url.pathname.startsWith("/_serverFn/")) return route.fulfill({ json: [] });
+      return route.continue();
+    }
+    if (url.hostname !== "e2e.invalid") return route.abort();
+    const key = url.pathname.split("/").pop()!;
+    if (key === "user_roles") return route.fallback();
+    if (key === "cafe1_set_kitchen_check") {
+      const args = route.request().postDataJSON();
+      const check = checks.find((row) => row.line_id === args._line);
+      if (!check || check.revision !== args._revision || check.order_id !== args._order) {
+        return route.fulfill({ status: 409, json: { message: "Stale check" } });
+      }
+      check.checked = args._checked;
+      check.revision += "a";
+      writes++;
+      return route.fulfill({ json: check.revision });
+    }
+    if (offline && key === "orders") {
+      return route.fulfill({ status: 503, json: { message: "Simulated outage" } });
+    }
+    return route.fulfill({ json: fixtures[key] ?? [] });
+  });
+  await page.goto("/kds", { waitUntil: "domcontentloaded" });
+  const curry = page.getByRole("button", { name: /Check 1 × Chicken curry/ });
+  const tea = page.getByRole("button", { name: /Check 1 × Tea/ });
+  const ready = page.getByText(/All checked · Mark ready/);
+  const ticket = page.locator(".kds-card");
+  await expect(curry).toBeEnabled();
+  await expect(ticket).toHaveCount(1);
+  await expect(ticket).toContainText("Jury MC");
+  await expect(ticket).toContainText("Test allergy note");
+  await expect(page.getByText(/lines left to check/)).toBeDisabled();
+  await curry.click();
+  await expect(curry).toHaveAttribute("aria-pressed", "true");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(curry).toHaveAttribute("aria-pressed", "true");
+  await expect(tea).toHaveAttribute("aria-pressed", "false");
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(tea).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(tea).toBeEnabled();
+  await tea.click();
+  await expect(ready).toBeEnabled();
+  expect(writes).toBe(2);
+
+  // Trigger the same refresh as waking the tablet without waiting for a poll.
+  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  offline = true;
+  await refresh();
+  await expect(ready).toBeDisabled({ timeout: 15000 });
+  await expect(curry).toBeVisible();
+  offline = false;
+  await refresh();
+  await expect(ready).toBeEnabled({ timeout: 15000 });
+  await expect(ticket).toHaveCount(1);
+});
