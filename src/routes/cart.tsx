@@ -5,6 +5,7 @@ import { BeforeCheckout } from "@/components/before-checkout";
 import { DishPrint } from "@/components/dish-print";
 import { suggestions, checkoutOffers } from "@/lib/basket-suggestions";
 
+import { sections } from "@/lib/menu-sections";
 import { loadPublicMenu } from "@/lib/public-menu";
 import { CustomiseSheet } from "@/components/menu-customise";
 import { useQuery } from "@tanstack/react-query";
@@ -80,6 +81,9 @@ function CartPage() {
   }).map(line=>line.id));
   const changed=changes.size>0;
   const blocked = canMix && (!checked || isFetching || unavailable || changed);
+  const browse=checked && !blocked
+    ? (["drinks","sides","desserts"] as const).filter(section=>catalogue.items.some(i=>i.section===section))
+    : [];
   const courses=checked && !blocked ? suggestions(c.items.map(i=>({id:i.menu_item_id,selected:i.modifiers.map(m=>m.id)})),catalogue.items,catalogue.mods):[];
   const offers=checked && !blocked ? checkoutOffers(c.items,catalogue) : [];
   function closeEdit() {
@@ -241,9 +245,15 @@ function CartPage() {
               ))}
               </ul>
             </section>
-            {checked && !isFetching && courses.length>0 && (
+            {browse.length>0 && (
               <section className="paper-suggest mt-7" aria-label="Complete your meal">
-                <h2 className="font-display text-2xl font-bold">Complete your meal</h2>
+                <h2 className="font-display text-2xl font-bold">{courses.length?"Complete your meal":"Browse the menu"}</h2>
+                <nav aria-label="Browse more dishes" className="flex flex-wrap gap-x-5">
+                  {browse.map(category=><Link key={category} to="/menu" search={{category}}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">
+                    All {sections[category].toLowerCase()} →
+                  </Link>)}
+                </nav>
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   {courses.map(({item,price,custom})=>(
                     <button key={item.id} type="button" aria-haspopup="dialog" onClick={event=>{
