@@ -1,4 +1,5 @@
 import "@/components/order-paper.css";
+import { UpgradeButton } from "@/components/upgrade-button";
 import { startingPrice } from "@/lib/menu-budget";
 import { CafePrint } from "@/components/cafe-print";
 import { loadPublicMenu } from "@/lib/public-menu";
@@ -168,6 +169,9 @@ function CartPage() {
                       {money(i.price_cents)} each
                     </p>
                     {changes.has(i.id) && <p className="text-sm font-semibold text-red-800">Edit this item to confirm its current choices and price.</p>}
+                    {checked && !blocked && products.has(i.menu_item_id) && <UpgradeButton
+                      line={i} item={products.get(i.menu_item_id)!} mods={optionsFor(products.get(i.menu_item_id)!)}
+                      open={button=>{editButton.current=button;setExtra(undefined);setEditing(i)}}/>}
                     {checked && !isFetching && (products.has(i.menu_item_id) ?
                       <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"
                         aria-label={`Edit ${i.name}`}

@@ -88,6 +88,14 @@ for (const category of ["Pasta", "Noodles", "Curry"]) {
         await next.click();
       }
       await sheet.getByRole("checkbox", { name: /Extra salad/ }).check();
+      await sheet.getByRole("button", { name: "Clear extras" }).click();
+      await expect(
+        sheet.getByRole("checkbox", { name: /Extra salad/ }),
+      ).not.toBeChecked();
+      await expect(
+        sheet.getByRole("button", { name: /Protein · Chicken/ }),
+      ).toBeVisible();
+      await sheet.getByRole("checkbox", { name: /Extra salad/ }).check();
       await sheet.getByRole("button", { name: /Add to basket.*7.50/ }).click();
       await page.getByRole("link", { name: "Add a drink" }).click();
       await page.getByRole("button", { name: "Add Chai" }).click();
@@ -129,6 +137,7 @@ for (const category of ["Pasta", "Noodles", "Curry"]) {
 test("category menu upgrades use one exact combination and reset the drink when switching sides", async ({
   page,
 }) => {
+  test.setTimeout(75000);
   const rows: Record<string, unknown[]> = {
     menu_categories: [{ id: "main", name: "Toasties" }],
     menu_items: [
@@ -161,6 +170,25 @@ test("category menu upgrades use one exact combination and reset the drink when 
   });
   await page.goto("/menu");
   await page.getByRole("button", { name: /reject non-essential/i }).click();
+  await expect(
+    page.getByRole("button", { name: /Customise Cheese/ }),
+  ).toBeVisible();
+  if ((page.viewportSize()?.width ?? 1024) < 1024) {
+    await page
+      .getByRole("button", { name: "All categories", exact: true })
+      .click();
+    const picker = page.getByRole("navigation", { name: "Choose a category" });
+    const category = picker.getByRole("link", {
+      name: "Toasties",
+      exact: true,
+    });
+    await expect(
+      category.locator('[data-print="toasties"] image'),
+    ).toBeVisible();
+    await category.click();
+    await expect(picker).toBeHidden();
+    await expect(page).toHaveURL(/category=toasties/);
+  }
   await page.getByRole("button", { name: /Customise Cheese/ }).click();
   const sheet = page.getByRole("dialog", { name: "Cheese" });
   await expect(
@@ -193,4 +221,34 @@ test("category menu upgrades use one exact combination and reset the drink when 
   await sheet.getByRole("button", { name: /On its own/ }).click();
   await sheet.getByRole("button", { name: /Update basket.*3.75/ }).click();
   await expect(page.getByText("Crisp & Juice", { exact: true })).toHaveCount(0);
+
+  const upgrade = page.getByRole("button", { name: /Make it a meal/ });
+  await expect(upgrade).toContainText("From +£2.00");
+  await page
+    .getByRole("button", { name: "Increase quantity of Cheese" })
+    .click();
+  await expect(upgrade).toContainText("From +£4.00 for 2");
+  await upgrade.click();
+  await sheet.getByRole("button", { name: /Chips/ }).click();
+  await sheet.getByRole("combobox").selectOption({ label: "Water" });
+  await expect(sheet.getByText("£5.00 more")).toBeVisible();
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(upgrade).toContainText("From +£4.00 for 2");
+  await upgrade.click();
+  await expect(sheet.getByRole("combobox")).toHaveCount(0);
+  await sheet.getByRole("button", { name: /Crisps/ }).click();
+  await sheet.getByRole("combobox").selectOption({ label: "Juice" });
+  await expect(sheet.getByText("£4.00 more")).toBeVisible();
+  await sheet.getByRole("button", { name: /Update basket.*11.50/ }).click();
+  await expect(upgrade).toHaveCount(0);
+  const updated = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("cafe1_cart_v1")!).items,
+  );
+  expect(updated).toEqual([
+    expect.objectContaining({
+      qty: 2,
+      price_cents: 575,
+      modifiers: [expect.objectContaining({ id: "bundle2" })],
+    }),
+  ]);
 });

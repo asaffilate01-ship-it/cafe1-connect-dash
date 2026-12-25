@@ -193,10 +193,10 @@
 .c1-cover>div{max-width:66%;min-width:0}
 .c1-cover h1{font:750 clamp(42px,4.5vw,68px)/1.03 var(--font-display,Georgia,serif);letter-spacing:-.055em;margin:8px 0 16px;text-wrap:balance}
 .c1-table{display:flex;align-items:center;justify-content:flex-end;width:45%;color:var(--rust);position:absolute;right:4%;pointer-events:none}
-.c1-table svg{width:32%;max-width:170px;flex-shrink:0}
-.c1-table svg:first-child{transform:rotate(-10deg)}
-.c1-table svg:nth-child(2){transform:rotate(6deg) translateY(7%)}
-.c1-table svg:last-child{transform:rotate(12deg)}
+.c1-table > .cafe-print{width:32%;max-width:170px;flex-shrink:0}
+.c1-table > .cafe-print:first-child{transform:rotate(-10deg)}
+.c1-table > .cafe-print:nth-child(2){transform:translateY(4%)}
+.c1-table > .cafe-print:last-child{transform:rotate(12deg)}
 .c1-order,.c1-add,.c1-qty,.c1-index a{border-radius:8px}
 .c1-cover .c1-order{max-width:100%;padding:10px 18px}
 .c1-cover .c1-order span{flex-shrink:0}
@@ -220,13 +220,13 @@
 @media(min-width:768px){.c1-grid>.c1-dish:only-child .c1-details{flex-basis:205px}}
 @media(min-width:700px){.c1-grid>.c1-dish:only-child .c1-follow{flex-basis:100%}}
 @media(max-width:1023px){
- .c1-table svg:last-child{display:none}
- .c1-table svg{width:46%}
+ .c1-table > .cafe-print:last-child{display:none}
+ .c1-table > .cafe-print{width:46%}
 }
 @media(max-width:767px){
  .c1-table{width:32%;right:3%}
- .c1-table svg:first-child{display:none}
- .c1-table svg:nth-child(2){width:100%;transform:rotate(-9deg)}
+ .c1-table > .cafe-print:first-child{display:none}
+ .c1-table > .cafe-print:nth-child(2){width:100%;transform:rotate(-9deg)}
  .c1-cover{margin-top:10px;padding:14px 14px 18px}
  .c1-cover h1{font-size:clamp(29px,8.35vw,46px);margin:6px 0 10px}
  .c1-cover::after{height:5px}
@@ -256,3 +256,24 @@
 .c1-menu[data-compact=true] .c1-dish[data-selected=true]{padding-left:13px}
 @media(max-width:580px){.c1-menu[data-compact=true] .c1-actions{flex-basis:100%}}
 @media(max-height:600px){.c1-dock{position:static}}
+
+/* Match the sign above each menu section in all three navigation layouts. */
+.c1-categories a:has(.cafe-print){padding-left:6px;gap:5px}
+.c1-categories .cafe-print{flex:none;width:32px}
+.c1-side .c1-index a{justify-content:flex-start;gap:10px;padding:5px 8px;min-height:48px}
+.c1-side .c1-index .cafe-print{width:38px;flex:none}
+.c1-side .c1-index a:has(.cafe-print){font-size:14px}
+.c1-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.c1-picker a{background:var(--color-card);border:1px solid var(--line);justify-content:center}
+.c1-picker a:not(:has(.cafe-print)){grid-column:1/-1}
+.c1-picker a:has(.cafe-print){flex-direction:column;gap:4px;justify-content:flex-start;font-size:13px;line-height:1.25;text-align:center;padding:9px 4px;min-height:105px}
+.c1-picker .cafe-print{width:min(100%,67px)}
+.c1-details .c1-offer{margin-top:6px;font-size:13px;font-weight:650;color:var(--rust)}
+.c1-table .cafe-print{max-width:146px}
+.c1-chapter .cafe-print{width:54px}
+@media(max-width:767px){
+  .c1-chapter .cafe-print{width:45px}
+  .c1-categories .cafe-print{width:29px}
+  .c1-table .cafe-print:nth-child(2){max-width:112px}
+}
+@media(max-width:365px){.c1-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}

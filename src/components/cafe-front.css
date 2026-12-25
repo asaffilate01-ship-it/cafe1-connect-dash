@@ -137,8 +137,8 @@
   padding: 8px;
   border-bottom: 1px solid oklch(0.84 0.01 78);
 }
-.front-board nav svg {
-  width: 70px;
+.front-board nav .cafe-print {
+  width: 88px;
   color: var(--front-red);
 }
 .front-board nav a:hover {
@@ -194,8 +194,8 @@
     font-size: 14px;
     min-height: 110px;
   }
-  .front-board nav svg {
-    width: 58px;
+  .front-board nav .cafe-print {
+    width: 68px;
   }
 }
 @media (max-width: 560px) {
