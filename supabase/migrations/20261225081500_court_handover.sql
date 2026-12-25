@@ -67,10 +67,10 @@ begin
     if found then
       if new.total_cents<>old.total_cents or new.voucher_cents<>old.voucher_cents
           or new.juror_discount_cents<>old.juror_discount_cents then raise exception 'Review the original court receipt'; end if;
-      if handover.policy='before_release' and new.payment_status<>'paid'
+      if handover.policy in ('before_release','saved_card') and new.payment_status<>'paid'
          and new.status not in ('pending_payment','cancelled','refunded') then raise exception 'Payment required before release'; end if;
       if old.payment_status='pending' and new.payment_status='paid' and old.sumup_reference is not null
-         and (old.sumup_checkout_id is null or nullif(trim(new.sumup_transaction_id),'') is null) then
+         and (auth.role() is distinct from 'service_role' or old.sumup_checkout_id is null or nullif(trim(new.sumup_transaction_id),'') is null) then
         raise exception 'Verify the open checkout first';
       end if;
     end if;
@@ -109,6 +109,27 @@ end $$;
 revoke all on function public.cafe1_tab_receipt_guard() from public,anon,authenticated;
 create trigger guard_tab_receipt before insert on public.account_payments for each row execute function public.cafe1_tab_receipt_guard();
 
+-- Provision only after independently verified provider enrolment and explicit
+-- consent to one deliberation excess. Never store a card number, PIN or token.
+create table public.jury_card_authorisations (
+  id uuid primary key default gen_random_uuid(),
+  holder_id uuid not null references public.voucher_holders,
+  for_date date not null,
+  court smallint not null check(court between 1 and 999),
+  maximum_cents integer not null check(maximum_cents>0),
+  consent_receipt uuid unique not null,
+  consented_at timestamptz not null,
+  expires_at timestamptz not null check(expires_at>consented_at),
+  revoked_at timestamptz,
+  setup_checkout uuid not null unique,
+  provider_customer uuid not null,
+  used_by uuid unique references public.orders
+);
+alter table public.jury_card_authorisations enable row level security;
+revoke all on public.jury_card_authorisations from public,anon,authenticated;
+create unique index jury_single_current_consent on public.jury_card_authorisations(holder_id,for_date)
+  where revoked_at is null and used_by is null;
+
 -- A staff handover is a separate, supervised operation. No PIN is disclosed
 -- to staff. Restrict the RPC to the server after modifier and session checks.
 create function public.cafe1_jury_handover(_actor uuid,_shift uuid,_request jsonb)
@@ -127,7 +148,7 @@ declare
   receipt_key text;
   line jsonb; priced jsonb:='[]'; extras text; n integer; unit integer; qty integer;
   gross integer:=0; food integer:=0; used integer; funded integer; benefit integer; due integer;
-  summary jsonb;
+  summary jsonb; consent public.jury_card_authorisations%rowtype;
 begin
   if _actor is null or (public.has_role(_actor,'admin') is not true and
       (public.has_role(_actor,'staff') is not true or not exists (
@@ -174,9 +195,16 @@ begin
   benefit:=round(least(food,gross-funded)*0.10);
   due:=gross-funded-benefit;
   summary:=jsonb_build_object('voucher',funded,'discount',benefit,'excess',due);
-  if not (_request ? 'confirm') then return summary; end if;
+  if due>0 and (_request->>'card_enabled')::boolean is true then
+    select * into consent from public.jury_card_authorisations a
+      where a.holder_id=holder.id and a.for_date=today and a.court=court_no and a.maximum_cents>=due
+        and a.consented_at<=now() and a.expires_at>now() and a.revoked_at is null and a.used_by is null
+        and (a.consented_at at time zone 'Europe/London')::date>=holder.valid_from for update;
+  end if;
+  if not (_request ? 'confirm') then return summary||jsonb_build_object('saved',consent.id is not null); end if;
   if summary is distinct from _request->'confirm' then raise exception 'Allowance changed. Review again.'; end if;
   if due=0 then choice:='covered';
+  elsif choice='saved_card' and consent.id is not null then null;
   elsif coalesce(choice,'') not in ('later','before_release') then raise exception 'Choose a supported excess payment route';
   end if;
   insert into public.orders(site_id,operator_id,till_shift_id,customer_name,customer_phone,type,jury_room,delivery_notes,
@@ -184,7 +212,7 @@ begin
     source,pos_terminal,status,payment_status,payment_method,loyalty_awarded,jury_handover)
   values(site,_actor,_shift,'Juror','','delivery',room,'Usher · Court '||court_no,
     gross,0,due,holder.id,funded,benefit,'counter','jury',
-    case when choice='before_release' then 'pending_payment' else 'preparing' end::public.order_status,
+    case when choice in ('before_release','saved_card') then 'pending_payment' else 'preparing' end::public.order_status,
     case when due=0 then 'paid' else 'pending' end::public.payment_status,case when due=0 then 'voucher' else 'card' end,true,true)
   returning * into ticket;
   insert into public.order_items(order_id,menu_item_id,name,qty,unit_price_cents,unit_cost_cents,notes)
@@ -204,6 +232,12 @@ begin
     values(ticket.id,_actor,today,receipt_key,court_no,choice,due);
   insert into public.audit_events(actor_id,action,entity_type,entity_id,detail)
     values(_actor,'jury.handover','order',ticket.id,summary||jsonb_build_object('policy',choice,'shift',_shift));
+  if choice='saved_card' then
+    update public.jury_card_authorisations set used_by=ticket.id where id=consent.id;
+    update public.orders set sumup_reference='JURY-'||ticket.id::text where id=ticket.id;
+    summary:=summary||jsonb_build_object('card',jsonb_build_object('order',ticket.id,'setup',consent.setup_checkout,
+      'customer',consent.provider_customer,'expires',consent.expires_at));
+  end if;
   return summary||jsonb_build_object('order_number',ticket.order_number,'policy',choice);
 end $$;
 revoke all on function public.cafe1_jury_handover(uuid,uuid,jsonb) from public,anon,authenticated;

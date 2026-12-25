@@ -265,7 +265,7 @@ const handoverSummary = z.object({
   discount: z.number().int().nonnegative(),
   excess: z.number().int().nonnegative(),
 });
-export type HandoverSummary = z.infer<typeof handoverSummary>;
+export type HandoverSummary = z.infer<typeof handoverSummary> & { saved?: boolean };
 
 export const juryHandover = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -290,15 +290,30 @@ export const juryHandover = createServerFn({ method: "POST" })
     const { data: shop, error } = await supabaseAdmin.from("business_settings")
       .select("accepting_orders").eq("site_id", "cafe1000-0000-4000-8000-000000000001").single();
     if (error || !shop?.accepting_orders) throw Error("The kitchen is not taking orders.");
-    if (data.policy === "saved_card") throw Error("No verified payment mandate. Choose another method.");
+    const card_enabled=process.env.CAFE1_JURY_SAVED_CARD_ENABLED==="true" && !!process.env.SUMUP_MERCHANT_CODE && !!process.env.SUMUP_API_KEY;
+    if (data.policy === "saved_card" && !card_enabled) throw Error("No verified payment mandate. Choose another method.");
     const { checkThrottle, recordAttempt } = await import("./rate-limit.server");
     const identity = "handover:" + context.userId;
     const gate = await checkThrottle("voucher", identity);
     if (!gate.allowed) throw Error(gate.message);
     await validateCounterModifierRules(context.supabase, data);
     try {
-      const summary = await callOperationsRpc<HandoverSummary & {order_number?: number; policy?: string}>(
-        supabaseAdmin, "cafe1_jury_handover", { _actor: context.userId, _shift: data.shift, _request: data });
+      const {card,...summary} = await callOperationsRpc<HandoverSummary & {order_number?: number; policy?: string;card?:import("./jury-card.server").CardApproval}>(
+        supabaseAdmin, "cafe1_jury_handover", { _actor: context.userId, _shift: data.shift, _request: {...data,card_enabled} });
+      if(card && summary.policy==="saved_card"){
+        try {
+          const {settleApprovedCard}=await import("./jury-card.server");
+          const paid=await settleApprovedCard(card,summary.excess,async (id,transaction)=>{
+            const patch=transaction ? {payment_status:"paid" as const,status:"preparing" as const,sumup_transaction_id:transaction}:{sumup_checkout_id:id};
+            let q=supabaseAdmin.from("orders").update(patch).eq("id",card.order).eq("status","pending_payment")
+              .eq("payment_status","pending").eq("sumup_reference","JURY-"+card.order).eq("total_cents",summary.excess);
+            q=transaction ? q.eq("sumup_checkout_id",id):q.is("sumup_checkout_id",null);
+            const {data:updated,error}=await q.select("id").maybeSingle();
+            return !error && !!updated;
+          });
+          if(paid)summary.policy="card_paid";
+        } catch { /* Never expose provider responses or repeat an uncertain charge. */ }
+      }
       await recordAttempt("voucher", identity, true);
       return summary;
     } catch (error) {

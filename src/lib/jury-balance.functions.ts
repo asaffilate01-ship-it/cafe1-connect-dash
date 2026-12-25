@@ -46,6 +46,7 @@ export const jurorBalances = createServerFn({ method: "POST" })
       .gt("total_cents", 0)
       .not("status", "in", "(cancelled,refunded)")
       .gte("jury_handovers.for_date", holder.valid_from)
+      .neq("jury_handovers.policy", "saved_card")
       .order("created_at", { ascending: false });
     if (error) throw Error("We couldn’t check your balance. Please try again.");
     const orders = rows as unknown as {

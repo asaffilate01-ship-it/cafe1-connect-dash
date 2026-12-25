@@ -1,3 +1,4 @@
+import { useJurySession } from "@/lib/jury-session";
 import { NAP } from "@/lib/nap";
 import { useCafeHome } from "@/hooks/use-cafe-home";
 import { Link } from "@tanstack/react-router";
@@ -81,11 +82,13 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
   const c = useCart();
   const { user } = useSession();
   const tabSession = useTab();
+  const jurySession = useJurySession();
+  const menuUrl = jurySession ? "/jury-menu" : tabSession?.judicial ? "/judges" : "/menu";
   const [open, setOpen] = useState(false);
   const count = c.items.reduce((s, i) => s + i.qty, 0);
   const links: { to: string; label: string; exact?: boolean }[] = [
     { to: home, label: "Home", exact: true },
-    { to: "/menu", label: "Menu" },
+    { to: menuUrl, label: "Menu" },
     { to: "/order-direct", label: "Why order direct" },
     { to: "/blog", label: "Blog" },
     { to: "/about", label: "About" },
@@ -116,7 +119,7 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
             Home
           </Link>
           <Link
-            to="/menu"
+            to={menuUrl} search={{code:undefined,room:undefined}}
             activeProps={{ className: "text-primary" }}
             className="hover:text-primary"
           >

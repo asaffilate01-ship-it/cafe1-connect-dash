@@ -23,7 +23,9 @@ export function CourtHandover({
 }) {
   const submit = useServerFn(juryHandover);
   const [quote, setQuote] = useState<HandoverSummary>();
-  const [policy, setPolicy] = useState<"later" | "before_release">();
+  const [policy, setPolicy] = useState<
+    "later" | "before_release" | "saved_card"
+  >();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input =
@@ -186,9 +188,16 @@ export function CourtHandover({
                 Prepare now · request payment in the jury menu
               </label>
               <label className="flex min-h-11 items-center gap-2 text-slate-600">
-                <input type="radio" disabled />
-                Saved card unavailable · verified consent and provider setup
-                required
+                <input
+                  type="radio"
+                  disabled={!quote.saved}
+                  name="policy"
+                  checked={policy === "saved_card"}
+                  onChange={() => setPolicy("saved_card")}
+                />
+                {quote.saved
+                  ? "Authorised saved card · one charge only"
+                  : "Saved card unavailable · verified consent and provider setup required"}
               </label>
             </fieldset>
           )}
@@ -209,9 +218,11 @@ export function CourtHandover({
             ? "Review voucher and excess"
             : !quote.excess
               ? "Place fully covered order"
-              : policy === "later"
-                ? "Place order with balance due"
-                : "Hold order for payment"}
+              : policy === "saved_card"
+                ? "Charge authorised excess · " + money(quote.excess)
+                : policy === "later"
+                  ? "Place order with balance due"
+                  : "Hold order for payment"}
       </button>
     </form>
   );

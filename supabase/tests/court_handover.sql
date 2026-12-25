@@ -37,6 +37,23 @@ select throws_ok($$update public.orders set status='preparing' where id in (sele
 select is(pg_temp.submit('{"receipt":"DEMO-102","confirm":{"voucher":0,"discount":40,"excess":360}}')->>'policy','later','post-allowance food discount');
 select is((select sum(amount_cents) from public.voucher_redemptions where holder_id='33333333-3333-4333-8333-333333333333'),571::bigint,'no excess or duplicates in allowance');
 select throws_ok($$update public.orders set type='collection' where id in (select order_id from public.jury_handovers)$$,'P0001','Court handover cannot be redirected','no collection');
+insert into public.jury_card_authorisations(holder_id,for_date,court,maximum_cents,consent_receipt,consented_at,expires_at,setup_checkout,provider_customer)
+values('33333333-3333-4333-8333-333333333333','2027-01-05',3,360,gen_random_uuid(),'2027-01-04 10:00Z','2027-01-05 16:00Z',gen_random_uuid(),gen_random_uuid());
+-- Use a current consent window without changing the real clock.
+update public.voucher_holders set valid_from=least(current_date-1,'2027-01-04'::date) where code='TEST12345';
+update public.jury_card_authorisations set consented_at=now()-interval '10 minutes',expires_at=now()+interval '30 minutes';
+select is(pg_temp.submit('{"receipt":"DEMO-103","card_enabled":true,"court":4}')->>'saved','false','wrong court does not unlock saved card');
+select is(pg_temp.submit('{"receipt":"DEMO-103","card_enabled":false}')->>'saved','false','disabled provider remains unavailable');
+select is(pg_temp.submit('{"receipt":"DEMO-103","card_enabled":true}')->>'saved','true','eligible one-off consent');
+select is(pg_temp.submit('{"receipt":"DEMO-103","card_enabled":true,"policy":"saved_card","confirm":{"voucher":0,"discount":40,"excess":360}}')->>'policy','saved_card','authorisation used once');
+select is(pg_temp.submit('{"receipt":"DEMO-104","card_enabled":true}')->>'saved','false','no second use');
+select is((select payment_status::text from public.orders where id in(select used_by from public.jury_card_authorisations)),'pending','consent is not proof of settlement');
+insert into public.accounts(id,name,active,judicial_until) values('55555555-5555-4555-8555-555555555555','Test judge',true,current_date+5);
+insert into public.orders(customer_name,customer_phone,type,account_id,subtotal_cents,total_cents,refunded_cents,payment_method,payment_status,status)
+values('Test judge','','dine_in','55555555-5555-4555-8555-555555555555',1000,1000,100,'account','on_account','preparing');
+select is(public.cafe1_record_tab_payment('55555555-5555-4555-8555-555555555555',300,'cash','STUB-01','test')->>'balance_after_cents','600','refund and part payment both credited');
+select throws_ok($$select public.cafe1_record_tab_payment('55555555-5555-4555-8555-555555555555',300,'cash',' stub-01 ','test')$$,'P0001','Payment reference already recorded on this tab','duplicate part payment refused');
+select is(public.cafe1_record_tab_payment('55555555-5555-4555-8555-555555555555',600,'card','STUB-02','test')->>'fully_settled','true','remaining balance settles exactly');
 select public.cafe1_designate_jury_operator('11111111-1111-4111-8111-111111111111',null);
 select throws_ok($$select pg_temp.submit('{}')$$,'P0001','Manager or designated till staff required','revocation takes effect immediately');
 select * from finish();

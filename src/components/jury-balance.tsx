@@ -13,7 +13,7 @@ export function JuryBalance({ code }: { code: string }) {
   const [error, setError] = useState("");
   return (
     <details
-      className="mx-auto mt-5 max-w-3xl rounded-2xl border bg-card p-4"
+      className="rounded-2xl border bg-card px-3 py-1 text-sm"
       onToggle={(event) => {
         if (!event.currentTarget.open) {
           setState(undefined);
@@ -23,7 +23,7 @@ export function JuryBalance({ code }: { code: string }) {
       }}
     >
       <summary className="cursor-pointer py-2 font-bold">
-        Ordered through an usher? Check or pay a balance
+        Usher orders · Check or pay a balance
       </summary>
       <form
         className="space-y-3 pt-3"

@@ -70,7 +70,7 @@ export async function purgeStaleUnpaidOrders(): Promise<number> {
       "id, source, created_at, total_cents, sumup_reference, promo_code, sumup_checkout_id, voucher_holder_id, voucher_cents, customer_id, loyalty_free_drinks_used, account_id, payment_method, payment_status",
     )
     .eq("status", "pending_payment")
-    .eq("jury_handover", false)
+    .filter("jury_handover", "eq", false)
     .eq("payment_status", "pending")
     .lt("created_at", cutoff)
     .limit(200);

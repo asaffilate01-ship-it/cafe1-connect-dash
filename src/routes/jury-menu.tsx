@@ -10,7 +10,7 @@ import { OrderSetupGate } from "@/components/order-setup-gate";
 import { getJurorDailyStatus, verifyJurorIdForMenu } from "@/lib/vouchers.functions";
 import { jurySession, useJurySession } from "@/lib/jury-session";
 import { orderContext, useOrderContext } from "@/lib/order-context";
-import { JUROR_APPROVED_ROOMS, JUROR_DAILY_ALLOWANCE_CENTS } from "@/lib/juror";
+import { JUROR_APPROVED_ROOMS } from "@/lib/juror";
 import { money } from "@/lib/format";
 import { ShieldCheck, Lock, LogOut, Building2 } from "lucide-react";
 import { toast } from "sonner";
@@ -118,18 +118,6 @@ function JuryMenuPage() {
     }
   }
 
-  function chooseFulfilment(kind: (typeof ROOMS)[number]["id"]) {
-    const room = ROOMS.find((r) => r.id === kind)!;
-    orderContext.set({
-      mode: "delivery",
-      schedule_mode: ctx?.schedule_mode ?? "asap",
-      scheduled_for: ctx?.scheduled_for,
-      postcode: room.venue.postcode,
-      jury_room: room.label,
-    });
-    toast.success(`Delivery to the ${room.label}`);
-  }
-
   if (!session) {
     return (
       <div className="min-h-screen bg-background">
@@ -227,30 +215,15 @@ function JuryMenuPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
 
-      <section className="border-b border-border bg-primary px-4 py-8 text-primary-foreground">
-        <div className="mx-auto max-w-3xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-black uppercase tracking-widest">
-            <ShieldCheck className="h-4 w-4" /> Jury only menu
-          </span>
-          <h1 className="mt-3 font-display text-4xl font-black leading-tight">
-            JURY ONLY MENU — Café 1
-          </h1>
-          <p className="mt-3 text-primary-foreground/85">
-            Delivery to the Crown Court jury lounge or juror rooms at either St Albans court.
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-            {session.code ? (
-              <span className="rounded-full bg-white/15 px-3 py-1 font-mono">
-                ID ending {session.code.slice(-2)}
-              </span>
-            ) : null}
-            <span className="rounded-full bg-white/15 px-3 py-1 font-semibold">
-              {todayBalance
-                ? (todayBalance.opted_in_today ? "Used scheme today · " : "Not used today · ") +
-                  money(todayBalance.remaining_cents) +
-                  " available"
-                : "Juror ID verified"}
-            </span>
+      <section className="bg-primary px-4 py-4 text-primary-foreground">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+          <div>
+            <h1 className="font-display text-2xl font-bold">Jury menu</h1>
+            <p className="mt-1 flex items-center gap-1.5 text-sm">
+              <ShieldCheck className="size-4"/>{todayBalance ? money(todayBalance.remaining_cents)+" available today" : "Juror ID verified"}
+            </p>
+          </div>
+          <div>
             <button
               type="button"
               onClick={() => {
@@ -259,44 +232,22 @@ function JuryMenuPage() {
                 jurySession.clear();
                 toast.message("Signed out of the Jury Only menu");
               }}
-              className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 font-semibold hover:bg-white/25"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/15 px-4 py-1 font-semibold hover:bg-white/25"
             >
               <LogOut className="h-3.5 w-3.5" /> Finish
             </button>
           </div>
-          <p className="mt-3 text-xs text-primary-foreground/70">
-            Your voucher is only used when you spend it. The usual daily amount is{" "}
-            {money(JUROR_DAILY_ALLOWANCE_CENTS)}. Check your balance before you order.
-          </p>
         </div>
       </section>
-
-      {session.code && <JuryBalance code={session.code} />}
-      <section className="mx-auto max-w-3xl px-4 py-5">
-        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">
-          Delivery point
-        </p>
-        <button
-          type="button"
-          onClick={() => setGateOpen(true)}
-          className="mt-2 inline-flex h-9 items-center rounded-full border border-primary px-4 text-xs font-bold text-primary hover:bg-primary/5"
-        >
-          {ctx ? "Change delivery time or room" : "Choose delivery time and room"}
+      <section className="mx-auto max-w-3xl space-y-2 px-4 py-3">
+        <button type="button" onClick={() => setGateOpen(true)}
+          className="flex min-h-14 w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left text-sm hover:border-primary">
+          <Building2 className="size-5 shrink-0 text-primary"/>
+          <span className="flex-1"><strong className="block">{ctx?.jury_room ?? "Select a court delivery point"}</strong>
+            {ctx?.scheduled_for ? new Date(ctx.scheduled_for).toLocaleString("en-GB",{timeZone:"Europe/London"}) : "As soon as possible"} · Free delivery</span>
+          <span className="font-bold text-primary">Change</span>
         </button>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          {ROOMS.map((room) => (
-            <button
-              key={room.id}
-              type="button"
-              onClick={() => chooseFulfilment(room.id)}
-              aria-pressed={ctx?.jury_room === room.label}
-              className="rounded-2xl border border-border bg-card p-3 text-left text-sm font-semibold hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10"
-            >
-              <Building2 className="mb-1 h-4 w-4 text-primary" />
-              {room.label}
-            </button>
-          ))}
-        </div>
+        {session.code && <JuryBalance code={session.code} />}
       </section>
 
       <GatedMenuList

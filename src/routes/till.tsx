@@ -196,12 +196,7 @@ type HeldOrder = {
   name: string;
   type: Fulfilment;
   table: string;
-  voucher: {
-    code: string;
-    remaining_cents: number;
-    allocated_cents: number;
-    opted_in: boolean;
-  } | null;
+  voucher: boolean;
 };
 type CounterResult = {
   order_id: string;
@@ -447,7 +442,8 @@ function Till() {
   const [held, setHeld] = useState<HeldOrder[]>(() => {
     if (typeof window === "undefined") return [];
     try {
-      return JSON.parse(window.localStorage.getItem("cafe1-held-orders") ?? "[]") as HeldOrder[];
+      return (JSON.parse(window.localStorage.getItem("cafe1-held-orders") ?? "[]") as HeldOrder[])
+        .map(order=>({...order, voucher:!!order.voucher}));
     } catch {
       return [];
     }
@@ -755,14 +751,7 @@ function Till() {
       table,
       // Never persist a PIN in localStorage. Keep only a marker so retrieval
       // can require the juror to present the code and PIN again.
-      voucher: voucher
-        ? {
-            code: voucher.code,
-            remaining_cents: voucher.remaining_cents,
-            allocated_cents: voucher.allocated_cents,
-            opted_in: voucher.opted_in,
-          }
-        : null,
+      voucher: !!voucher,
     };
     setHeld((current) => [order, ...current].slice(0, 20));
     setLines([]);
@@ -2257,7 +2246,7 @@ function Till() {
         <CourtHandover shift={shift.id} subtotal={total} lines={lines} onDone={(number,policy)=>{
           setHandoverOpen(false); setLines([]); setName(""); setTable(""); setDestination(""); setTendered(0);
           setShowOrder(false); setPay(null); setSplitCash(0);
-          toast.success(`Order #${number} · ${policy==="covered"?"Voucher paid":policy==="later"?"Balance due in jury menu":"Held for payment"}`);
+          toast.success(`Order #${number} · ${policy==="card_paid"?"Saved card payment verified":policy==="saved_card"?"Held for payment review · do not charge again":policy==="covered"?"Voucher paid":policy==="later"?"Balance due in jury menu":"Held for payment"}`);
         }}/>
       </Modal>}
       {voucherOpen && (
