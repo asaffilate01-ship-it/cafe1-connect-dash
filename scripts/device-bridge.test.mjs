@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { resolve } from "node:path";
 import test from "node:test";
 
@@ -37,7 +39,7 @@ test("device bridge enforces origin, bearer token and request validation", async
   const url = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [resolve("device-bridge/src/server.mjs")], {
     env: {
-      ...process.env,
+      CAFE1_BRIDGE_HOST: "127.0.0.1",
       CAFE1_BRIDGE_PORT: String(port),
       CAFE1_BRIDGE_TOKEN: token,
       CAFE1_ALLOWED_ORIGINS: "https://cafe1stalbans.co.uk",
@@ -86,3 +88,87 @@ test("device bridge enforces origin, bearer token and request validation", async
   assert.equal(invalidPrint.status, 400);
   assert.match((await invalidPrint.json()).error, /between 1 and 10/);
 });
+
+const loopback = "127.0.0.1";
+const origin = "http://localhost:3000";
+const bridge = resolve("device-bridge/src/server.mjs");
+
+async function listen(server) {
+  server.listen(0, loopback);
+  await once(server, "listening");
+  return server.address().port;
+}
+
+test(
+  "paired EPOS bridge validates whole batches and sends only to a loopback printer",
+  {
+    timeout: 15000,
+  },
+  async (t) => {
+    const packets = [];
+    const printer = createServer((socket) => {
+      const chunks = [];
+      socket.on("data", (data) => chunks.push(data));
+      socket.on("end", () => packets.push(Buffer.concat(chunks)));
+    });
+    const printerPort = await listen(printer);
+    t.after(() => {
+      if (printer.listening) printer.close();
+    });
+    const port = await availablePort();
+    const token = randomUUID();
+    const child = spawn(process.execPath, [bridge], {
+      env: {
+        CAFE1_BRIDGE_HOST: loopback,
+        CAFE1_BRIDGE_PORT: String(port),
+        CAFE1_BRIDGE_TOKEN: token,
+        CAFE1_ALLOWED_ORIGINS: origin,
+        CAFE1_PRINTER_HOST: loopback,
+        CAFE1_PRINTER_PORT: String(printerPort),
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    t.after(() => {
+      child.kill();
+    });
+    await once(child.stdout, "data");
+    const request = (path, body, headers) =>
+      fetch(`http://${loopback}:${port}/v1/${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { origin, authorization: "Bearer " + token, ...headers },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+    assert.equal((await request("drawer/open", {}, { authorization: "" })).status, 401);
+    assert.equal((await request("print", {}, { origin: "https://invalid.example" })).status, 403);
+    const health = await request("health");
+    assert.deepEqual((await health.json()).printer, {
+      configured: true,
+      transport: "network-escpos",
+    });
+    for (const invalid of [
+      "{",
+      null,
+      {},
+      { jobs: [] },
+      { jobs: [{ text: "valid" }, { text: " " }] },
+      { jobs: [null] },
+      { jobs: Array(11).fill({ text: "valid" }) },
+    ]) {
+      assert.equal((await request("print", invalid)).status, 400);
+    }
+    assert.equal(packets.length, 0);
+    const response = await request("print", {
+      jobs: [{ text: "Order £5.25" }, { text: "Kitchen" }],
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await request("drawer/open", {})).status, 200);
+    assert.equal(packets.length, 3);
+    assert.match(packets[0].toString("ascii"), /Order GBP 5\.25/);
+    assert.match(packets[1].toString("ascii"), /Kitchen/);
+    assert.deepEqual(packets[2], Buffer.from([0x1b, 0x70, 0, 0x19, 0xfa]));
+    await new Promise((resolve) => printer.close(resolve));
+    const offline = await request("print", { jobs: [{ text: "Offline" }] });
+    assert.equal(offline.status, 503);
+    assert.doesNotMatch(await offline.text(), /Offline|127\.0\.0\.1/);
+  },
+);

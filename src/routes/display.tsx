@@ -313,23 +313,23 @@ function DisplayPage() {
   /* ---- live order (items only — adverts pause so the screen never jumps) ---- */
   return (
     <div className="h-screen overflow-hidden bg-neutral-950 text-white">
-      <section className="mx-auto flex h-full min-h-0 max-w-5xl flex-col p-8">
+      <section className="mx-auto flex h-full min-h-0 max-w-5xl flex-col p-3 sm:p-8">
         <div className="flex items-center justify-between">
-          <span className="rounded-full bg-primary px-5 py-1.5 text-base font-black uppercase tracking-[0.25em] text-primary-foreground">
+          <span className="rounded-full bg-primary px-3 py-1.5 text-sm font-black uppercase tracking-wide sm:px-5 sm:text-base sm:tracking-[0.25em] text-primary-foreground">
             Your order
           </span>
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-1.5 text-lg font-semibold text-white/70">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-sm sm:px-4 sm:text-lg font-semibold text-white/70">
             <Icon className="h-5 w-5" /> {FULFIL_LABEL[fulfilment] ?? "Dine in"}
           </span>
         </div>
 
-        <ul className="mt-6 min-h-0 flex-1 space-y-2 overflow-y-auto pr-2">
+        <ul className="mt-3 min-h-0 flex-1 sm:mt-6 space-y-2 overflow-y-auto pr-2">
           {lines.map((l) => (
             <li
               key={l.id}
-              className="flex items-center gap-4 rounded-2xl bg-white/5 px-5 py-4 text-2xl"
+              className="flex items-center gap-2 rounded-2xl bg-white/5 px-2 py-3 text-lg sm:gap-4 sm:px-5 sm:py-4 sm:text-2xl"
             >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary font-black text-primary-foreground">
+              <span className="grid h-9 w-9 shrink-0 sm:h-11 sm:w-11 place-items-center rounded-xl bg-primary font-black text-primary-foreground">
                 {l.qty}
               </span>
               <span className="min-w-0 flex-1 truncate font-semibold">{l.name}</span>
@@ -340,13 +340,13 @@ function DisplayPage() {
           ))}
         </ul>
 
-        <div className="mt-6 flex items-end justify-between border-t border-white/10 pt-6">
-          <span className="text-xl font-bold uppercase tracking-widest text-white/50">
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-2 border-t border-white/10 pt-3 sm:mt-6 sm:pt-6">
+          <span className="text-sm font-bold uppercase tracking-wide sm:text-xl sm:tracking-widest text-white/50">
             {count} item{count === 1 ? "" : "s"}
           </span>
-          <div className="text-right">
+          <div className="ml-auto text-right">
             {(voucherCents > 0 || discountCents > 0) && (
-              <div className="mb-2 space-y-1 text-xl font-semibold tabular-nums text-white/60">
+              <div className="mb-2 space-y-1 text-base sm:text-xl font-semibold tabular-nums text-white/60">
                 <div>
                   Subtotal <span className="ml-3">{money(subtotal)}</span>
                 </div>
@@ -357,12 +357,12 @@ function DisplayPage() {
                 )}
                 {discountCents > 0 && (
                   <div className="text-emerald-400">
-                    Juror discount <span className="ml-3">−{money(discountCents)}</span>
+                    Discount <span className="ml-3">−{money(discountCents)}</span>
                   </div>
                 )}
               </div>
             )}
-            <span className="font-display text-7xl font-black tabular-nums text-primary">
+            <span className="font-display text-4xl sm:text-7xl font-black tabular-nums text-primary">
               {money(total)}
             </span>
           </div>

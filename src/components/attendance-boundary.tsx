@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { loadMaps } from "./live-map";
+import { loadMaps } from "@/lib/maps-loader";
 import type { BoundaryPoint } from "@/lib/attendance.functions";
 export function AttendanceBoundary({
   points,

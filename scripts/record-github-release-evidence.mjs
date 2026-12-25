@@ -22,22 +22,26 @@ const RUN_SPECS = [
     key: "browserUrl",
     workflowName: "Browser journeys",
     gates: ["browser_journeys"],
+    requiredJobs: ["Desktop and mobile Chromium"],
   },
   {
     key: "codeqlUrl",
     workflowName: "CodeQL",
     gates: ["codeql"],
+    requiredJobs: ["JavaScript and TypeScript"],
   },
   {
     key: "productionSmokeUrl",
     workflowName: "Production smoke",
     gates: ["production_smoke"],
+    requiredJobs: ["Public deployment and headers"],
     optional: true,
   },
   {
     key: "releaseCandidateUrl",
     workflowName: "Release candidate evidence",
     gates: ["release_evidence"],
+    requiredJobs: ["Build, audit, smoke and evidence"],
     optional: true,
   },
 ];
@@ -56,6 +60,7 @@ export function parseGitHubRunUrl(raw, repository) {
   if (
     url.protocol !== "https:" ||
     url.hostname !== "github.com" ||
+    url.port ||
     url.username ||
     url.password ||
     url.search ||
@@ -138,7 +143,15 @@ export async function verifyGitHubReleaseEvidence(
   for (const spec of RUN_SPECS) {
     const rawUrl = runUrls?.[spec.key];
     if (!rawUrl) {
-      if (spec.optional) continue;
+      if (spec.optional) {
+        // Omitted deployment evidence may belong to a different candidate.
+        for (const gateId of spec.gates) {
+          if (next.gates.find((gate) => gate.id === gateId)?.status === "pass") {
+            next = updateOperationalGate(next, { gateId, status: "pending" });
+          }
+        }
+        continue;
+      }
       throw new Error(`${spec.workflowName}: workflow run URL is required`);
     }
     const parsed = parseGitHubRunUrl(rawUrl, repository);
@@ -151,7 +164,7 @@ export async function verifyGitHubReleaseEvidence(
       next = updateOperationalGate(next, {
         gateId,
         status: "pass",
-        evidence: parsed.url,
+        evidence: parsed.url + " @ " + commit,
         checkedBy: `github:${actor.trim()}`,
         checkedAt,
       });

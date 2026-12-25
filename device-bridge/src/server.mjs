@@ -64,16 +64,22 @@ function reply(req, res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+class InvalidRequest extends Error {}
+
 async function jsonBody(req) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > maxBodyBytes) throw new Error("Request is too large");
+    if (size > maxBodyBytes) throw new InvalidRequest("Request is too large");
     chunks.push(chunk);
   }
   if (!chunks.length) return {};
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new InvalidRequest("Invalid JSON");
+  }
 }
 
 function escposText(value) {
@@ -115,6 +121,7 @@ function sendQueue(payload) {
       if (code === 0) resolve();
       else reject(new Error(error.trim() || `Print queue exited with ${code}`));
     });
+    child.stdin.once("error", reject);
     child.stdin.end(payload);
   });
 }
@@ -143,10 +150,13 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && req.url === "/v1/print") {
       const body = await jsonBody(req);
-      if (!Array.isArray(body.jobs) || !body.jobs.length || body.jobs.length > 10) {
+      if (!Array.isArray(body?.jobs) || !body.jobs.length || body.jobs.length > 10) {
         return reply(req, res, 400, { error: "Provide between 1 and 10 print jobs" });
       }
-      for (const job of body.jobs) await send(escposText(job?.text ?? ""));
+      if (body.jobs.some((job) => typeof job?.text !== "string" || !job.text.trim())) {
+        return reply(req, res, 400, { error: "Each print job needs receipt text" });
+      }
+      for (const job of body.jobs) await send(escposText(job.text));
       return reply(req, res, 200, { ok: true });
     }
     if (req.method === "POST" && req.url === "/v1/drawer/open") {
@@ -156,9 +166,10 @@ const server = createServer(async (req, res) => {
     }
     return reply(req, res, 404, { error: "Not found" });
   } catch (error) {
-    console.error(new Date().toISOString(), req.method, req.url, error);
+    if (error instanceof InvalidRequest) return reply(req, res, 400, { error: error.message });
+    console.error(new Date().toISOString(), req.method, req.url, error.code ?? "transport failed");
     return reply(req, res, 503, {
-      error: error instanceof Error ? error.message : "Device operation failed",
+      error: "Device request failed. Check the printer or drawer before retrying.",
     });
   }
 });
