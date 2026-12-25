@@ -560,12 +560,12 @@ function MenuPage() {
                           key={i.id}
                           item={i}
                           onAdded={()=>setAdded(i.id)}
-                          next={justAdded?.id===i.id && justAdded.section!=="desserts" && (
+                          next={justAdded?.id===i.id && (
                             <nav aria-label="Complete your order" className="c1-next">
-                              <span role="status">Added {justAdded.name}</span>
-                              {!includesDrink && justAdded.section!=="drinks" && available.includes("drinks") &&
+                              <span role="status">{justAdded.name} · {cartState.items.filter(line=>line.menu_item_id===i.id).reduce((sum,line)=>sum+line.qty,0)} in basket</span>
+                              {!includesDrink && justAdded.section!=="drinks" && justAdded.section!=="desserts" && available.includes("drinks") &&
                                 <Link to="/menu" search={{category:"drinks"}} onClick={changeSection}>Add a drink</Link>}
-                              {available.includes("desserts") &&
+                              {justAdded.section!=="desserts" && available.includes("desserts") &&
                                 <Link to="/menu" search={{category:"desserts"}} onClick={changeSection}>Desserts</Link>}
                               <Link to="/cart">Review order →</Link>
                             </nav>
@@ -699,7 +699,6 @@ function ItemCard({
     const problem = cart.add({ kitchen:item.kitchen, menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
     if (problem) { toast.error(problem); return; }
     onAdded();
-    toast.success(`Added ${item.name}`);
   }
 
   function decrement() {
