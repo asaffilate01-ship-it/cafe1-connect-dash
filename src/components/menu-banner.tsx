@@ -5,16 +5,21 @@ import { cart, useCart } from "@/lib/cart";
 import { supabase } from "@/integrations/supabase/client";
 import { callOperationsRpc } from "@/lib/ops-rpc";
 import { validateModifierSelection } from "@/lib/modifier-rules";
-import food from "@/assets/cafe1-hero.webp";
+import { CafePrint } from "./cafe-print";
+import type { Section } from "@/lib/menu-sections";
 import { REWARD_TIERS } from "@/lib/loyalty-tiers";
-export function MenuBanner({title,children}:{title:string;children:React.ReactNode}) {
+export function MenuBanner({title,children,section}:{title:string;children:React.ReactNode;section?:Section}) {
   return <section className="c1-cover">
     <div>
       <p className="c1-kicker">Café 1 · St Albans</p>
       <h1>{title}</h1>
       {children}
     </div>
-    <img src={food} fetchPriority="high" alt="" />
+    <aside aria-hidden="true" className="c1-table">
+      <CafePrint section={section==="drinks"?"desserts":"drinks"}/>
+      <CafePrint section={section ?? "sandwiches"}/>
+      <CafePrint section={section==="breakfast"?"wraps":"breakfast"}/>
+    </aside>
   </section>
 }
 

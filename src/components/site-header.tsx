@@ -196,12 +196,12 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
             <SheetTrigger asChild>
               <button
                 aria-label="Open menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card hover:border-primary hover:text-primary lg:hidden"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card hover:border-primary hover:text-primary lg:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-72">
+            <SheetContent side="right" className="w-72 overflow-y-auto overscroll-contain pb-[calc(2rem+env(safe-area-inset-bottom))]">
               <SheetHeader>
                 <SheetTitle>Menu</SheetTitle>
               </SheetHeader>

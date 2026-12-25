@@ -7,7 +7,8 @@ import { checkDeliveryPostcode } from "@/lib/delivery.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { getEmailDiscount, validatePromo } from "@/lib/checkout.functions";
 import { Pairings } from "@/components/menu-banner";
-import { basketGroups, cart, useCart } from "@/lib/cart";
+import "@/components/order-paper.css";
+import { cart, useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { SiteHeader } from "@/components/site-header";
 import { useSession } from "@/hooks/use-auth";
@@ -37,15 +38,15 @@ import {
 export const Route = createFileRoute("/checkout")({
   head: () => ({
     meta: [
-      { title: "Checkout — Cafe1" },
+      { title: "Checkout — Café 1" },
       {
         name: "description",
-        content: "Complete your Cafe1 order — pay securely with SumUp.",
+        content: "Review your Café 1 order and payment method.",
       },
-      { property: "og:title", content: "Checkout — Cafe1" },
+      { property: "og:title", content: "Checkout — Café 1" },
       {
         property: "og:description",
-        content: "Complete your Cafe1 order — pay securely with SumUp.",
+        content: "Review your Café 1 order and payment method.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -696,11 +697,15 @@ function Checkout() {
     );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="cafe-paper min-h-screen">
       <SiteHeader />
-      <div className="mx-auto grid max-w-4xl gap-8 px-4 py-12 lg:grid-cols-[1fr_360px]">
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 pt-7 pb-32 lg:grid-cols-[minmax(0,1fr)_380px]">
         <form id="checkout-form" onSubmit={submit} className="space-y-6">
-          <h1 className="font-display text-4xl font-bold">Checkout</h1>
+          <div>
+            <Link to="/cart" className="paper-back">← Back to basket</Link>
+            <h1 className="font-display text-4xl font-bold">Checkout</h1>
+            <a className="paper-jump lg:hidden" href="#order-summary">Review items and total ↓</a>
+          </div>
           {!onTab&&!jurorMenuId&&!voucher&&!busy&&<Pairings />}
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">
             <div>
@@ -1133,13 +1138,14 @@ function Checkout() {
           )}
         </form>
 
-        <aside className="h-fit rounded-2xl border border-border bg-card p-5">
-          <p className="font-semibold">Order summary</p>
-          {basketGroups(c.items).map(group=><section key={group.id??"legacy"} className="mt-3">
-            {group.id && <h3 className="flex justify-between gap-2 text-base font-semibold text-primary">{group.name}<span>{money(group.subtotal)}</span></h3>}
-            <ul className="divide-y divide-border text-sm">
-            {group.lines.map((i) => (
-              <li key={i.id} className="flex justify-between py-2">
+        <aside id="order-summary" aria-labelledby="order-summary-title" className="paper-ticket h-fit border border-border bg-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="order-summary-title" className="font-display text-2xl font-bold">Order summary</h2>
+            {!busy && <Link to="/cart" className="paper-back">Edit basket</Link>}
+          </div>
+          <ul className="mt-3 divide-y divide-border text-sm">
+            {c.items.map((i) => (
+              <li key={i.id} className="flex justify-between gap-3 py-3">
                 <span>
                   {i.qty} × {i.name}
                   {i.notes && <small className="block italic">{i.notes}</small>}
@@ -1151,11 +1157,10 @@ function Checkout() {
                     </span>
                   )}
                 </span>
-                <span>{money(i.price_cents * i.qty)}</span>
+                <span className="shrink-0 font-semibold">{money(i.price_cents * i.qty)}</span>
               </li>
             ))}
-            </ul>
-          </section>)}
+          </ul>
           {!onTab && !jurorMenuId && (
             <div className="mt-4 border-t border-border pt-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1189,8 +1194,8 @@ function Checkout() {
                     onChange={(e) =>
                       setPromoInput(e.target.value.toUpperCase())
                     }
-                    placeholder="Enter code"
-                    className="h-10 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-sm uppercase"
+                    aria-label="Promo code" placeholder="Enter code"
+                    className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-sm uppercase"
                   />
                   <button
                     type="button"
@@ -1263,7 +1268,7 @@ function Checkout() {
                         setVoucherError(null);
                       }}
                       placeholder="Enter Juror ID"
-                      className="h-10 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-sm uppercase"
+                      className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-sm uppercase"
                     />
                     <input
                       type="password" aria-label="Six-digit voucher PIN"
@@ -1519,7 +1524,7 @@ function Checkout() {
               storeBlocks ||
               (mode === "delivery" && !jurorMenuId && area?.ok === false)
             }
-            className="mt-4 h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground shadow-brand transition hover:bg-primary-hover disabled:opacity-60"
+            className="mt-4 min-h-12 w-full rounded-lg bg-primary p-2 font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-60"
           >
             {busy
               ? "Placing…"
