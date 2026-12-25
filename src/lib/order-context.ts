@@ -25,7 +25,7 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as OrderContext & { updated_at?: number };
-      if (typeof parsed.updated_at === "number" && Date.now() - parsed.updated_at > TTL_MS) {
+      if (parsed.jury_room || (typeof parsed.updated_at === "number" && Date.now() - parsed.updated_at > TTL_MS)) {
         localStorage.removeItem(KEY);
       } else {
         state = parsed;
@@ -37,7 +37,7 @@ function load() {
 }
 function persist() {
   if (typeof window === "undefined") return;
-  if (state) localStorage.setItem(KEY, JSON.stringify({ ...state, updated_at: Date.now() }));
+  if (state && !state.jury_room) localStorage.setItem(KEY, JSON.stringify({ ...state, updated_at: Date.now() }));
   else localStorage.removeItem(KEY);
   listeners.forEach((l) => l());
 }

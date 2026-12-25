@@ -1,3 +1,4 @@
+import { jurySession } from "./jury-session";
 import { CAFE_RANGES, type CafeRangeId } from "./cafe-ranges";
 import { useSyncExternalStore } from "react";
 import { orderContext } from "./order-context";
@@ -92,7 +93,8 @@ function load() {
 }
 function persist() {
   if (typeof window === "undefined") return;
-  localStorage.setItem(
+  if (jurySession.get()) localStorage.removeItem(KEY);
+  else localStorage.setItem(
     KEY,
     JSON.stringify({ ...state, owner, updated_at: Date.now() } satisfies Stored),
   );
@@ -137,6 +139,7 @@ export const cart = {
     qty = 1,
     editing?: CartItem,
   ): string | undefined {
+    if (jurySession.get() && item.kitchen) return "Finish your jury order before starting a public basket.";
     // Replace one preparation in a single write. Never empty the basket during an edit.
     if (editing && (!state.items.includes(editing) || editing.menu_item_id !== item.menu_item_id))
       return "Your basket changed. Reopen this item to edit it.";

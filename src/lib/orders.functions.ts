@@ -338,6 +338,9 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     throw new Error("A verified Juror ID is required to select a jury room.");
   }
   if (jurorOrder) {
+    data.customer_name = "Juror";
+    data.customer_email = "";
+    data.customer_phone = "";
     if (
       data.voucher_code &&
       data.juror_id &&
@@ -522,6 +525,10 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       const { supabaseAdmin } =
         await import("@/integrations/supabase/client.server");
       const { callOperationsRpc } = await import("./ops-rpc");
+      // Verify in its own transaction so a failed PIN attempt survives a failed reservation.
+      const [verified] = await callOperationsRpc<Array<{status:string}>>(
+        supabaseAdmin, "verify_juror_voucher_credentials", {_code:vCode,_pin:data.voucher_pin});
+      if (verified?.status !== "ok") throw Error("Check your voucher and PIN before ordering.");
       voucher_reservation_token = randomUUID();
       const reserved = await callOperationsRpc<
         Array<{
@@ -743,7 +750,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     const itemSummary = lines
       .map((l) => `${l.qty}x ${l.name}${l.notes ? ` (${l.notes})` : ""}`)
       .join("; ");
-    const sumupDescription = `WEBSITE ORDER — ${data.customer_name} — ${itemSummary}`;
+    const sumupDescription = jurorOrder || judgeHandle ? "Café 1 order" : `WEBSITE ORDER — ${data.customer_name} — ${itemSummary}`;
     const compactSumupDescription =
       sumupDescription.length > 500
         ? `${sumupDescription.slice(0, 497)}...`

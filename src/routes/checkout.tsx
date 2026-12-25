@@ -441,6 +441,10 @@ function Checkout() {
   async function applyVoucher() {
     const code = voucherInput.trim().toUpperCase();
     if (!code || !/^\d{6}$/.test(voucherPin)) return;
+    if (!jurorMenuId || jurorMenuId.trim().toUpperCase() !== code) {
+      setVoucherError("Use the Juror ID that opened this menu.");
+      return;
+    }
     setVoucherBusy(true);
     setVoucherError(null);
     try {
@@ -481,6 +485,7 @@ function Checkout() {
         "Sorry, we couldn't check that voucher code just now. Please try again.",
       );
     } finally {
+      setVoucherPin("");
       setVoucherBusy(false);
     }
   }
@@ -1227,7 +1232,7 @@ function Checkout() {
                 <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 p-2 text-sm">
                   <div>
                     <span className="font-mono font-bold text-primary">
-                      {voucher.code}
+                      ID ending {voucher.code.slice(-2)}
                     </span>
                     <p className="text-xs text-muted-foreground">
                       {money(voucher.remaining_cents)} left today
@@ -1251,6 +1256,7 @@ function Checkout() {
                 <>
                   <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_110px_auto]">
                     <input
+                      type="password" autoComplete="off" aria-label="Confirm Juror ID"
                       value={voucherInput}
                       onChange={(e) => {
                         setVoucherInput(e.target.value.toUpperCase());
@@ -1260,7 +1266,7 @@ function Checkout() {
                       className="h-10 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-sm uppercase"
                     />
                     <input
-                      aria-label="Six-digit voucher PIN"
+                      type="password" aria-label="Six-digit voucher PIN"
                       value={voucherPin}
                       onChange={(e) => {
                         setVoucherPin(
@@ -1269,7 +1275,7 @@ function Checkout() {
                         setVoucherError(null);
                       }}
                       inputMode="numeric"
-                      autoComplete="one-time-code"
+                      autoComplete="off"
                       maxLength={6}
                       placeholder="PIN"
                       className="h-10 rounded-lg border border-border bg-background px-3 text-center font-mono text-sm tracking-widest"

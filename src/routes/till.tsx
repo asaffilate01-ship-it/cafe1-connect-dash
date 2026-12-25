@@ -4133,11 +4133,12 @@ function VoucherModal({
           onKeyDown={(e) => {
             if (e.key === "Enter") void apply();
           }}
+          type="password" autoComplete="off" aria-label="Juror ID"
           placeholder="Enter Juror ID"
           className="h-12 flex-1 rounded-xl border border-white/10 bg-neutral-800 px-4 font-mono text-base uppercase outline-none focus:border-primary"
         />
         <input
-          aria-label="Six-digit voucher PIN"
+          type="password" aria-label="Six-digit voucher PIN"
           value={pin}
           onChange={(e) => {
             setPin(e.target.value.replace(/\D/g, "").slice(0, 6));
