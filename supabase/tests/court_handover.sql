@@ -56,7 +56,7 @@ insert into public.accounts(id,name,active,judicial_until) values('55555555-5555
 insert into public.orders(customer_name,customer_phone,type,account_id,subtotal_cents,total_cents,refunded_cents,payment_method,payment_status,status)
 values('Test judge','','dine_in','55555555-5555-4555-8555-555555555555',1000,1000,100,'account','on_account','preparing');
 select is(public.cafe1_record_tab_payment('55555555-5555-4555-8555-555555555555',300,'cash','STUB-01','test')->>'balance_after_cents','600','refund and part payment both credited');
-select throws_ok($$select public.cafe1_record_tab_payment('55555555-5555-4555-8555-555555555555',300,'cash',' stub-01 ','test')$$,'P0001','Payment reference already recorded on this tab','duplicate part payment refused');
+select throws_ok($$select public.cafe1_record_tab_payment('55555555-5555-4555-8555-555555555555',300,'cash',' stub-01 ','test')$$,'P0001','Payment reference already recorded on this tab. Refresh the statement.','duplicate part payment refused');
 select is(public.cafe1_record_tab_payment('55555555-5555-4555-8555-555555555555',600,'card','STUB-02','test')->>'fully_settled','true','remaining balance settles exactly');
 select public.cafe1_designate_jury_operator('11111111-1111-4111-8111-111111111111',null);
 select throws_ok($$select pg_temp.submit('{}')$$,'P0001','Manager or designated till staff required','revocation takes effect immediately');

@@ -102,7 +102,7 @@ begin
   perform 1 from public.accounts where id=new.account_id for update;
   if exists(select from public.account_payments where account_id=new.account_id
     and upper(trim(reference))=upper(trim(new.reference))) then
-    raise exception 'Payment reference already recorded on this tab';
+    raise exception 'Payment reference already recorded on this tab. Refresh the statement.';
   end if;
   return new;
 end $$;
