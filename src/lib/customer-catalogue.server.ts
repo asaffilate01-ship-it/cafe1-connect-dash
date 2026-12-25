@@ -1,18 +1,17 @@
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import { cafeRangeFor, CAFE_RANGES } from "./cafe-ranges";
-import { publicDish } from "./public-dish";
+import { publicDish, ST_ALBANS_SITE } from "./public-dish";
 export async function customerCatalogue() {
-  const site = "cafe1000-0000-4000-8000-000000000001";
   const [cats, items] = await Promise.all([
     db
       .from("menu_categories")
       .select("id,name")
-      .eq("site_id", site)
+      .eq("site_id", ST_ALBANS_SITE)
       .eq("active", true),
     db
       .from("menu_items")
       .select("id,name,category_id,price_cents")
-      .eq("site_id", site)
+      .eq("site_id", ST_ALBANS_SITE)
       .eq("active", true)
       .eq("juror_menu", false)
       .gt("price_cents", 0)

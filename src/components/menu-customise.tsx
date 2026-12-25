@@ -1,4 +1,4 @@
-import type { CafeRangeId } from "@/lib/cafe-ranges";
+import { CAFE_RANGES, type CafeRangeId } from "@/lib/cafe-ranges";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
 import { Leaf, X, Plus, Minus, ShieldCheck } from "lucide-react";
@@ -9,6 +9,7 @@ import { groupModifierOptions, selectionInstruction, toggleModifierSelection, va
 
 type CustomiseItem = {
   kitchen?: CafeRangeId;
+  allergens?: string[] | null;
   id: string;
   name: string;
   description: string | null;
@@ -30,6 +31,7 @@ export function CustomiseSheet({
   mods: Modifier[];
   onClose: () => void;
 }) {
+  const brand = CAFE_RANGES.find(range => range.id === item.kitchen);
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState("");
   const [qty, setQty] = useState(1);
@@ -89,10 +91,11 @@ export function CustomiseSheet({
     <Dialog.Root open onOpenChange={open=>{if(!open)onClose()}}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50"/>
-        <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[88dvh] sm:rounded-3xl">
+        <Dialog.Content aria-modal="true" className="fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[88dvh] sm:rounded-3xl">
         <div className="flex items-start gap-3 border-b border-border p-4">
           <div className="min-w-0 flex-1">
-            <Dialog.Title className="font-display text-2xl font-bold">{item.name}</Dialog.Title>
+            {brand && <p className="text-sm font-semibold text-muted-foreground">{brand.name}</p>}
+            <Dialog.Title className="break-words font-display text-2xl font-bold">{item.name}</Dialog.Title>
             {item.description && (
               <p className="mt-1 max-h-[12dvh] overflow-auto text-sm text-muted-foreground">{item.description}</p>
             )}
@@ -107,6 +110,13 @@ export function CustomiseSheet({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
+          <Dialog.Description className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+            <strong className="block">
+              {item.allergens?.length ? `Contains ${item.allergens.join(", ")}` : "Allergen information unavailable"}
+            </strong>
+            Options may change allergens. For allergies or cross-contact advice, call{" "}
+            <a href="tel:+441727753228" className="font-semibold underline">01727 753228</a> before ordering.
+          </Dialog.Description>
           {groups.map((g) => {
             const chosenCount = g.modifiers.filter((m) => chosen[m.id]).length;
             const needs = chosenCount < g.min;

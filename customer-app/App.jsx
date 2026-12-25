@@ -1,4 +1,5 @@
 import { registerRootComponent } from "expo";
+import { dishPath } from "./dish-link";
 import React, { useState, useEffect } from "react";
 import {
   useWindowDimensions,
@@ -106,13 +107,14 @@ function App() {
           </Pressable>
         </View>}
         renderItem={({item})=>
-          <Pressable accessibilityRole="link" accessibilityHint="Opens the dish on the Café 1 website" onPress={()=>open("/menu?brand="+encodeURIComponent(item.range)+"&dish="+encodeURIComponent(item.name))}
+          <Pressable accessibilityRole="link" accessibilityHint="Opens dish options on the Café 1 website"
+            onPress={() => open(dishPath(item))}
             style={({pressed})=>({flex:1,backgroundColor:pressed?"#faede5":"white",padding:17,borderRadius:18,gap:7,marginBottom:10,borderWidth:1,borderColor:"#e8dfd4"})}>
             <Text style={{color:"#745143",fontSize:13}}>{item.brand}</Text>
             <Text style={{fontWeight:"700",fontSize:19,color:"#302019"}}>{item.name}</Text>
             <View style={{flexDirection:"row",flexWrap:"wrap",gap:8,justifyContent:"space-between",marginTop:6}}>
               <Text style={{color:"#302019",fontWeight:"700"}}>From £{(item.price/100).toFixed(2)}</Text>
-              <Text style={{color:"#9d2018",fontWeight:"700"}}>View dish ↗</Text>
+              <Text style={{color:"#9d2018",fontWeight:"700"}}>Customise ↗</Text>
             </View>
           </Pressable>}
         ListFooterComponent={<Text style={{color:"#58493f",marginVertical:12}}>Mix brands in one online basket. For allergy advice call 01727 753228 before ordering.</Text>}

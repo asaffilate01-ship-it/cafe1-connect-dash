@@ -1,5 +1,5 @@
 import {pages} from "@/lib/access-pages";
-import {publicDish} from "@/lib/public-dish";
+import { publicDish, ST_ALBANS_SITE } from "@/lib/public-dish";
 import "@/components/menu.css";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
 import { BrandRail, Kitchens, MenuInfo, MenuBanner } from "@/components/menu-banner";
@@ -51,6 +51,7 @@ async function loadPublicMenu() {
     supabase
       .from("menu_categories")
       .select("id,name,description,sort_order")
+      .eq("site_id", ST_ALBANS_SITE)
       .eq("active", true)
       .order("sort_order"),
     supabase
@@ -58,8 +59,10 @@ async function loadPublicMenu() {
       .select(
         "id,category_id,name,description,price_cents,image_url,is_veg,needs_cooking,juror_menu,group_label,allergens,dietary_tags,sort_order",
       )
+      .eq("site_id", ST_ALBANS_SITE)
       .eq("active", true)
       .eq("juror_menu", false)
+      .gt("price_cents", 0)
       .order("sort_order"),
     pages((a,b)=>    supabase
       .from("menu_modifiers")
@@ -86,12 +89,31 @@ async function loadPublicMenu() {
 }
 
 type PublicMenu = Awaited<ReturnType<typeof loadPublicMenu>>;
+const emptyMenu: PublicMenu = { cats: [], items: [], mods: [], unavailable: false };
+
+type MenuSearch = {
+  juror?: boolean;
+  brand?: CafeRangeId;
+  dish?: string;
+  dishId?: string;
+  deals?: boolean;
+};
+
+// An invalid link is distinct from an ordinary menu visit without a selection.
+function parseDishId(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === "string" && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value)
+    ? value.toLowerCase()
+    : "";
+}
 
 export const Route = createFileRoute("/menu")({
   loader: loadPublicMenu,
-  validateSearch: (s: { juror?: unknown; brand?: unknown; dish?: unknown; deals?: unknown }): { juror?: boolean; brand?: CafeRangeId; dish?: string; deals?: boolean } => ({
+  validateSearch: (s: Partial<Record<keyof MenuSearch, unknown>>): MenuSearch => ({
     juror: s.juror === true || s.juror === "true" ? true : undefined,
-    dish: typeof s.dish === "string" ? s.dish.slice(0,120) : undefined,
+    // Old app versions used dish as free text. Never search by name for a broken ID.
+    dishId: parseDishId(s.dishId),
+    dish: s.dishId === undefined && typeof s.dish === "string" ? s.dish.slice(0,120) : undefined,
     brand: parseCafeRange(s.brand),
     deals: s.deals === true || s.deals === "true" ? true : undefined,
   }),
@@ -114,23 +136,28 @@ export const Route = createFileRoute("/menu")({
 
 function MenuPage() {
   const initialMenu = Route.useLoaderData() as PublicMenu;
-  const { juror: jurorParam, brand, deals, dish } = Route.useSearch();
+  const { juror: jurorParam, brand, deals, dish, dishId } = Route.useSearch();
   const navigate = useNavigate({ from: "/menu" });
   const ctx = useOrderContext();
   const [gateOpen, setGateOpen] = useState(false);
   const jurySessionActive = useJurySession();
   // The checkout still requires an explicit order context before payment.
   useEffect(()=>{setMenuBrowsingIntent(!ctx)},[ctx]);
-  const { data, isLoading } = useQuery<PublicMenu>({
+  const linked = dishId !== undefined;
+  const { data: menu, isLoading, isFetchedAfterMount, isError, isPaused } = useQuery<PublicMenu>({
     queryKey: ["menu"],
     queryFn: loadPublicMenu,
     initialData: initialMenu,
-    refetchOnMount: initialMenu.unavailable ? "always" : true,
-    // The SSR loader has just fetched this exact menu. Treat it as fresh long
-    // enough to avoid immediately repeating all three Supabase queries during
-    // hydration; normal focus/refetch behaviour resumes after one minute.
+    // Check a native selection against current public stock and options before opening it.
+    refetchOnMount: linked || initialMenu.unavailable ? "always" : true,
+    // Ordinary browsing can reuse the SSR menu for one minute.
     staleTime: PUBLIC_MENU_STALE_TIME_MS,
   });
+
+  // A cached menu must not expose stale quick-add buttons during the link check.
+  const checkingDish = linked && !isFetchedAfterMount && !isPaused;
+  const checkFailed = linked && (isError || isPaused);
+  const data = checkingDish || checkFailed ? emptyMenu : menu;
 
   const [q, setQ] = useState(dish ?? "");
   const [vegOnly, setVegOnly] = useState(false);
@@ -214,11 +241,17 @@ function MenuPage() {
     return { cats, items, mods: data.mods };
   }, [data, q, vegOnly, temp, under5, brand, deals, excludedAllergen, dietaryTag]);
 
+  const linkedItem = linked ? filtered?.items.find(item => item.id === dishId) : undefined;
+
+  function dismissDish() {
+    return navigate({ search: { brand, deals, juror: jurorParam }, replace: true, resetScroll: false });
+  }
+
   const filtersOn =
     vegOnly || under5 || !!brand || !!deals || temp !== "any" || !!excludedAllergen || !!dietaryTag;
   function clearFilters() {
     resetLocal();
-    void navigate({search: {juror:jurorParam}, resetScroll:false});
+    void navigate({search: {juror:jurorParam}, replace: linked, resetScroll:false});
   }
   function resetLocal() {
     setQ("");
@@ -344,6 +377,15 @@ function MenuPage() {
           <a href="/judges">Judges’ room</a>
           <MenuInfo search={term=>{clearFilters();setQ(term)}} /></div>
         </div>
+        {checkingDish && <p role="status" className="py-3">Checking dish availability…</p>}
+        {linked && !checkingDish && !linkedItem && !data.unavailable && (
+          <div role="alert" className="my-2 rounded-2xl border border-border bg-card p-4">
+            <p>{checkFailed ? "We couldn’t check this dish. Please refresh." : "This dish is unavailable. Please choose another."}</p>
+            <button className="min-h-11 font-semibold text-primary underline" onClick={clearFilters}>
+              Browse the full menu
+            </button>
+          </div>
+        )}
         {jurorParam && <p className="py-2"><Link to="/jury-menu" search={{ code: undefined, room: undefined }} className="font-semibold text-primary underline">Verify your Juror ID to open the Jury Only Menu</Link></p>}
       </div>
       <OrderSetupGate
@@ -471,7 +513,7 @@ function MenuPage() {
           )}
 
           {data?.unavailable && <p role="alert" className="mt-8 rounded-2xl border border-border bg-card p-5 text-sm">The menu is temporarily unavailable. Please refresh or order at the counter.</p>}
-          {filtered && filtered.cats.length === 0 && !isLoading && !data?.unavailable && (
+          {filtered && filtered.cats.length === 0 && !isLoading && !data?.unavailable && !linked && (
             <div className="mt-16 rounded-2xl border border-dashed border-border p-10 text-center">
               <p className="font-display text-xl font-semibold">No matches</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -526,6 +568,7 @@ function MenuPage() {
                         <ItemCard
                           key={i.id}
                           item={{...i,kitchen:cafeRangeFor(cat.name,i.name)}}
+                          dismissLink={i.id === linkedItem?.id ? dismissDish : undefined}
                           favourite={favourites.has(i.id)}
                           onFavourite={() => void changeFavourite(i.id)}
                           mods={filtered.mods.filter(
@@ -628,11 +671,13 @@ function ItemCard({
   item,
   mods,
   favourite,
+  dismissLink,
   onFavourite,
 }: {
   item: MenuItem;
   mods: Modifier[];
   favourite: boolean;
+  dismissLink?: () => Promise<void>;
   onFavourite: () => void;
 }) {
   const cartState = useCart();
@@ -642,6 +687,16 @@ function ItemCard({
   const lines = cartState.items.filter((i) => i.menu_item_id === item.id);
   const qty = lines.reduce((a, i) => a + i.qty, 0);
   const hasMods = mods.length > 0;
+
+  async function closeSheet() {
+    setOpen(false);
+    if (dismissLink) await dismissLink();
+    requestAnimationFrame(() => {
+      const action = actionRef.current;
+      if (dismissLink) action?.scrollIntoView({ block: "center" });
+      action?.focus({ preventScroll: true });
+    });
+  }
 
   function quickAdd() {
     if (hasMods) {
@@ -704,7 +759,7 @@ function ItemCard({
           </button>}
         </div>
       </article>
-      {open && <CustomiseSheet item={item} mods={mods} onClose={() => {setOpen(false);requestAnimationFrame(()=>actionRef.current?.focus({preventScroll:true}))}} />}
+      {(open || dismissLink) && <CustomiseSheet item={item} mods={mods} onClose={closeSheet} />}
     </>
   );
 }
