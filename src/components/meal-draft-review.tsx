@@ -12,6 +12,14 @@ function pence(value?: string) {
 }
 export function MealDraftReview({ initial }: { initial?: MealReview } = {}) {
   const [drafts, setDrafts] = useState<Draft[]>(initial?.drafts ?? []);
+  const [replacement, setReplacement] = useState<MealReview>();
+  function openReview(data: MealReview) {
+    setReplacement(undefined);
+    setPreview(false);
+    setActive(0);
+    setDrafts(data.drafts);
+    setReview(data.review);
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [active, setActive] = useState(0);
@@ -99,27 +107,18 @@ export function MealDraftReview({ initial }: { initial?: MealReview } = {}) {
           type="file"
           accept=".json,application/json"
           className="my-2 block min-h-11 max-w-full text-sm"
-          disabled={busy}
+          disabled={busy || !!replacement}
           onChange={async (e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
             if (!file) return;
-            if (
-              Object.keys(review).length &&
-              !window.confirm(
-                "Replace your current review? Download your edits first if you want to keep them.",
-              )
-            )
-              return;
             setBusy(true);
             setError(false);
             try {
               if (file.size > 512000) throw Error();
               const data = reviewFile.parse(JSON.parse(await file.text()));
-              setPreview(false);
-              setActive(0);
-              setDrafts(data.drafts);
-              setReview(data.review);
+              if (Object.keys(review).length) setReplacement(data);
+              else openReview(data);
             } catch {
               setError(true);
             } finally {
@@ -132,6 +131,25 @@ export function MealDraftReview({ initial }: { initial?: MealReview } = {}) {
         The file stays on this device. Previewing cannot place an order or
         publish a dish.
       </p>
+      {replacement && (
+        <div role="alert" className="my-3 rounded-xl border p-3">
+          <p>Replace this review? Download your changes first to keep them.</p>
+          <button
+            type="button"
+            className="min-h-12 pr-4 font-semibold"
+            onClick={() => setReplacement(undefined)}
+          >
+            Keep current review
+          </button>
+          <button
+            type="button"
+            className="min-h-12 font-semibold text-primary"
+            onClick={() => openReview(replacement)}
+          >
+            Replace review
+          </button>
+        </div>
+      )}
       {busy && <p role="status">Loading drafts…</p>}
       {error && (
         <p role="alert">

@@ -269,6 +269,8 @@ function MenuPage() {
     if(rail && current) rail.scrollLeft=current.offsetLeft-(rail.clientWidth-current.offsetWidth)/2;
   },[selected, deals, available]);
   const justAdded = data.items.find(i=>i.id===added && cartState.items.some(line=>line.menu_item_id===i.id));
+  const includesDrink = !!justAdded && cartState.items.some(line=>line.menu_item_id===justAdded.id &&
+    line.modifiers.some(m=>/^(chips|crisps?)\s*&/i.test(m.name)));
   function changeSection() {
     setQ("");
     setCategoryOpen(false);
@@ -509,7 +511,7 @@ function MenuPage() {
                           next={justAdded?.id===i.id && justAdded.section!=="desserts" && (
                             <nav aria-label="Complete your order" className="c1-next">
                               <span role="status">Added {justAdded.name}</span>
-                              {justAdded.section!=="drinks" && available.includes("drinks") &&
+                              {!includesDrink && justAdded.section!=="drinks" && available.includes("drinks") &&
                                 <Link to="/menu" search={{category:"drinks"}} onClick={changeSection}>Add a drink</Link>}
                               {available.includes("desserts") &&
                                 <Link to="/menu" search={{category:"desserts"}} onClick={changeSection}>Desserts</Link>}

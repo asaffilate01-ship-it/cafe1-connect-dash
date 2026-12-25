@@ -1,4 +1,4 @@
-import { mealSteps, stepFor } from "@/lib/meal-steps";
+import { mealSteps, stepFor, mealCombos } from "@/lib/meal-steps";
 import { type CafeRangeId } from "@/lib/cafe-ranges";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState, useRef } from "react";
@@ -50,6 +50,11 @@ export function CustomiseSheet({
 
   const groups = useMemo(() => groupModifierOptions(mods), [mods]);
   const steps = mealSteps(groups);
+  const meal = item.kitchen && groups.find(g=>mealCombos(g));
+  const sides = meal ? mealCombos(meal) : undefined;
+  const [side,setSide] = useState(()=>sides?.find(s=>s.drinks.some(d=>chosen[d.option.id]))?.name);
+  const drinks = sides?.find(s=>s.name===side)?.drinks;
+  const needsDrink = !!side && !!sides && !drinks?.some(d=>chosen[d.option.id]);
   const [page, setPage] = useState(editing ? steps.length : 0);
   const active = steps[page];
   const content = useRef<HTMLDivElement>(null);
@@ -64,10 +69,8 @@ export function CustomiseSheet({
   }
   const visible = active ? [active] : groups.filter(g=>!steps.includes(g));
   const selectedIds = useMemo(() => Object.keys(chosen).filter((id) => chosen[id]), [chosen]);
-  const selectionErrors = useMemo(
-    () => validateModifierSelection(mods, selectedIds),
-    [mods, selectedIds],
-  );
+  const selectionErrors = validateModifierSelection(mods, selectedIds);
+  if (needsDrink) selectionErrors.push("Choose your drink");
 
   function pick(group: (typeof groups)[number], modifier: Modifier, on: boolean) {
     setProblem("");
@@ -171,6 +174,35 @@ export function CustomiseSheet({
           </Dialog.Description>
           {!active && visible.length>0 && !!steps.length && <h3 className="mb-3 font-display text-xl font-bold">Upgrades & extras</h3>}
           {visible.map((g) => {
+            if(g===meal && sides) return <fieldset key={g.name} className="mb-5">
+              <legend className="font-display text-xl font-bold">Make it a meal</legend>
+              <p className="mb-3 text-sm text-muted-foreground">Choose a side and a drink, or keep your dish on its own.</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[{name:"On its own",price:0},...sides].map(s=>
+                  <button key={s.name} type="button" className="min-h-16 rounded-xl border px-1 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary"
+                    aria-pressed={s.price===0?!side:side===s.name}
+                    onClick={()=>{
+                      if(s.name===side)return;
+                      const old=g.modifiers.find(m=>chosen[m.id]);
+                      if(old) pick(g,old,false);
+                      setSide(s.price===0?undefined:s.name);
+                    }}>
+                    {s.name}<span className="block text-xs">{s.price?"+"+money(s.price):"No extra"}</span>
+                  </button>)}
+              </div>
+              {drinks && <label className="mt-3 block text-sm font-semibold">
+                Choose your drink
+                <select required className="mt-1 min-h-12 w-full rounded-xl border bg-card px-3 text-base"
+                  value={drinks.find(d=>chosen[d.option.id])?.option.id??""}
+                  onChange={e=>{
+                    const selected=drinks.find(d=>d.option.id===e.target.value);
+                    if(selected)pick(g,selected.option,true);
+                  }}>
+                  <option value="" disabled>Select a drink</option>
+                  {drinks.map(({option,label})=><option key={option.id} value={option.id}>{label}{option.description?" · "+option.description:""}</option>)}
+                </select>
+              </label>}
+            </fieldset>;
             const chosenCount = g.modifiers.filter((m) => chosen[m.id]).length;
             const needs = chosenCount < g.min;
             return (

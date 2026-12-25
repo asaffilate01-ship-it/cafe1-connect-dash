@@ -123,3 +123,72 @@ for (const category of ["Pasta", "Noodles", "Curry"]) {
     },
   );
 }
+
+test("category menu upgrades use one exact combination and reset the drink when switching sides", async ({
+  page,
+}) => {
+  const rows: Record<string, unknown[]> = {
+    menu_categories: [{ id: "main", name: "Toasties" }],
+    menu_items: [
+      { id: "toastie", category_id: "main", name: "Cheese", price_cents: 375 },
+    ],
+    menu_modifiers: ["Chips & Water", "Chips & Cola", "Crisp & Juice"].map(
+      (name, i) => ({
+        name,
+        id: "bundle" + i,
+        item_id: "toastie",
+        group_name: "Make it a meal",
+        group_type: "single",
+        required: false,
+        max_selections: 1,
+        price_cents: i === 2 ? 200 : 250,
+      }),
+    ),
+  };
+  await page.route("https://e2e.invalid/**", (route) => {
+    const key = new URL(route.request().url()).pathname.split("/").pop()!;
+    if (!rows[key]) return route.abort();
+    return route.fulfill({
+      json: rows[key],
+      headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "*",
+        "access-control-allow-methods": "GET,OPTIONS",
+      },
+    });
+  });
+  await page.goto("/menu");
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  await page.getByRole("button", { name: /Customise Cheese/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Cheese" });
+  await expect(
+    sheet.getByRole("button", { name: /Add to basket.*3.75/ }),
+  ).toBeEnabled();
+  await sheet.getByRole("button", { name: /Chips/ }).click();
+  await sheet.getByRole("combobox").selectOption({ label: "Cola" });
+  await expect(
+    sheet.getByRole("button", { name: /Add to basket.*6.25/ }),
+  ).toBeEnabled();
+  await sheet.getByRole("button", { name: /Crisps/ }).click();
+  await expect(
+    sheet.getByRole("button", { name: "Choose your drink" }),
+  ).toBeDisabled();
+  await expect(sheet.getByRole("option", { name: "Cola" })).toHaveCount(0);
+  await sheet.getByRole("combobox").selectOption({ label: "Juice" });
+  await sheet.getByRole("button", { name: /Add to basket.*5.75/ }).click();
+  await page
+    .getByRole("link", { name: /View basket/ })
+    .first()
+    .click();
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("cafe1_cart_v1")!).items,
+  );
+  expect(saved[0].modifiers).toEqual([
+    expect.objectContaining({ id: "bundle2", price_cents: 200 }),
+  ]);
+  await page.getByRole("button", { name: "Edit Cheese" }).click();
+  await expect(sheet.getByRole("combobox")).toHaveValue("bundle2");
+  await sheet.getByRole("button", { name: /On its own/ }).click();
+  await sheet.getByRole("button", { name: /Update basket.*3.75/ }).click();
+  await expect(page.getByText("Crisp & Juice", { exact: true })).toHaveCount(0);
+});
