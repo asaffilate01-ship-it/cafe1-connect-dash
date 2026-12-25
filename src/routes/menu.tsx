@@ -324,10 +324,16 @@ function MenuPage() {
     </button>);
   return (
     <div className="c1-menu">
-      <SiteHeader />
+      <SiteHeader menuBasket={cartCount > 0 && (
+        <Link to="/cart" className="c1-header-basket xl:hidden">
+          <span className="c1-header-count">{cartCount}</span>
+          <span>View basket{groupsInBasket.length > 1 && <small>{groupsInBasket.length} brands</small>}</span>
+          <strong>{money(cartTotal)}</strong>
+        </Link>
+      )} />
       <PromoBanner />
       <div className="c1-width">
-        <MenuBanner selected={brand} deals={deals}>
+        <MenuBanner selected={brand} deals={deals} multiple={available.size > 1}>
           <button className="c1-order" onClick={openOrderSetup}>
             {ctx?describeContext(ctx):"Order options"} <span>{ctx?"Change":"→"}</span>
           </button>
@@ -569,27 +575,6 @@ function MenuPage() {
               <Link to="/cart" className="c1-order">View basket <b>{money(cartTotal)}</b></Link></>}
         </aside>
       </div>
-      {/* Floating basket bar */}
-      {cartCount > 0 && (
-        <div className="c1-float fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-center px-4 md:bottom-4">
-          <Link
-            to="/cart"
-            className="group flex w-full items-center justify-between gap-3 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-brand transition hover:bg-primary-hover"
-          >
-            <span className="inline-flex items-center gap-2">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-primary-foreground/15 text-sm font-bold">
-                {cartCount}
-              </span>
-              <span className="font-semibold">View basket{groupsInBasket.length>1 ? <small className="block text-left">{groupsInBasket.length} brands</small>:null}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 font-semibold">
-              {money(cartTotal)}
-              <ShoppingBag className="h-4 w-4 opacity-80" />
-            </span>
-          </Link>
-        </div>
-      )}
-
       <SiteFooter />
     </div>
   );

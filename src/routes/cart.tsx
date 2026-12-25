@@ -84,9 +84,9 @@ function CartPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-4 pt-7 pb-32">
-        <Link to={menu} className="mb-2 inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
+        {c.items.length > 0 && <Link to={menu} className="mb-2 inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
           <ChevronLeft size={18}/> Continue ordering
-        </Link>
+        </Link>}
         <h1 id="basket-title" tabIndex={-1} className="font-display text-4xl font-bold">Your basket</h1>
         {checked && editing && editItem && c.items.includes(editing) && (
           <CustomiseSheet key={editing.id} item={editItem} mods={options} editing={editing} onClose={closeEdit}/>
@@ -108,6 +108,17 @@ function CartPage() {
           </div>
         ) : (
           <>
+            <div className="sticky top-[calc(81px+env(safe-area-inset-top))] z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm [@media(max-height:540px)]:static">
+              <div aria-live="polite">
+                <p className="text-sm text-muted-foreground">Subtotal</p>
+                <p className="font-display text-2xl font-bold">{money(subtotal)}</p>
+              </div>
+              {unavailable ? <span role="alert" className="text-sm font-medium text-red-800">Remove unavailable items first</span> : (
+                <Link to="/checkout" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary-hover sm:max-w-64">
+                  Checkout
+                </Link>
+              )}
+            </div>
             {canMix && !checked && !isFetching && <p className="my-3" role="alert">We couldn’t refresh your options. Please reload before editing.</p>}
             {groups.map(group=><section key={group.id??"legacy"} className="mt-5 rounded-2xl border border-border bg-card">
               {group.id && <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-primary-soft px-4 py-3">
@@ -116,7 +127,7 @@ function CartPage() {
               </div>}
               <ul className="divide-y divide-border">
               {group.lines.map((i) => (
-                <li key={i.id} className="flex flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
+                <li key={i.id} className="flex scroll-mt-48 flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
                   <div className="w-full min-w-0 break-words sm:flex-1">
                     <p className="font-semibold">{i.name}</p>
                     {i.modifiers?.length > 0 && (
@@ -197,17 +208,6 @@ function CartPage() {
                   <Link key={r.id} to="/menu" search={{brand:r.id}} className="inline-flex min-h-11 shrink-0 items-center rounded-xl border bg-card px-4 text-sm font-semibold hover:border-primary">{r.name}</Link>)}
               </nav>
             </div>}
-            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-lg md:bottom-4">
-              <div aria-live="polite">
-                <p className="text-sm text-muted-foreground">Subtotal</p>
-                <p className="font-display text-2xl font-bold">{money(subtotal)}</p>
-              </div>
-              {unavailable ? <span role="alert" className="text-sm font-medium text-red-800">Remove unavailable items first</span> : (
-                <Link to="/checkout" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary-hover sm:max-w-64">
-                  Checkout
-                </Link>
-              )}
-            </div>
           </>
         )}
       </div>
