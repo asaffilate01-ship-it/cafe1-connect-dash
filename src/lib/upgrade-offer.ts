@@ -1,3 +1,5 @@
+import { hasTwoPortions } from "./cafe-ranges";
+import { normaliseMenuSearch as normal } from "./menu-discovery";
 import {
   groupModifierOptions,
   validateModifierSelection,
@@ -77,5 +79,26 @@ export function lineOffer(
   )
     return;
   const offer = upgradeOffer(mods, ids);
-  if (offer) return { ...offer, total: offer.price * line.qty };
+  // Only offer an explicit Small → Regular change on a known portion pair.
+  // Opening the editor preserves the customer's current choice until confirmed.
+  if (!offer?.meal && hasTwoPortions(mods)) {
+    const portions = mods.filter(
+      (m) => normal(m.group_name ?? "") === "portion",
+    );
+    const regular = portions.find((m) => normal(m.name) === "regular");
+    if (
+      regular &&
+      Number.isSafeInteger(regular.price_cents) &&
+      regular.price_cents > 0 &&
+      portions.some((m) => normal(m.name) === "small" && ids.includes(m.id))
+    ) {
+      return {
+        meal: false,
+        portion: true,
+        price: regular.price_cents,
+        total: regular.price_cents * line.qty,
+      };
+    }
+  }
+  if (offer) return { ...offer, portion: false, total: offer.price * line.qty };
 }

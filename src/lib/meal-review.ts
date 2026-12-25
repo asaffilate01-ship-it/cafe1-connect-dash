@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const group = z
   .object({
-    name: z.enum(["Base", "Sauce", "Protein", "Side", "Extras"]),
+    name: z.enum(["Type", "Base", "Sauce", "Protein", "Side", "Extras"]),
     options: z
       .array(
         z
@@ -26,13 +26,37 @@ const group = z
   .strict();
 const draft = z
   .object({
-    name: z.enum(["Pasta", "Noodles", "Curry"]),
-    groups: z.array(group).min(2).max(4),
+    name: z.enum([
+      "Pasta",
+      "Noodles",
+      "Curry",
+      "Pasta bowl",
+      "Noodle bowl",
+      "Chicken curry",
+      "Mac & cheese",
+    ]),
+    groups: z.array(group).max(4),
   })
   .strict()
   .refine((d) => {
     const expected = d.name === "Curry" ? "Protein,Side" : "Base,Sauce,Protein";
     const keys = d.groups.map((g) => g.name).join(",");
+    if (d.name === "Mac & cheese") return !keys;
+    if (d.name === "Chicken curry")
+      return (
+        (keys === "Side" || keys === "Side,Extras") &&
+        d.groups[0].options
+          .map((s) => s.toLowerCase())
+          .sort()
+          .join(",") === "naan,paratha,rice"
+      );
+    if (d.name === "Pasta bowl" || d.name === "Noodle bowl") {
+      return (
+        (keys === "Type,Sauce,Protein" ||
+          keys === "Type,Sauce,Protein,Extras") &&
+        [2, 3, 5].every((count, i) => d.groups[i].options.length === count)
+      );
+    }
     return keys === expected || keys === expected + ",Extras";
   });
 export const reviewFile = z
@@ -42,10 +66,14 @@ export const reviewFile = z
     drafts: z
       .array(draft)
       .min(1)
-      .max(3)
+      .max(7)
       .refine((ds) => new Set(ds.map((d) => d.name)).size === ds.length),
     review: z.record(
-      z.string().regex(/^(Pasta|Noodles|Curry)(\/[^/]+\/[^/]+)?$/),
+      z
+        .string()
+        .regex(
+          /^(Pasta|Noodles|Curry|Pasta bowl|Noodle bowl|Chicken curry|Mac & cheese)(\/[^/]+\/[^/]+)?$/,
+        ),
       z
         .object({
           price: z.string().max(12).optional(),

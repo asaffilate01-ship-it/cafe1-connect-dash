@@ -1,11 +1,14 @@
+import { CafePrint } from "@/components/cafe-print";
 import "@/components/order-paper.css";
 import { UpgradeButton } from "@/components/upgrade-button";
-import { startingPrice } from "@/lib/menu-budget";
-import { CafePrint } from "@/components/cafe-print";
+import { BeforeCheckout } from "@/components/before-checkout";
+import { DishPrint } from "@/components/dish-print";
+import { suggestions, checkoutOffers } from "@/lib/basket-suggestions";
+
 import { loadPublicMenu } from "@/lib/public-menu";
 import { CustomiseSheet } from "@/components/menu-customise";
 import { useQuery } from "@tanstack/react-query";
-import { sections, type Section } from "@/lib/menu-sections";
+
 import { validateModifierSelection } from "@/lib/modifier-rules";
 import { useJurySession } from "@/lib/jury-session";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -44,6 +47,9 @@ function CartPage() {
 
   const jury=useJurySession();
   const canMix=!session&&!jury&&c.items.length>0&&c.items.every(line=>line.kitchen);
+  const [offering,setOffering]=useState(false);
+  const offered=useRef(false);
+  const checkout=useRef<HTMLAnchorElement>(null);
   const [extra, setExtra]=useState<string>();
   const [editing, setEditing] = useState<CartItem | null>(null);
   const editButton = useRef<HTMLButtonElement | null>(null);
@@ -73,9 +79,9 @@ function CartPage() {
       validateModifierSelection(mods,line.modifiers.map(m=>m.id)).length>0;
   }).map(line=>line.id));
   const changed=changes.size>0;
-  const suggestions:Section[] = ["drinks","desserts","sides"];
-  const courses = suggestions.filter(id=>catalogue?.items.some(i=>i.section===id));
   const blocked = canMix && (!checked || isFetching || unavailable || changed);
+  const courses=checked && !blocked ? suggestions(c.items.map(i=>({id:i.menu_item_id,selected:i.modifiers.map(m=>m.id)})),catalogue.items,catalogue.mods):[];
+  const offers=checked && !blocked ? checkoutOffers(c.items,catalogue) : [];
   function closeEdit() {
     setEditing(null);
     setExtra(undefined);
@@ -105,6 +111,17 @@ function CartPage() {
           <ChevronLeft size={18}/> Continue ordering
         </Link>}
         <h1 id="basket-title" tabIndex={-1} className="font-display text-4xl font-bold">Your basket</h1>
+        {offering && offers.length>0 && (
+          <BeforeCheckout offers={offers} subtotal={subtotal} close={()=>{
+            setOffering(false);
+            requestAnimationFrame(()=>checkout.current?.focus({preventScroll:true}));
+          }} select={(item,line)=>{
+            setOffering(false);
+            editButton.current=null;
+            setEditing(line??null);
+            setExtra(line?undefined:item.id);
+          }}/>
+        )}
         {checked && !isFetching && editItem && (!editing || c.items.includes(editing)) && (
           <CustomiseSheet key={editing?.id ?? editItem.id} item={editItem} mods={optionsFor(editItem)} editing={editing ?? undefined} onClose={closeEdit}/>
         )}
@@ -134,7 +151,13 @@ function CartPage() {
               {blocked ? <span role="status" className="text-sm font-medium text-red-800">
                 {isFetching ? "Checking your basket…" : unavailable ? "Remove unavailable items first" : changed ? "Prices or choices changed. Review your items." : "Refresh the menu before checkout."}
               </span> : (
-                <Link to="/checkout" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary-hover sm:max-w-64">
+                <Link ref={checkout} to="/checkout" onClick={event=>{
+                    if(!offers.length || offered.current || event.defaultPrevented || event.button!==0 ||
+                       event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+                    event.preventDefault();
+                    offered.current=true;
+                    setOffering(true);
+                  }} className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary-hover sm:max-w-64">
                   Checkout
                 </Link>
               )}
@@ -145,7 +168,7 @@ function CartPage() {
               {c.items.map((i) => (
                 <li key={i.id} className="flex scroll-mt-48 flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
                   <div className="w-full min-w-0 break-words sm:flex-1">
-                    <p className="font-semibold">{i.name}</p>
+                    <p className="flex items-center gap-2 font-semibold">{checked && <DishPrint variant="small" category={products.get(i.menu_item_id)?.sourceCategory} name={i.name}/>}{i.name}</p>
                     {i.modifiers?.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1 text-xs text-primary">
                         {i.modifiers.map((m) => (
@@ -221,25 +244,17 @@ function CartPage() {
             {checked && !isFetching && courses.length>0 && (
               <section className="paper-suggest mt-7" aria-label="Complete your meal">
                 <h2 className="font-display text-2xl font-bold">Complete your meal</h2>
-                {courses.map(category=>{
-                  const choices = catalogue.items.filter(item=>item.section===category && !c.items.some(line=>line.menu_item_id===item.id));
-                  return <div key={category} className="mt-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-2 font-bold"><CafePrint section={category}/>{sections[category]}</h3>
-                      <Link to="/menu" search={{category}} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">All {sections[category].toLowerCase()} →</Link>
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      {choices.slice(0,3).map(item=>{
-                        const options=optionsFor(item);
-                        const from=startingPrice(item.price_cents,options);
-                        return <button key={item.id} type="button" onClick={event=>{editButton.current=event.currentTarget;setEditing(null);setExtra(item.id)}}
-                          className="flex min-h-14 items-center justify-between gap-2 rounded-2xl border bg-card px-3 py-3 text-left text-sm hover:border-primary">
-                          <span><b>{item.name}</b><span className="block text-muted-foreground">{from===null?"Check options":(options.length?"From ":"")+money(from)}</span></span>
-                          <Plus className="size-5 shrink-0 text-primary" aria-hidden />
-                        </button>})}
-                    </div>
-                  </div>;
-                })}
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  {courses.map(({item,price,custom})=>(
+                    <button key={item.id} type="button" aria-haspopup="dialog" onClick={event=>{
+                      editButton.current=event.currentTarget;setEditing(null);setExtra(item.id)
+                    }} className="flex min-h-16 items-center gap-2 border bg-card p-3 text-left text-sm hover:border-primary">
+                      <DishPrint variant="small" category={item.sourceCategory} name={item.name}/>
+                      <span className="min-w-0 flex-1"><b>{item.name}</b><span className="block text-muted-foreground">{custom?"From ":""}+{money(price)}</span></span>
+                      <Plus className="size-5 shrink-0 text-primary" aria-hidden/>
+                    </button>
+                  ))}
+                </div>
               </section>
             )}
           </>

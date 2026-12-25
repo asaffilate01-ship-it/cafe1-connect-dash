@@ -74,6 +74,7 @@ describe("Extras and meal quotes", () => {
       meal: true,
       price: 200,
       total: 400,
+      portion: false,
     });
     expect(
       lineOffer(line, { ...item, id: "duplicate-name" }, options),
@@ -93,4 +94,33 @@ describe("Extras and meal quotes", () => {
     ).toBeUndefined();
     expect(lineOffer({ ...line, qty: 0 }, item, options)).toBeUndefined();
   });
+});
+
+it("quotes a priced size change only for an eligible smaller portion", () => {
+  const small = {
+    ...salad,
+    id: "sm",
+    name: "Small",
+    price_cents: 0,
+    required: true,
+    group_type: "single",
+    group_name: "Portion",
+    max_selections: 1,
+  };
+  const regular = { ...small, id: "reg", name: "Regular", price_cents: 100 };
+  const sizes = [small, regular];
+  expect(
+    lineOffer(
+      { ...line, modifiers: [small], price_cents: item.price_cents },
+      item,
+      sizes,
+    ),
+  ).toMatchObject({ portion: true, total: 200 });
+  expect(
+    lineOffer(
+      { ...line, modifiers: [regular], price_cents: item.price_cents + 100 },
+      item,
+      sizes,
+    ),
+  ).toBeUndefined();
 });

@@ -1,3 +1,4 @@
+import { DishPrint } from "@/components/dish-print";
 import { useState } from "react";
 import { reviewFile, type MealReview } from "@/lib/meal-review";
 import { CustomiseSheet } from "./menu-customise";
@@ -94,7 +95,7 @@ export function MealDraftReview({ initial }: { initial?: MealReview } = {}) {
       open={initial ? true : undefined}
     >
       <summary className="cursor-pointer py-3 font-semibold">
-        Private meal drafts · Pasta, noodles & curry
+        Private meal drafts · Bowls, curry & mac & cheese
       </summary>
       <p className="text-sm text-muted-foreground">
         For review only. Enter the base price and extra charges in pounds. Enter
@@ -168,10 +169,11 @@ export function MealDraftReview({ initial }: { initial?: MealReview } = {}) {
                 className="min-h-11 rounded-full border px-5 font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
                 onClick={() => setActive(i)}
               >
-                {d.name}
+                <DishPrint variant="tab" name={d.name}/>{d.name}
               </button>
             ))}
           </div>
+          {base==="Mac & cheese" && <p className="mb-2 font-semibold">Pasta · Standalone dish</p>}
           {row(base, base, true)}
           {draft.groups.map((g) => (
             <fieldset key={g.name} className="mt-4">
@@ -189,7 +191,7 @@ export function MealDraftReview({ initial }: { initial?: MealReview } = {}) {
               className="min-h-12 rounded-full bg-primary px-5 font-semibold text-primary-foreground"
               onClick={() => setPreview(true)}
             >
-              Preview {base.toLowerCase()} choices
+              Preview {base.toLowerCase()}{draft.groups.length ? " choices" : ""}
             </button>
             <button
               type="button"

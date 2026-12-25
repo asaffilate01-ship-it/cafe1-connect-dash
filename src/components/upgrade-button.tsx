@@ -43,9 +43,13 @@ export function UpgradeButton({
             {line.notes && <small>{line.notes}</small>}
           </b>
         )}
-        {offer.meal ? "Make it a meal" : "Add extras"}
+        {offer.portion
+          ? "Upgrade to Regular"
+          : offer.meal
+            ? "Make it a meal"
+            : "Add extras"}
         <small>
-          From +{money(offer.total)}
+          {!offer.portion && "From "}+{money(offer.total)}
           {line.qty > 1 && " for " + line.qty}
         </small>
       </span>
