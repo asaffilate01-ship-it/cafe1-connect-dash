@@ -1,5 +1,4 @@
-import {pages} from "@/lib/access-pages";
-import {publicDish} from "@/lib/public-dish";
+import { loadPublicMenu, type PublicMenu } from "@/lib/public-menu";
 import "@/components/menu.css";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
 import { BrandRail, Kitchens, MenuInfo, MenuBanner } from "@/components/menu-banner";
@@ -7,7 +6,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-auth";
 import { getCustomerFavourites, toggleFavourite } from "@/lib/customer-experience.functions";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
@@ -46,52 +44,31 @@ const description =
   "Browse Café 1's St Albans menu: halal breakfast, Desi dishes, omelettes, curries, sandwiches, paninis, jackets, coffee and more. Order online.";
 const PUBLIC_MENU_STALE_TIME_MS = 60_000;
 
-async function loadPublicMenu() {
-  const [cats, items, mods] = await Promise.all([
-    supabase
-      .from("menu_categories")
-      .select("id,name,description,sort_order")
-      .eq("active", true)
-      .order("sort_order"),
-    supabase
-      .from("menu_items")
-      .select(
-        "id,category_id,name,description,price_cents,image_url,is_veg,needs_cooking,juror_menu,group_label,allergens,dietary_tags,sort_order",
-      )
-      .eq("active", true)
-      .eq("juror_menu", false)
-      .order("sort_order"),
-    pages((a,b)=>    supabase
-      .from("menu_modifiers")
-      .select(
-        "id,item_id,category_id,name,description,price_cents,is_veg,group_name,group_type,required,min_selections,max_selections,is_exclusive,sort_order",
-      )
-      .eq("active", true)
-      .order("sort_order").order("id").range(a,b)),
-  ]);
-  const unavailable = !!(cats.error || items.error || mods.error);
-  const activeCats=new Set((cats.data??[]).map(c=>c.id));
-  const publicItems = (unavailable ? [] : items.data ?? []).flatMap(i=>{
-    const name=publicDish(i.name)
-    return name&&i.category_id&&activeCats.has(i.category_id)?[{...i,name}]:[]
-  });
-  const publicIds = new Set(publicItems.map((item) => item.id));
-  const publicCategoryIds = new Set(publicItems.map((item) => item.category_id));
-  return {
-    unavailable,
-    cats: (cats.data ?? []).filter((category) => publicCategoryIds.has(category.id)),
-    items: publicItems,
-    mods: (mods.data ?? []).filter((modifier) => modifier.item_id ? publicIds.has(modifier.item_id) : publicCategoryIds.has(modifier.category_id)),
-  };
-}
+const emptyMenu: PublicMenu = { cats: [], items: [], mods: [], unavailable: false };
 
-type PublicMenu = Awaited<ReturnType<typeof loadPublicMenu>>;
+type MenuSearch = {
+  juror?: boolean;
+  brand?: CafeRangeId;
+  dish?: string;
+  dishId?: string;
+  deals?: boolean;
+};
+
+// An invalid link is distinct from an ordinary menu visit without a selection.
+function parseDishId(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === "string" && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value)
+    ? value.toLowerCase()
+    : "";
+}
 
 export const Route = createFileRoute("/menu")({
   loader: loadPublicMenu,
-  validateSearch: (s: { juror?: unknown; brand?: unknown; dish?: unknown; deals?: unknown }): { juror?: boolean; brand?: CafeRangeId; dish?: string; deals?: boolean } => ({
+  validateSearch: (s: Partial<Record<keyof MenuSearch, unknown>>): MenuSearch => ({
     juror: s.juror === true || s.juror === "true" ? true : undefined,
-    dish: typeof s.dish === "string" ? s.dish.slice(0,120) : undefined,
+    // Old app versions used dish as free text. Never search by name for a broken ID.
+    dishId: parseDishId(s.dishId),
+    dish: s.dishId === undefined && typeof s.dish === "string" ? s.dish.slice(0,120) : undefined,
     brand: parseCafeRange(s.brand),
     deals: s.deals === true || s.deals === "true" ? true : undefined,
   }),
@@ -114,23 +91,29 @@ export const Route = createFileRoute("/menu")({
 
 function MenuPage() {
   const initialMenu = Route.useLoaderData() as PublicMenu;
-  const { juror: jurorParam, brand, deals, dish } = Route.useSearch();
+  const { juror: jurorParam, brand, deals, dish, dishId } = Route.useSearch();
   const navigate = useNavigate({ from: "/menu" });
   const ctx = useOrderContext();
   const [gateOpen, setGateOpen] = useState(false);
   const jurySessionActive = useJurySession();
   // The checkout still requires an explicit order context before payment.
   useEffect(()=>{setMenuBrowsingIntent(!ctx)},[ctx]);
-  const { data, isLoading } = useQuery<PublicMenu>({
+  const linked = dishId !== undefined;
+  const { data: menu, isLoading, isFetchedAfterMount, isError, isPaused } = useQuery<PublicMenu>({
     queryKey: ["menu"],
     queryFn: loadPublicMenu,
     initialData: initialMenu,
-    refetchOnMount: initialMenu.unavailable ? "always" : true,
-    // The SSR loader has just fetched this exact menu. Treat it as fresh long
-    // enough to avoid immediately repeating all three Supabase queries during
-    // hydration; normal focus/refetch behaviour resumes after one minute.
+    // Check a native selection against current public stock and options before opening it.
+    refetchOnMount: linked || initialMenu.unavailable ? "always" : true,
+    // For ordinary browsing, reuse the SSR menu for one minute to
+    // avoid immediately repeating all three Supabase queries on hydration.
     staleTime: PUBLIC_MENU_STALE_TIME_MS,
   });
+
+  // A cached menu must not expose stale quick-add buttons during the link check.
+  const checkingDish = linked && !isFetchedAfterMount && !isPaused;
+  const checkFailed = linked && (isError || isPaused);
+  const data = checkingDish || checkFailed ? emptyMenu : menu;
 
   const [q, setQ] = useState(dish ?? "");
   const [vegOnly, setVegOnly] = useState(false);
@@ -188,11 +171,11 @@ function MenuPage() {
   const filtered = useMemo(() => {
     if (!data) return null;
     const categoryNames = new Map(data.cats.map((category) => [category.id, category.name]));
-    const items = data.items.filter((i) => {
+    const matches = data.items.filter((i) => {
       if (vegOnly && !i.is_veg) return false;
       if (i.juror_menu) return false;
       const categoryName = i.category_id ? categoryNames.get(i.category_id) ?? "" : "";
-      if (brand && cafeRangeFor(categoryName, i.name) !== brand) return false;
+
       if (deals && !isValueMealDeal(i.price_cents, data.mods.filter((m) => m.item_id === i.id || (!m.item_id && m.category_id === i.category_id)))) return false;
       if (temp === "hot" && !i.needs_cooking) return false;
       if (temp === "cold" && i.needs_cooking) return false;
@@ -207,18 +190,29 @@ function MenuPage() {
         !(i.dietary_tags ?? []).some((value) => value.toLowerCase() === dietaryTag.toLowerCase())
       )
         return false;
-      return matchesMenuQuery(i, q, i.category_id ? (categoryNames.get(i.category_id) ?? "") : "");
+      const kitchen = cafeRangeFor(categoryName, i.name);
+      const label = CAFE_RANGES.find(range => range.id === kitchen)?.name ?? "";
+      return matchesMenuQuery(i, q, categoryName + " " + label);
     });
+    const items = brand ? matches.filter(i =>
+      cafeRangeFor(categoryNames.get(i.category_id ?? "") ?? "", i.name) === brand,
+    ) : matches;
     const rank = (name:string) => /^caf[eé] 1 classics$/i.test(name)?0:/^breakfast$/i.test(name)?1:2;
     const cats = data.cats.filter((c) => items.some((i) => i.category_id === c.id)).sort((a,b)=>rank(a.name)-rank(b.name));
-    return { cats, items, mods: data.mods };
+    return { cats, items, mods: data.mods, otherMatches: matches.length - items.length };
   }, [data, q, vegOnly, temp, under5, brand, deals, excludedAllergen, dietaryTag]);
+
+  const linkedItem = linked ? filtered?.items.find(item => item.id === dishId) : undefined;
+
+  function dismissDish() {
+    return navigate({ search: { brand, deals, juror: jurorParam }, replace: true, resetScroll: false });
+  }
 
   const filtersOn =
     vegOnly || under5 || !!brand || !!deals || temp !== "any" || !!excludedAllergen || !!dietaryTag;
   function clearFilters() {
     resetLocal();
-    void navigate({search: {juror:jurorParam}, resetScroll:false});
+    void navigate({search: {juror:jurorParam}, replace: linked, resetScroll:false});
   }
   function resetLocal() {
     setQ("");
@@ -330,10 +324,16 @@ function MenuPage() {
     </button>);
   return (
     <div className="c1-menu">
-      <SiteHeader />
+      <SiteHeader menuBasket={cartCount > 0 && (
+        <Link to="/cart" className="c1-header-basket xl:hidden">
+          <span className="c1-header-count">{cartCount}</span>
+          <span>View basket{groupsInBasket.length > 1 && <small>{groupsInBasket.length} brands</small>}</span>
+          <strong>{money(cartTotal)}</strong>
+        </Link>
+      )} />
       <PromoBanner />
       <div className="c1-width">
-        <MenuBanner selected={brand} deals={deals}>
+        <MenuBanner selected={brand} deals={deals} multiple={available.size > 1}>
           <button className="c1-order" onClick={openOrderSetup}>
             {ctx?describeContext(ctx):"Order options"} <span>{ctx?"Change":"→"}</span>
           </button>
@@ -344,6 +344,15 @@ function MenuPage() {
           <a href="/judges">Judges’ room</a>
           <MenuInfo search={term=>{clearFilters();setQ(term)}} /></div>
         </div>
+        {checkingDish && <p role="status" className="py-3">Checking dish availability…</p>}
+        {linked && !checkingDish && !linkedItem && !data.unavailable && (
+          <div role="alert" className="my-2 rounded-2xl border border-border bg-card p-4">
+            <p>{checkFailed ? "We couldn’t check this dish. Please refresh." : "This dish is unavailable. Please choose another."}</p>
+            <button className="min-h-11 font-semibold text-primary underline" onClick={clearFilters}>
+              Browse the full menu
+            </button>
+          </div>
+        )}
         {jurorParam && <p className="py-2"><Link to="/jury-menu" search={{ code: undefined, room: undefined }} className="font-semibold text-primary underline">Verify your Juror ID to open the Jury Only Menu</Link></p>}
       </div>
       <OrderSetupGate
@@ -449,7 +458,7 @@ function MenuPage() {
                 <nav className="c1-index mt-3">{categories}</nav>
               </SheetContent>
             </Sheet>
-            <BrandRail available={available} selected={brand} reset={resetLocal} deals={deals}/>
+            <BrandRail available={available} hasDeals={hasDeals} selected={brand} reset={resetLocal} deals={deals}/>
           </div>:null}
         </div>
       </div>
@@ -471,12 +480,20 @@ function MenuPage() {
           )}
 
           {data?.unavailable && <p role="alert" className="mt-8 rounded-2xl border border-border bg-card p-5 text-sm">The menu is temporarily unavailable. Please refresh or order at the counter.</p>}
-          {filtered && filtered.cats.length === 0 && !isLoading && !data?.unavailable && (
-            <div className="mt-16 rounded-2xl border border-dashed border-border p-10 text-center">
+          {filtered && filtered.cats.length === 0 && !isLoading && !data?.unavailable && !linked && (
+            <div className="mt-6 rounded-2xl border border-border bg-card p-6 text-center">
               <p className="font-display text-xl font-semibold">No matches</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {q ? `Nothing matches “${q}”.` : "No matching items are available just now."}
               </p>
+              {brand && filtered.otherMatches > 0 && (
+                <button className="c1-order mt-4" onClick={() => {
+                  resultsTop();
+                  void navigate({ search: { juror: jurorParam, deals }, resetScroll: false });
+                }}>
+                  Show {formatCount(filtered.otherMatches, "match", "matches")} across all brands
+                </button>
+              )}
               <button
                 onClick={clearFilters}
                 className="mt-4 rounded-full border border-border px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary"
@@ -526,6 +543,7 @@ function MenuPage() {
                         <ItemCard
                           key={i.id}
                           item={{...i,kitchen:cafeRangeFor(cat.name,i.name)}}
+                          dismissLink={i.id === linkedItem?.id ? dismissDish : undefined}
                           favourite={favourites.has(i.id)}
                           onFavourite={() => void changeFavourite(i.id)}
                           mods={filtered.mods.filter(
@@ -557,27 +575,6 @@ function MenuPage() {
               <Link to="/cart" className="c1-order">View basket <b>{money(cartTotal)}</b></Link></>}
         </aside>
       </div>
-      {/* Floating basket bar */}
-      {cartCount > 0 && (
-        <div className="c1-float fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-center px-4 md:bottom-4">
-          <Link
-            to="/cart"
-            className="group flex w-full items-center justify-between gap-3 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-brand transition hover:bg-primary-hover"
-          >
-            <span className="inline-flex items-center gap-2">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-primary-foreground/15 text-sm font-bold">
-                {cartCount}
-              </span>
-              <span className="font-semibold">View basket{groupsInBasket.length>1 ? <small className="block text-left">{groupsInBasket.length} brands</small>:null}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 font-semibold">
-              {money(cartTotal)}
-              <ShoppingBag className="h-4 w-4 opacity-80" />
-            </span>
-          </Link>
-        </div>
-      )}
-
       <SiteFooter />
     </div>
   );
@@ -628,11 +625,13 @@ function ItemCard({
   item,
   mods,
   favourite,
+  dismissLink,
   onFavourite,
 }: {
   item: MenuItem;
   mods: Modifier[];
   favourite: boolean;
+  dismissLink?: () => Promise<void>;
   onFavourite: () => void;
 }) {
   const cartState = useCart();
@@ -643,12 +642,23 @@ function ItemCard({
   const qty = lines.reduce((a, i) => a + i.qty, 0);
   const hasMods = mods.length > 0;
 
+  async function closeSheet() {
+    setOpen(false);
+    if (dismissLink) await dismissLink();
+    requestAnimationFrame(() => {
+      const action = actionRef.current;
+      if (dismissLink) action?.scrollIntoView({ block: "center" });
+      action?.focus({ preventScroll: true });
+    });
+  }
+
   function quickAdd() {
     if (hasMods) {
       setOpen(true);
       return;
     }
-    cart.add({ kitchen:item.kitchen, menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
+    const problem = cart.add({ kitchen:item.kitchen, menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
+    if (problem) { toast.error(problem); return; }
     toast.success(`Added ${item.name}`);
   }
 
@@ -696,7 +706,11 @@ function ItemCard({
             <Heart size={18} fill={favourite?"currentColor":"none"}/>
           </button>
           {qty>0 ? <div className="c1-qty">
-            <button aria-label={`Decrease ${item.name}`} onClick={decrement}><Minus size={16}/></button>
+            {lines.length > 1 ? (
+              <Link to="/cart" aria-label={`Review ${item.name} options in basket`} className="grid size-11 place-items-center rounded-full">
+                <Settings2 size={17}/>
+              </Link>
+            ) : <button aria-label={`Decrease ${item.name}`} onClick={decrement}><Minus size={16}/></button>}
             <b>{qty}</b>
             <button ref={actionRef} aria-label={`Increase ${item.name}`} onClick={quickAdd}><Plus size={16}/></button>
           </div> : <button ref={actionRef} className="c1-add" onClick={quickAdd} aria-label={`${hasMods?"Customise":"Add"} ${item.name}`}>
@@ -704,7 +718,7 @@ function ItemCard({
           </button>}
         </div>
       </article>
-      {open && <CustomiseSheet item={item} mods={mods} onClose={() => {setOpen(false);requestAnimationFrame(()=>actionRef.current?.focus({preventScroll:true}))}} />}
+      {(open || dismissLink) && <CustomiseSheet item={item} mods={mods} onClose={closeSheet} />}
     </>
   );
 }

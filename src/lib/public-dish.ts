@@ -1,3 +1,5 @@
+export const ST_ALBANS_SITE = "cafe1000-0000-4000-8000-000000000001";
+
 export function publicDish(name: string) {
   const n = name.trim().toLowerCase();
   if (n === "breakfast special" || n === "paratha, chickpeas and desi omelette")

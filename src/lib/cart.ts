@@ -1,3 +1,4 @@
+import { jurySession } from "./jury-session";
 import { CAFE_RANGES, type CafeRangeId } from "./cafe-ranges";
 import { useSyncExternalStore } from "react";
 import { orderContext } from "./order-context";
@@ -92,7 +93,8 @@ function load() {
 }
 function persist() {
   if (typeof window === "undefined") return;
-  localStorage.setItem(
+  if (jurySession.get()) localStorage.removeItem(KEY);
+  else localStorage.setItem(
     KEY,
     JSON.stringify({ ...state, owner, updated_at: Date.now() } satisfies Stored),
   );
@@ -135,25 +137,28 @@ export const cart = {
       notes?: string;
     },
     qty = 1,
-  ) {
+    editing?: CartItem,
+  ): string | undefined {
+    if (jurySession.get() && item.kitchen) return "Finish your jury order before starting a public basket.";
+    // Replace one preparation in a single write. Never empty the basket during an edit.
+    if (editing && (!state.items.includes(editing) || editing.menu_item_id !== item.menu_item_id))
+      return "Your basket changed. Reopen this item to edit it.";
     const modifiers = item.modifiers ?? [];
+    if (modifiers.length > 20) return "Choose up to 20 options for this dish.";
     const id = preparationId(item.menu_item_id, modifiers, item.notes);
     const price_cents = item.base_price_cents + modifiers.reduce((s, m) => s + m.price_cents, 0);
-    const existing = state.items.find((i) => i.id === id);
-    if (existing) existing.qty += qty;
-    else
-      state.items.push({
-        id,
-        kitchen: item.kitchen,
-        menu_item_id: item.menu_item_id,
-        name: item.name,
-        base_price_cents: item.base_price_cents,
-        price_cents,
-        modifiers,
-        notes: item.notes,
-        qty,
-      });
-    state = { items: [...state.items] };
+    const remaining = state.items.filter(line => line !== editing);
+    const same = remaining.find(line => line.id === id);
+    if (same && same.price_cents !== price_cents)
+      return "This price has changed. Review the existing item in your basket.";
+    if (!Number.isInteger(qty) || qty < 1 || qty + (same?.qty ?? 0) > 50)
+      return "Choose up to 50 of the same item.";
+    if (!same && remaining.length >= 50) return "Your basket has reached 50 different items.";
+
+    const updated = { ...item, id, modifiers, price_cents, qty: qty + (same?.qty ?? 0) };
+    if (same) remaining[remaining.indexOf(same)] = updated;
+    else remaining.splice(editing ? state.items.indexOf(editing) : remaining.length, 0, updated);
+    state = { items: remaining };
     persist();
   },
   upgrade(id:string,extra:CartModifier) {

@@ -1,14 +1,15 @@
-import type { CafeRangeId } from "@/lib/cafe-ranges";
+import { CAFE_RANGES, type CafeRangeId } from "@/lib/cafe-ranges";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
 import { Leaf, X, Plus, Minus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { cart, type CartModifier } from "@/lib/cart";
+import { cart, type CartItem, type CartModifier } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { groupModifierOptions, selectionInstruction, toggleModifierSelection, validateModifierSelection, type ModifierRule } from "@/lib/modifier-rules";
 
 type CustomiseItem = {
   kitchen?: CafeRangeId;
+  allergens?: string[] | null;
   id: string;
   name: string;
   description: string | null;
@@ -24,15 +25,23 @@ export type Modifier = ModifierRule & {
 export function CustomiseSheet({
   item,
   mods,
+  editing,
   onClose,
 }: {
   item: CustomiseItem;
   mods: Modifier[];
+  editing?: CartItem;
   onClose: () => void;
 }) {
-  const [chosen, setChosen] = useState<Record<string, boolean>>({});
-  const [note, setNote] = useState("");
-  const [qty, setQty] = useState(1);
+  const brand = CAFE_RANGES.find(range => range.id === item.kitchen);
+  const retiredOptions = editing?.modifiers.filter(old => !mods.some(m => m.id === old.id)) ?? [];
+  const [chosen, setChosen] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries((editing?.modifiers ?? []).filter(option => mods.some(m => m.id === option.id)).map(option => [option.id, true])),
+  );
+  const [note, setNote] = useState(editing?.notes ?? "");
+  const [qty, setQty] = useState(editing?.qty ?? 1);
+  const [problem, setProblem] = useState("");
+  const [saved, setSaved] = useState(false);
 
   const groups = useMemo(() => groupModifierOptions(mods), [mods]);
   const selectedIds = useMemo(() => Object.keys(chosen).filter((id) => chosen[id]), [chosen]);
@@ -42,6 +51,7 @@ export function CustomiseSheet({
   );
 
   function pick(group: (typeof groups)[number], modifier: Modifier, on: boolean) {
+    setProblem("");
     setChosen((c) => {
       const current = Object.keys(c).filter((id) => c[id]);
       const result = on
@@ -70,7 +80,8 @@ export function CustomiseSheet({
       toast.error(selectionErrors[0]);
       return;
     }
-    cart.add(
+    if (saved) return;
+    const error = cart.add(
       {
         kitchen: item.kitchen,
         menu_item_id: item.id,
@@ -80,8 +91,11 @@ export function CustomiseSheet({
         notes: note.trim() || undefined,
       },
       qty,
+      editing,
     );
-    toast.success(`Added ${qty} × ${item.name}`);
+    if (error) { setProblem(error); return; }
+    setSaved(true);
+    toast.success(editing ? "Basket updated" : `Added ${qty} × ${item.name}`);
     onClose();
   }
 
@@ -89,10 +103,11 @@ export function CustomiseSheet({
     <Dialog.Root open onOpenChange={open=>{if(!open)onClose()}}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/50"/>
-        <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[88dvh] sm:rounded-3xl">
+        <Dialog.Content aria-modal="true" className="fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[88dvh] sm:rounded-3xl">
         <div className="flex items-start gap-3 border-b border-border p-4">
           <div className="min-w-0 flex-1">
-            <Dialog.Title className="font-display text-2xl font-bold">{item.name}</Dialog.Title>
+            {brand && <p className="text-sm font-semibold text-muted-foreground">{brand.name}</p>}
+            <Dialog.Title className="break-words font-display text-2xl font-bold">{item.name}</Dialog.Title>
             {item.description && (
               <p className="mt-1 max-h-[12dvh] overflow-auto text-sm text-muted-foreground">{item.description}</p>
             )}
@@ -106,7 +121,20 @@ export function CustomiseSheet({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+          {editing && <p className="mb-3 font-semibold">Edit your item · {money(editing.price_cents * editing.qty)} in basket</p>}
+          {retiredOptions.length > 0 && (
+            <p className="mb-3 text-sm font-semibold text-red-800" role="alert">
+              No longer available — {retiredOptions.map(m => m.name).join(", ")}. Updating will remove these options.
+            </p>
+          )}
+          <Dialog.Description className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+            <strong className="block">
+              {item.allergens?.length ? `Contains ${item.allergens.join(", ")}` : "Allergen information unavailable"}
+            </strong>
+            Options may change allergens. For allergies or cross-contact advice, call{" "}
+            <a href="tel:+441727753228" className="font-semibold underline">01727 753228</a> before ordering.
+          </Dialog.Description>
           {groups.map((g) => {
             const chosenCount = g.modifiers.filter((m) => chosen[m.id]).length;
             const needs = chosenCount < g.min;
@@ -189,7 +217,7 @@ export function CustomiseSheet({
             </span>
             <textarea
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => { setProblem(""); setNote(e.target.value); }}
               maxLength={200}
               placeholder="e.g. no butter, extra crispy"
               className="mt-2 min-h-16 w-full rounded-xl border border-border bg-background p-3 text-sm"
@@ -197,13 +225,14 @@ export function CustomiseSheet({
           </label>
         </div>
 
+        {problem && <p role="alert" className="px-4 py-2 text-sm font-medium text-red-800">{problem}</p>}
         <div
           className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-card p-4"
           style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
         >
           <div className="flex items-center gap-1 rounded-full border border-border">
             <button
-              onClick={() => setQty((q) => Math.max(1, q - 1))}
+              disabled={qty <= 1} onClick={() => { setProblem(""); setQty(q => q - 1); }}
               className="grid h-11 w-11 place-items-center rounded-full hover:bg-muted"
               aria-label="Decrease quantity"
             >
@@ -211,7 +240,7 @@ export function CustomiseSheet({
             </button>
             <span className="w-6 text-center font-bold">{qty}</span>
             <button
-              onClick={() => setQty((q) => Math.min(50, q + 1))}
+              disabled={qty >= 50} onClick={() => { setProblem(""); setQty(q => q + 1); }}
               className="grid h-11 w-11 place-items-center rounded-full hover:bg-muted"
               aria-label="Increase quantity"
             >
@@ -220,14 +249,15 @@ export function CustomiseSheet({
           </div>
           <button
             onClick={add}
-            aria-disabled={selectionErrors.length > 0}
+            disabled={saved || selectionErrors.length > 0}
+            aria-live="polite"
             className={`min-h-12 min-w-36 flex-1 rounded-2xl px-3 py-2 text-sm font-semibold shadow-brand transition ${
               selectionErrors.length
                 ? "cursor-not-allowed bg-muted text-muted-foreground"
                 : "bg-primary text-primary-foreground hover:bg-primary-hover"
             }`}
           >
-            {selectionErrors.length ? selectionErrors[0] : `Add to basket · ${money(unit * qty)}`}
+            {selectionErrors.length ? selectionErrors[0] : `${editing ? "Update basket" : "Add to basket"} · ${money(unit * qty)}`}
           </button>
         </div>
         </Dialog.Content>

@@ -1,15 +1,15 @@
-import { supabase } from "@/integrations/supabase/client";
-import { publicDish } from "@/lib/public-dish";
+import { loadPublicMenu } from "@/lib/public-menu";
+import { CustomiseSheet } from "@/components/menu-customise";
 import { useQuery } from "@tanstack/react-query";
 import { CAFE_RANGES,cafeRangeFor } from "@/lib/cafe-ranges";
 import { useJurySession } from "@/lib/jury-session";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTab } from "@/lib/tab";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
-import { basketGroups, cart, useCart } from "@/lib/cart";
+import { basketGroups, cart, useCart, type CartItem } from "@/lib/cart";
 import { money } from "@/lib/format";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Minus, Plus, Trash2, Pencil, ChevronLeft } from "lucide-react";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({
@@ -39,26 +39,36 @@ function CartPage() {
   const groups=basketGroups(c.items);
   const jury=useJurySession();
   const canMix=!session&&!jury&&groups.length>0&&groups.every(g=>g.id);
-  const {data:brands}=useQuery({
-    queryKey:["basket-available-brands"],
-    enabled:canMix,
-    retry:false,
-    staleTime:60000,
-    queryFn:async()=>{
-      const [cats,products]=await Promise.all([
-        supabase.from("menu_categories").select("id,name").eq("active",true),
-        supabase.from("menu_items").select("name,category_id").eq("active",true).eq("juror_menu",false)
-      ]);
-      if(cats.error||products.error)return [];
-      const names=new Map(cats.data.map(c=>[c.id,c.name]));
-      return [...new Set(products.data.flatMap(i=>{
-        const name=publicDish(i.name);
-        const category=i.category_id && names.get(i.category_id);
-        return name && category ? [cafeRangeFor(category,name)] : [];
-      }))];
-    }
+  const [editing, setEditing] = useState<CartItem | null>(null);
+  const editButton = useRef<HTMLButtonElement | null>(null);
+  const { data: catalogue, isFetching, isError, isPaused } = useQuery({
+    queryKey: ["menu"],
+    enabled: canMix,
+    queryFn: loadPublicMenu,
+    retry: false,
+    refetchOnMount: "always",
+    staleTime: 60_000,
   });
-  const menu = session?.judicial ? "/judges" : "/menu";
+  const categoryNames = new Map(catalogue?.cats.map(cat => [cat.id, cat.name]));
+  const products = new Map(catalogue?.items.map(item => [item.id, {
+    ...item, kitchen: cafeRangeFor(categoryNames.get(item.category_id ?? "") ?? "", item.name),
+  }]));
+  const brands = new Set([...products.values()].map(item => item.kitchen));
+  const editItem = editing && products.get(editing.menu_item_id);
+  const options = catalogue?.mods.filter(option => editItem && (option.item_id
+    ? option.item_id === editItem.id
+    : option.category_id === editItem.category_id)) ?? [];
+  const checked = canMix && !!catalogue && !catalogue.unavailable && !isError && !isPaused;
+  const unavailable = checked && c.items.some(line => !products.has(line.menu_item_id));
+  function closeEdit() {
+    setEditing(null);
+    requestAnimationFrame(() => {
+      const target = editButton.current;
+      if (target?.isConnected) target.focus({preventScroll: true});
+      else document.getElementById("basket-title")?.focus();
+    });
+  }
+  const menu = jury ? "/jury-menu" : session?.judicial ? "/judges" : "/menu";
   const navigate = useNavigate();
   const hadItems = useRef(false);
   useEffect(() => {
@@ -66,7 +76,7 @@ function CartPage() {
       hadItems.current = true;
     } else if (hadItems.current) {
       hadItems.current = false;
-      navigate({ to: menu });
+      navigate({ to: menu, search: {code: undefined, room: undefined} });
     }
   }, [c.items.length, navigate, menu]);
   const subtotal = c.items.reduce((s, i) => s + i.price_cents * i.qty, 0);
@@ -74,7 +84,13 @@ function CartPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-4 pt-7 pb-32">
-        <h1 className="font-display text-4xl font-bold">Your basket</h1>
+        {c.items.length > 0 && <Link to={menu} search={{code: undefined, room: undefined}} className="mb-2 inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
+          <ChevronLeft size={18}/> Continue ordering
+        </Link>}
+        <h1 id="basket-title" tabIndex={-1} className="font-display text-4xl font-bold">Your basket</h1>
+        {checked && editing && editItem && c.items.includes(editing) && (
+          <CustomiseSheet key={editing.id} item={editItem} mods={options} editing={editing} onClose={closeEdit}/>
+        )}
         {session?.judicial && (
           <p className="mt-3 font-semibold">
             Judges’ Room delivery · Weekly tab · No delivery charge
@@ -84,7 +100,7 @@ function CartPage() {
           <div className="mt-8 rounded-2xl border border-border bg-card p-10 text-center">
             <p className="text-muted-foreground">Your basket is empty.</p>
             <Link
-              to={menu}
+              to={menu} search={{code: undefined, room: undefined}}
               className="mt-4 inline-flex h-11 items-center rounded-full bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary-hover"
             >
               Browse the menu
@@ -92,6 +108,18 @@ function CartPage() {
           </div>
         ) : (
           <>
+            <div className="sticky top-[calc(81px+env(safe-area-inset-top))] z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm [@media(max-height:540px)]:static">
+              <div aria-live="polite">
+                <p className="text-sm text-muted-foreground">Subtotal</p>
+                <p className="font-display text-2xl font-bold">{money(subtotal)}</p>
+              </div>
+              {unavailable ? <span role="alert" className="text-sm font-medium text-red-800">Remove unavailable items first</span> : (
+                <Link to="/checkout" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary-hover sm:max-w-64">
+                  Checkout
+                </Link>
+              )}
+            </div>
+            {canMix && !checked && !isFetching && <p className="my-3" role="alert">We couldn’t refresh your options. Please reload before editing.</p>}
             {groups.map(group=><section key={group.id??"legacy"} className="mt-5 rounded-2xl border border-border bg-card">
               {group.id && <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-primary-soft px-4 py-3">
                 <h2 className="font-display text-xl font-bold">{group.name}</h2>
@@ -99,7 +127,7 @@ function CartPage() {
               </div>}
               <ul className="divide-y divide-border">
               {group.lines.map((i) => (
-                <li key={i.id} className="flex flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
+                <li key={i.id} className="flex scroll-mt-48 flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
                   <div className="w-full min-w-0 break-words sm:flex-1">
                     <p className="font-semibold">{i.name}</p>
                     {i.modifiers?.length > 0 && (
@@ -124,6 +152,14 @@ function CartPage() {
                     <p className="text-sm text-muted-foreground">
                       {money(i.price_cents)} each
                     </p>
+                    {checked && !isFetching && (products.has(i.menu_item_id) ?
+                      <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"
+                        aria-label={`Edit ${i.name}`}
+                        onClick={event => { editButton.current = event.currentTarget; setEditing(i); }}>
+                        <Pencil size={15}/> Edit options & notes
+                      </button>
+                      : <p role="alert" className="mt-2 text-sm font-semibold text-red-800">Unavailable · Remove this item to continue.</p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1 rounded-full border border-border">
                     <button
@@ -139,6 +175,7 @@ function CartPage() {
                     </span>
                     <button
                       type="button"
+                      disabled={i.qty >= 50}
                       aria-label={`Increase quantity of ${i.name}`}
                       onClick={() => cart.setQty(i.id, i.qty + 1)}
                       className="grid h-11 w-11 place-items-center rounded-full hover:bg-primary-soft"
@@ -167,22 +204,10 @@ function CartPage() {
                 <Link className="inline-flex min-h-11 items-center font-semibold text-primary" to="/menu" search={{}}>All menus →</Link>
               </div>
               <nav className="flex gap-2 overflow-x-auto pb-2" aria-label="More brands">
-                {CAFE_RANGES.filter(r=>brands?.includes(r.id)&&!groups.some(g=>g.id===r.id)).map(r=>
+                {CAFE_RANGES.filter(r=>brands.has(r.id)&&!groups.some(g=>g.id===r.id)).map(r=>
                   <Link key={r.id} to="/menu" search={{brand:r.id}} className="inline-flex min-h-11 shrink-0 items-center rounded-xl border bg-card px-4 text-sm font-semibold hover:border-primary">{r.name}</Link>)}
               </nav>
             </div>}
-            <div className="mt-6 flex items-center justify-between rounded-2xl border border-border bg-card p-5">
-              <span className="text-muted-foreground">Subtotal</span>
-              <span className="font-display text-2xl font-bold">
-                {money(subtotal)}
-              </span>
-            </div>
-            <Link
-              to="/checkout"
-              className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground shadow-brand transition hover:bg-primary-hover"
-            >
-              Checkout
-            </Link>
           </>
         )}
       </div>

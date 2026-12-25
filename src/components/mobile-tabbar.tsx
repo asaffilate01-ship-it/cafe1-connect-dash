@@ -1,3 +1,5 @@
+import { useJurySession } from "@/lib/jury-session";
+import { useTab } from "@/lib/tab";
 import { useCafeHome } from "@/hooks/use-cafe-home";
 import { renovating } from "@/lib/renovation";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -11,6 +13,8 @@ import { useSession } from "@/hooks/use-auth";
  */
 export function MobileTabBar() {
   const home = useCafeHome();
+  const jury = useJurySession();
+  const tab = useTab();
   const demo = useRouterState({
     select: (s) => s.location.searchStr.includes("demo=order"),
   });
@@ -26,7 +30,7 @@ export function MobileTabBar() {
 
   const tabs = [
     { to: home, label: "Home", Icon: Home, exact: true },
-    { to: "/menu", label: "Menu", Icon: UtensilsCrossed },
+    { to: jury ? "/jury-menu" : tab?.judicial ? "/judges" : "/menu", label: "Menu", Icon: UtensilsCrossed },
     { to: "/cart", label: "Basket", Icon: ShoppingBag, badge: count },
     {
       to: user ? "/account" : "/auth",

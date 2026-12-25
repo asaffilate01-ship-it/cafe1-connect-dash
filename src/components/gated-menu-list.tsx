@@ -5,10 +5,9 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { cart, useCart } from "@/lib/cart";
+import { useCart } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { Search, Plus, Leaf, ShoppingBag } from "lucide-react";
-import { toast } from "sonner";
 import { CustomiseSheet, type Modifier } from "@/components/menu-customise";
 import { hasTwoPortions, isValueMealDeal } from "@/lib/cafe-ranges";
 
@@ -120,16 +119,19 @@ export function GatedMenuList({
       (m) => m.item_id === item.id || (!m.item_id && m.category_id === item.category_id),
     );
   return (
-    <div className="pb-28">
-      <div className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
+    <div className="pb-48 md:pb-28">
+      <div className="sticky top-20 z-20 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
         <div className="relative mx-auto max-w-3xl">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search this menu"
-            className="h-12 w-full rounded-2xl border border-border bg-card pl-11 pr-4 text-sm"
+            type="search" aria-label="Search this menu" placeholder="Search this menu"
+            className="h-12 w-full rounded-2xl border border-border bg-card pl-11 pr-4 text-base"
           />
+          {sections.length > 1 && <nav aria-label="Menu categories" className="flex gap-2 overflow-x-auto pt-2">
+            {sections.map(({cat}) => <a key={cat.id} href={`#dishes-${cat.id}`} className="flex min-h-11 shrink-0 items-center rounded-full border bg-card px-4 text-sm font-semibold">{cat.name}</a>)}
+          </nav>}
         </div>
       </div>
 
@@ -144,7 +146,7 @@ export function GatedMenuList({
           <p className="py-16 text-center text-sm text-muted-foreground">{emptyMessage}</p>
         ) : (
           sections.map((section) => (
-            <section key={section.cat.id} className="py-6">
+            <section key={section.cat.id} id={`dishes-${section.cat.id}`} className="scroll-mt-56 py-6">
               <h2 className="font-display text-2xl font-black">{section.cat.name}</h2>
               <ul className="mt-4 space-y-3">
                 {section.items.map((item) => (
@@ -194,22 +196,9 @@ export function GatedMenuList({
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (optionsFor(item).length) {
-                          setCustomising(item);
-                          return;
-                        }
-                        cart.add({
-                          menu_item_id: item.id,
-                          name: item.name,
-                          base_price_cents: item.price_cents,
-                        });
-                        toast.success(`${item.name} added`);
-                      }}
-                      aria-label={
-                        optionsFor(item).length ? `Customise ${item.name}` : `Add ${item.name}`
-                      }
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+                      onClick={() => setCustomising(item)}
+                      aria-label={`Customise ${item.name}`}
+                      className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
                     >
                       <Plus className="h-5 w-5" />
                     </button>
@@ -229,13 +218,13 @@ export function GatedMenuList({
         />
       )}
       {count > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-4 backdrop-blur">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 z-30 border-t border-border bg-background/95 p-4 backdrop-blur">
           <Link
             to="/cart"
             className="mx-auto flex h-12 max-w-3xl items-center justify-between rounded-full bg-primary px-5 font-bold text-primary-foreground"
           >
             <span className="inline-flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4" /> {count} item{count === 1 ? "" : "s"}
+              <ShoppingBag className="h-4 w-4" /> View basket · {count} item{count === 1 ? "" : "s"}
             </span>
             <span>{money(total)}</span>
           </Link>

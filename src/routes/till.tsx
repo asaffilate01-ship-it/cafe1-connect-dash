@@ -1,3 +1,6 @@
+import { CourtHandover } from "@/components/court-handover";
+import { JUROR_APPROVED_ROOMS } from "@/lib/juror";
+import { londonDay } from "@/lib/judicial";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -133,6 +136,7 @@ export const Route = createFileRoute("/till")({
 
 type Cat = { id: string; name: string; sort_order: number };
 type Item = {
+  juror_menu: boolean;
   id: string;
   name: string;
   price_cents: number;
@@ -192,12 +196,7 @@ type HeldOrder = {
   name: string;
   type: Fulfilment;
   table: string;
-  voucher: {
-    code: string;
-    remaining_cents: number;
-    allocated_cents: number;
-    opted_in: boolean;
-  } | null;
+  voucher: boolean;
 };
 type CounterResult = {
   order_id: string;
@@ -391,7 +390,7 @@ function Till() {
   const findSimilar = useServerFn(findSimilarAccountOrder);
 
   const [cats, setCats] = useState<Cat[]>([]);
-  const [items, setItems] = useState<Item[]>([]);
+  const [catalogue, setItems] = useState<Item[]>([]);
   const [modifiers, setModifiers] = useState<Modifier[]>([]);
   const [catId, setCatId] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -430,6 +429,10 @@ function Till() {
     reason: string;
   }>(null);
   const [discountOpen, setDiscountOpen] = useState(false);
+  const [handoverOpen,setHandoverOpen]=useState(false);
+  const [destination,setDestination]=useState("");
+  const courtSale=side==="jury"||!!voucher;
+  const items=useMemo(()=>catalogue.filter(item=>!!item.juror_menu===(side==="jury")),[catalogue,side]);
   const [voucherOpen, setVoucherOpen] = useState(false);
   const [customize, setCustomize] = useState<Item | null>(null);
   const [shift, setShift] = useState<TillShift | null>(null);
@@ -439,7 +442,8 @@ function Till() {
   const [held, setHeld] = useState<HeldOrder[]>(() => {
     if (typeof window === "undefined") return [];
     try {
-      return JSON.parse(window.localStorage.getItem("cafe1-held-orders") ?? "[]") as HeldOrder[];
+      return (JSON.parse(window.localStorage.getItem("cafe1-held-orders") ?? "[]") as HeldOrder[])
+        .map(order=>({...order, voucher:!!order.voucher}));
     } catch {
       return [];
     }
@@ -508,7 +512,7 @@ function Till() {
       ]);
       if (!active) return;
       setCats((c ?? []) as Cat[]);
-      setItems((i ?? []).filter((item) => item.active) as Item[]);
+      setItems((i ?? []).filter((item) => item.active && item.site_id==="cafe1000-0000-4000-8000-000000000001") as Item[]);
       setModifiers((m ?? []) as Modifier[]);
       setCatId((current) =>
         current === FAVOURITES_CATEGORY ||
@@ -618,13 +622,13 @@ function Till() {
   const manualDiscountCents = pricing.manualDiscountCents;
   const due = pricing.dueCents;
   /** Sent with every counter order so the discount is priced and audited server-side. */
-  const manualDiscountArgs = manualDiscount
+  const manualDiscountArgs = useMemo(() => manualDiscount
     ? {
         manual_discount_type: manualDiscount.type,
         manual_discount_value: manualDiscount.value,
         manual_discount_reason: manualDiscount.reason,
       }
-    : {};
+    : {}, [manualDiscount]);
 
   // mirror the basket onto the customer-facing second screen (/display)
   useEffect(() => {
@@ -747,14 +751,7 @@ function Till() {
       table,
       // Never persist a PIN in localStorage. Keep only a marker so retrieval
       // can require the juror to present the code and PIN again.
-      voucher: voucher
-        ? {
-            code: voucher.code,
-            remaining_cents: voucher.remaining_cents,
-            allocated_cents: voucher.allocated_cents,
-            opted_in: voucher.opted_in,
-          }
-        : null,
+      voucher: !!voucher,
     };
     setHeld((current) => [order, ...current].slice(0, 20));
     setLines([]);
@@ -850,6 +847,7 @@ function Till() {
       setName("");
       setTable("");
       setLaterTime("");
+      setDestination("");
       setPay(null);
       setTendered(0);
       setShowOrder(false);
@@ -870,9 +868,9 @@ function Till() {
           data: {
             idempotency_key: crypto.randomUUID(),
             shift_id: shift.id,
-            customer_name: name.trim() || "Counter",
-            type,
-            table_number: table.trim() || undefined,
+            customer_name: courtSale ? "Juror" : name.trim() || "Counter",
+            type: courtSale ? "dine_in" : type,
+            table_number: courtSale ? destination : table.trim() || undefined,
             payment_method,
             manual_card_reference: manualCardReference,
             pos_terminal: side,
@@ -896,6 +894,8 @@ function Till() {
     },
     [
       completeSale,
+      courtSale,
+      destination,
       create,
       lines,
       manualDiscountArgs,
@@ -1004,11 +1004,12 @@ function Till() {
     setManualDiscount(null);
     setPay(null);
     setTendered(0);
+    setName(""); setTable(""); setDestination(""); setLaterTime("");
     setSide(next);
   }
 
   const fulfilChoice: FulfilChoice = side === "judge" ? "judges_room" : type;
-  const fulfilLabel =
+  const fulfilLabel = courtSale ? "Court delivery" :
     FULFIL_CHOICES.find((item) => item.id === fulfilChoice)?.label ?? String(type);
 
   async function selectFulfilment(next: FulfilChoice) {
@@ -1326,7 +1327,10 @@ function Till() {
             className="shrink-0 border-b border-slate-200 bg-white/95 px-2 py-1.5 min-[960px]:hidden"
           >
             <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200 bg-white/95 p-1">
-              {FULFIL_CHOICES.map(({ id, label, Icon }) => (
+              {courtSale ? <select className="col-span-full min-h-11 w-full rounded-xl border bg-white px-2 text-sm font-bold text-slate-900" aria-label="Court delivery point" value={destination} onChange={event=>setDestination(event.target.value)}>
+                <option value="">Select court delivery point</option>
+                {JUROR_APPROVED_ROOMS.map(room=><option key={room.id} value={room.id}>{room.label}</option>)}
+              </select> : FULFIL_CHOICES.map(({ id, label, Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -1508,7 +1512,10 @@ function Till() {
               data-pos-region="order-fulfilment"
               className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5 md:gap-1 md:p-1"
             >
-              {FULFIL_CHOICES.map(({ id, label, Icon }) => (
+              {courtSale ? <select className="col-span-full min-h-11 w-full rounded-xl border bg-white px-2 text-sm font-bold text-slate-900" aria-label="Court delivery point" value={destination} onChange={event=>setDestination(event.target.value)}>
+                <option value="">Select court delivery point</option>
+                {JUROR_APPROVED_ROOMS.map(room=><option key={room.id} value={room.id}>{room.label}</option>)}
+              </select> : FULFIL_CHOICES.map(({ id, label, Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -1546,7 +1553,7 @@ function Till() {
                 Pre-order · kitchen will hold this until {laterTime}
               </p>
             )}
-            <div className="grid grid-cols-2 gap-1.5">
+            {!courtSale && <div className="grid grid-cols-2 gap-1.5">
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -1563,7 +1570,7 @@ function Till() {
               ) : (
                 <div className="hidden sm:block" />
               )}
-            </div>
+            </div>}
           </div>
 
           <div
@@ -1850,7 +1857,7 @@ function Till() {
                 <>
                   <div className="flex items-center justify-between text-slate-600">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-300">
-                      <Ticket className="h-3.5 w-3.5" /> Juror {voucher.code}
+                      <Ticket className="h-3.5 w-3.5" /> Juror ··{voucher.code.slice(-2)}
                     </span>
                     <button
                       onClick={() => setVoucher(null)}
@@ -1874,7 +1881,7 @@ function Till() {
                     </div>
                   )}
                 </>
-              ) : (
+              ) : side !== "judge" && (
                 <button
                   onClick={() => setVoucherOpen(true)}
                   className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-indigo-500/40 text-xs font-bold uppercase tracking-wide text-indigo-300 hover:border-indigo-400 md:h-9"
@@ -1883,6 +1890,11 @@ function Till() {
                 </button>
               )}
 
+              {side === "jury" && !voucher && !manualDiscount && (
+                <button type="button" disabled={!online||!shift||busy||!!laterTime}
+                  className="min-h-11 w-full rounded-xl bg-indigo-700 px-3 font-bold text-white disabled:opacity-50"
+                  onClick={()=>setHandoverOpen(true)}>Deliberation · usher handover</button>
+              )}
               {manualDiscount ? (
                 <div className="flex items-center justify-between text-amber-300">
                   <span className="truncate">
@@ -1903,7 +1915,7 @@ function Till() {
                   </span>
                 </div>
               ) : (
-                lines.length > 0 && (
+                lines.length > 0 && side !== "jury" && (
                   <button
                     onClick={() => setDiscountOpen(true)}
                     className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 text-xs font-bold uppercase tracking-wide text-amber-300 hover:border-amber-400 md:h-9"
@@ -1961,6 +1973,12 @@ function Till() {
                   Back
                 </button>
               </div>
+            ) : courtSale && !destination ? (
+              <p className="py-2 text-center font-semibold text-indigo-800">Select a court delivery point above</p>
+            ) : side === "judge" && !voucher && due > 0 ? (
+              <button type="button" disabled={!lines.length || busy || !shift || !online}
+                className="min-h-14 w-full rounded-xl bg-primary px-4 font-bold text-primary-foreground disabled:opacity-50"
+                onClick={() => setTabOpen(true)}>Choose judge’s tab · {money(due)}</button>
             ) : due > 0 ? (
               <button
                 disabled={!lines.length || busy || !shift || !online}
@@ -2142,7 +2160,7 @@ function Till() {
                   }}
                 />
               )}
-              {!voucher && (
+              {!voucher && side !== "judge" && (
                 <PayChoice
                   icon={Ticket}
                   label="Apply juror voucher"
@@ -2152,15 +2170,15 @@ function Till() {
                   }}
                 />
               )}
-              <PayChoice
+              {!voucher && side !== "jury" && <PayChoice
                 icon={ReceiptText}
-                label="House tab"
+                label={side === "judge" ? "Judge’s tab" : "House tab"}
                 hint="Choose an account · bill now, settle later"
                 onClick={() => {
                   setPayOpen(false);
                   setTabOpen(true);
                 }}
-              />
+              />}
             </div>
             <button
               onClick={() => setPayOpen(false)}
@@ -2184,7 +2202,8 @@ function Till() {
         <AccountTabModal
           total={due}
           busy={busy}
-          canCreate={has("admin")}
+          judicial={side === "judge"}
+          canCreate={has("admin") && side !== "judge"}
           onClose={() => setTabOpen(false)}
           onConfirm={(account: { id: string; name: string }) => void chargeAccountTab(account)}
         />
@@ -2196,9 +2215,9 @@ function Till() {
           basket={{
             idempotency_key: readerSaleKey,
             shift_id: shift.id,
-            customer_name: name.trim() || "Counter",
-            type,
-            table_number: table.trim() || undefined,
+            customer_name: courtSale ? "Juror" : name.trim() || "Counter",
+            type: courtSale ? "dine_in" : type,
+            table_number: courtSale ? destination : table.trim() || undefined,
             pos_terminal: side,
             voucher_code: voucher?.code,
             voucher_pin: voucher?.pin,
@@ -2223,6 +2242,13 @@ function Till() {
           }}
         />
       )}
+      {handoverOpen && shift && <Modal title="Deliberation order" onClose={()=>setHandoverOpen(false)}>
+        <CourtHandover shift={shift.id} subtotal={total} lines={lines} onDone={(number,policy)=>{
+          setHandoverOpen(false); setLines([]); setName(""); setTable(""); setDestination(""); setTendered(0);
+          setShowOrder(false); setPay(null); setSplitCash(0);
+          toast.success(`Order #${number} · ${policy==="card_paid"?"Saved card payment verified":policy==="saved_card"?"Held for payment review · do not charge again":policy==="covered"?"Voucher paid":policy==="later"?"Balance due in jury menu":"Held for payment"}`);
+        }}/>
+      </Modal>}
       {voucherOpen && (
         <VoucherModal
           onClose={() => setVoucherOpen(false)}
@@ -2514,6 +2540,7 @@ function ManualDiscountModal({
 }
 
 function AccountTabModal({
+  judicial,
   total,
   busy,
   canCreate,
@@ -2523,6 +2550,7 @@ function AccountTabModal({
   total: number;
   busy: boolean;
   canCreate: boolean;
+  judicial: boolean;
   onClose: () => void;
   onConfirm: (account: { id: string; name: string }) => void;
 }) {
@@ -2541,14 +2569,14 @@ function AccountTabModal({
     let live = true;
     void load()
       .then((rows) => {
-        if (live) setAccounts(rows.filter((row) => row.active));
+        if (live) setAccounts(rows.filter((row) => row.active && (judicial ? !!row.judicial_until && row.judicial_until >= londonDay() : !row.judicial_until)));
       })
       .catch(() => toast.error("Could not load house tabs"))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [load]);
+  }, [load, judicial]);
 
   const term = query.trim().toLowerCase();
   const shown = accounts.filter(
@@ -2591,12 +2619,12 @@ function AccountTabModal({
   }
 
   return (
-    <Modal title="Charge a house tab" onClose={onClose} wide>
+    <Modal title={judicial ? "Charge a judge’s tab" : "Charge a house tab"} onClose={onClose} wide>
       <div className="space-y-3">
         {!selected ? (
           <>
             <p className="text-sm text-white/60">
-              Select the customer or business. {money(total)} is added to their running balance and
+              {judicial ? "Confirm the judge or recorder for the Judges’ Room." : "Select the customer or business."} {money(total)} is added to their running balance and
               this order is sent to the KDS once.
             </p>
             <input
@@ -4105,11 +4133,12 @@ function VoucherModal({
           onKeyDown={(e) => {
             if (e.key === "Enter") void apply();
           }}
+          type="password" autoComplete="off" aria-label="Juror ID"
           placeholder="Enter Juror ID"
           className="h-12 flex-1 rounded-xl border border-white/10 bg-neutral-800 px-4 font-mono text-base uppercase outline-none focus:border-primary"
         />
         <input
-          aria-label="Six-digit voucher PIN"
+          type="password" aria-label="Six-digit voucher PIN"
           value={pin}
           onChange={(e) => {
             setPin(e.target.value.replace(/\D/g, "").slice(0, 6));

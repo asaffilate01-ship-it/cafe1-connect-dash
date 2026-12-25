@@ -80,7 +80,7 @@ const CreateOrderSchema = z.object({
     .optional(),
   court_number:z.string().regex(/^[1-9]\d{0,2}$/).optional(),
   jury_room: z.string().max(60).optional(),
-  /** Jury Lounge orders: settle at the Café 1 counter instead of paying online. */
+  /** Reject obsolete clients that request a counter payment. */
   pay_at_counter: z.boolean().optional().default(false),
   /** HMCTS Juror ID used to unlock the Jury Only menu (re-verified server side). */
   juror_id: z.string().trim().max(40).optional(),
@@ -120,7 +120,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     ? data.account_code
     : null;
   const authHeader =
-    partner || judgeHandle
+    partner || judgeHandle || data.juror_id
       ? ""
       : (getRequest()?.headers.get("authorization") ?? "");
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -324,7 +324,6 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   // An ID-only menu session can order and pay personally without claiming.
   const {
     approvedJuryRoom,
-    isCourtDeliveryAddress,
     JUROR_DELIVERY_RULE_MESSAGE,
   } = await import("./juror");
   const jurorOrder = !!(data.voucher_code || data.juror_id);
@@ -334,11 +333,14 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     );
   const courtRoom = jurorOrder ? approvedJuryRoom(data.jury_room) : null;
   if(data.court_number && (!courtRoom || courtRoom.id==="crown-lounge" || data.type!=="delivery")) throw Error("Select a jury room for handover to the usher.");
-  if(courtRoom && (data.court_location || (data.type==="dine_in" && courtRoom.id!=="crown-lounge") || (data.pay_at_counter && (data.type!=="dine_in" || courtRoom.id!=="crown-lounge")))) throw Error("Check the court handover point and payment choice.");
+  if (data.pay_at_counter) throw Error("Counter payment is unavailable.");
   if (data.jury_room && !jurorOrder) {
     throw new Error("A verified Juror ID is required to select a jury room.");
   }
   if (jurorOrder) {
+    data.customer_name = "Juror";
+    data.customer_email = "";
+    data.customer_phone = "";
     if (
       data.voucher_code &&
       data.juror_id &&
@@ -349,7 +351,9 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
         "Your voucher must belong to the Juror ID used to open this menu.",
       );
     }
-    if (!courtRoom || data.type === "collection") {
+    if (!data.juror_id || !courtRoom || data.type !== "delivery" || data.court_location ||
+        data.promo_code || data.points_to_redeem || data.tip_cents || data.table_number || data.address_line2 || data.delivery_notes || data.save_address ||
+        (data.city && data.city !== courtRoom.venue.city)) {
       throw new Error(JUROR_DELIVERY_RULE_MESSAGE);
     }
     if (data.type === "delivery") {
@@ -362,7 +366,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       }
       if (
         data.address_line1 &&
-        !isCourtDeliveryAddress(data.address_line1, courtRoom.venue.postcode)
+        data.address_line1 !== courtRoom.venue.address_line1
       ) {
         throw new Error(JUROR_DELIVERY_RULE_MESSAGE);
       }
@@ -521,6 +525,10 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
       const { supabaseAdmin } =
         await import("@/integrations/supabase/client.server");
       const { callOperationsRpc } = await import("./ops-rpc");
+      // Verify in its own transaction so a failed PIN attempt survives a failed reservation.
+      const [verified] = await callOperationsRpc<Array<{status:string}>>(
+        supabaseAdmin, "verify_juror_voucher_credentials", {_code:vCode,_pin:data.voucher_pin});
+      if (verified?.status !== "ok") throw Error("Check your voucher and PIN before ordering.");
       voucher_reservation_token = randomUUID();
       const reserved = await callOperationsRpc<
         Array<{
@@ -737,38 +745,12 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     throw Error("Recheck order");
   // Create SumUp checkout FIRST — if it fails, don't create a phantom unpaid order.
   let checkout_id: string | null = null;
-  // Jury Lounge: a verified juror may order to the lounge and pay at the
-  // Café 1 counter. The Juror ID is re-checked here — the client claim alone
-  // never unlocks it.
-  let pay_at_counter = false;
-  if (data.pay_at_counter && !account_id && data.juror_id && data.jury_room) {
-    try {
-      const { supabaseAdmin } =
-        await import("@/integrations/supabase/client.server");
-      const { callOperationsRpc } = await import("./ops-rpc");
-      const rows = await callOperationsRpc<{ ok: boolean }>(
-        supabaseAdmin,
-        "cafe1_verify_juror_id",
-        { _code: data.juror_id },
-      );
-      pay_at_counter = !!(Array.isArray(rows) ? rows[0]?.ok : false);
-    } catch (e) {
-      console.error("[orders] juror counter-pay check failed", e);
-    }
-    if (!pay_at_counter) {
-      await releaseVoucher();
-      await refundPoints();
-      throw new Error(
-        "We couldn't confirm that Juror ID, so this order can't be paid at the counter.",
-      );
-    }
-  }
-  if (!account_id && !pay_at_counter && payable > 0) {
+  if (!account_id && payable > 0) {
     const { createSumUpCheckout } = await import("./sumup.server");
     const itemSummary = lines
       .map((l) => `${l.qty}x ${l.name}${l.notes ? ` (${l.notes})` : ""}`)
       .join("; ");
-    const sumupDescription = `WEBSITE ORDER — ${data.customer_name} — ${itemSummary}`;
+    const sumupDescription = jurorOrder || judgeHandle ? "Café 1 order" : `WEBSITE ORDER — ${data.customer_name} — ${itemSummary}`;
     const compactSumupDescription =
       sumupDescription.length > 500
         ? `${sumupDescription.slice(0, 497)}...`
@@ -879,13 +861,6 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
         ? {
             payment_status: "on_account" as const,
             status: "preparing" as const,
-          }
-        : {}),
-      ...(pay_at_counter && !account_id
-        ? {
-            payment_status: "pending" as const,
-            status: "preparing" as const,
-            payment_method: "counter",
           }
         : {}),
       ...(fully_covered
@@ -1011,8 +986,8 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     voucher_holder_name,
     checkout_id,
     tracking_token,
-    payment_configured: !!checkout_id || fully_covered || pay_at_counter,
-    pay_at_counter,
+    payment_configured: !!checkout_id || fully_covered,
+    pay_at_counter: false,
     on_tab: !!account_id,
     fully_covered,
     free_drinks_used,

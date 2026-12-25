@@ -66,9 +66,10 @@ function AccountsManager() {
   const [issued, setIssued] = useState("");
   const [balanceState,setBalanceState]=useState("Loading balances…");
   const [filter,setFilter]=useState("");
+  const [judgesOnly,setJudgesOnly]=useState(false);
   const [due,setDue]=useState(false);
   const [rows, setRows] = useState<Account[]>([]);
-  const visible=rows.filter(a=>(!due||a.outstanding_cents>0)&&[a.name,a.contact_name,a.contact_email].join(" ").toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>b.outstanding_cents-a.outstanding_cents);
+  const visible=rows.filter(a=>(!judgesOnly||a.judicial_until)&&(!due||a.outstanding_cents>0)&&[a.name,a.contact_name,a.contact_email].join(" ").toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>b.outstanding_cents-a.outstanding_cents);
   const [selected, setSelected] = useState<Account | null>(null);
   const [showCreate, setShowCreate] = useState(false);
 
@@ -126,6 +127,7 @@ function AccountsManager() {
       <div className="mx-auto max-w-6xl px-4 py-8">
         <section className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-stone-900 p-4 text-white">
           <label className="grow">Find a tab<input type="search" className="mt-1 block w-full rounded-xl bg-white p-3 text-black" placeholder="Judge, recorder or account name" value={filter} onChange={e=>setFilter(e.target.value)} /></label>
+          <button type="button" className="min-h-12 rounded-full border px-4 aria-pressed:bg-white aria-pressed:text-black" aria-pressed={judgesOnly} onClick={()=>setJudgesOnly(!judgesOnly)}>Judges &amp; recorders</button>
           <button type="button" className="min-h-12 rounded-full border px-4 aria-pressed:bg-white aria-pressed:text-black" aria-pressed={due} onClick={()=>setDue(!due)}>Balances due only</button>
           {balanceState?<p role="status">{balanceState}</p>:<p aria-live="polite">{visible.length} accounts · {money(visible.reduce((s,a)=>s+a.outstanding_cents,0))} due</p>}
         </section>
@@ -156,6 +158,7 @@ function AccountsManager() {
                 <tr key={a.id} className="hover:bg-secondary/30">
                   <td className="p-3 font-semibold">
                     {a.name}
+                    {a.judicial_until && <p className="text-xs font-medium">Judicial · {a.judicial_until < londonDay() ? "Expired" : "Valid until"} {a.judicial_until}</p>}
                     {a.contact_name && (
                       <div className="text-xs font-normal text-muted-foreground">
                         {a.contact_name}
@@ -695,6 +698,9 @@ function StatementModal({
   const unsettledPayments = data.payments.filter((p) => !p.settled_at);
   const paidOff = unsettledPayments.reduce((s, p) => s + p.amount_cents, 0);
   const outstanding = Math.max(charges - paidOff, 0);
+  const entering = Math.round(Number(payForm.amount) * 100);
+  const duplicate = !!payForm.reference.trim() && data.payments.some(payment =>
+    payment.reference?.trim().toUpperCase() === payForm.reference.trim().toUpperCase());
   const itemsByOrder = new Map<string, typeof data.items>();
   for (const it of data.items) {
     const arr = itemsByOrder.get(it.order_id) ?? [];
@@ -872,7 +878,7 @@ function StatementModal({
               className="h-10 rounded-xl border border-border bg-background px-3 text-sm"
             />
             <button
-              disabled={busy}
+              disabled={busy || duplicate || !(entering > 0 && entering <= outstanding)}
               className="h-10 rounded-full bg-foreground text-sm font-semibold text-background disabled:opacity-60"
             >
               {busy
@@ -881,6 +887,11 @@ function StatementModal({
                   ? "Record full payment"
                   : "Add part-payment"}
             </button>
+            <p className="col-span-full font-medium" role="status">
+              {duplicate ? "Reference already recorded on this tab. Check payment history." :
+                entering > outstanding ? "Payment exceeds the balance." :
+                entering > 0 ? `Balance after payment · ${money(outstanding-entering)}` : `Due · ${money(outstanding)}`}
+            </p>
           </form>
         )}
 

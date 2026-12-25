@@ -1,3 +1,4 @@
+import { useJurySession } from "@/lib/jury-session";
 import { NAP } from "@/lib/nap";
 import { useCafeHome } from "@/hooks/use-cafe-home";
 import { Link } from "@tanstack/react-router";
@@ -76,16 +77,18 @@ function CourtServices({ close }: { close?: () => void }) {
     </details>
   );
 }
-export function SiteHeader() {
+export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}) {
   const home = useCafeHome();
   const c = useCart();
   const { user } = useSession();
   const tabSession = useTab();
+  const jurySession = useJurySession();
+  const menuUrl = jurySession ? "/jury-menu" : tabSession?.judicial ? "/judges" : "/menu";
   const [open, setOpen] = useState(false);
   const count = c.items.reduce((s, i) => s + i.qty, 0);
   const links: { to: string; label: string; exact?: boolean }[] = [
     { to: home, label: "Home", exact: true },
-    { to: "/menu", label: "Menu" },
+    { to: menuUrl, label: "Menu" },
     { to: "/order-direct", label: "Why order direct" },
     { to: "/blog", label: "Blog" },
     { to: "/about", label: "About" },
@@ -116,7 +119,7 @@ export function SiteHeader() {
             Home
           </Link>
           <Link
-            to="/menu"
+            to={menuUrl} search={{code:undefined,room:undefined}}
             activeProps={{ className: "text-primary" }}
             className="hover:text-primary"
           >
@@ -162,9 +165,10 @@ export function SiteHeader() {
               <span className="max-w-[8rem] truncate">{tabSession.name}</span>
             </Link>
           )}
+          {menuBasket}
           <Link
             to="/cart"
-            className="relative inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:border-primary hover:text-primary"
+            className={`${menuBasket ? "hidden xl:inline-flex" : "inline-flex"} relative h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:border-primary hover:text-primary`}
           >
             <ShoppingBag className="h-4 w-4" />
             Basket
