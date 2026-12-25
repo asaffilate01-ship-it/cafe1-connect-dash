@@ -51,14 +51,14 @@ export function BrandRail({available,selected,reset,deals,hasDeals}:{
   </nav>
 }
 
-export function MenuBanner({selected,deals,children}:{
-  selected?:CafeRangeId; deals?:boolean; children:React.ReactNode;
+export function MenuBanner({selected,deals,multiple,children}:{
+  selected?:CafeRangeId; deals?:boolean; multiple?: boolean; children:React.ReactNode;
 }) {
   const current = CAFE_RANGES.find(r=>r.id===selected) ?? CAFE_RANGES[0];
   return <section className="c1-cover">
     <div>
       <p className="c1-kicker"><span aria-hidden="true">✳</span> One basket · All brands</p>
-      <h1>{deals ? "Meal deals" : current.name}</h1>
+      <h1>{deals ? "Meal deals" : !selected && multiple ? "All dishes" : current.name}</h1>
       {children}
     </div>
     {selected && selected!=="classics" && artwork[selected] ?

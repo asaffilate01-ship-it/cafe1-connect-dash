@@ -83,7 +83,6 @@
 .c1-lines>section>div{justify-content:space-between;align-items:start;margin-bottom:14px}
 .c1-lines b{color:var(--ink)}
 .c1-slip .c1-order{width:100%;justify-content:space-between;position:sticky;bottom:0}
-.c1-menu .c1-float{display:none}
 .c1-section{margin-bottom:36px;scroll-margin-top:calc(var(--head) + 150px)}
 .c1-section h2{letter-spacing:-.035em}
 .c1-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:10px}
@@ -108,8 +107,6 @@
 @media(max-width:1279px){
  .c1-body{grid-template-columns:205px minmax(0,1fr);gap:22px}
  .c1-slip{display:none}
- .c1-menu .c1-float{display:flex;pointer-events:none}
- .c1-float a{pointer-events:auto}
 }
 @media(max-width:1023px){
  .c1-side{display:none}.c1-body{display:block;padding-top:20px}
@@ -149,7 +146,7 @@
  .c1-section{margin-bottom:24px}
 }
 @media(max-width:699px){.c1-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-height:540px){.c1-menu>header{position:relative}.c1-menu{--head:0px}.c1-side,.c1-slip{position:static;max-height:none}}
+@media(max-height:540px){.c1-side,.c1-slip{position:static;max-height:none}}
 @media(prefers-reduced-motion:reduce){.c1-dish{transition:none}}
 
 .c1-grid>.c1-dish:only-child{grid-column:1/-1}
@@ -168,10 +165,23 @@
 /* Leave the search field usable beside the brand and filter controls. */
 @media(max-width:480px){
  .c1-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
- .c1-tools .c1-reset{grid-column:1/-1;justify-self:start;min-height:36px}
+ .c1-tools .c1-reset{grid-column:1/-1;justify-self:start;min-height:44px}
  .c1-find input{width:100%}
 }
 @media(max-height:540px){
  .c1-dock{position:relative;top:auto}
- .c1-menu .c1-float{bottom:calc(4.2rem + env(safe-area-inset-bottom))}
+}
+@media(max-width:1279px){
+ .c1-header-basket{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;background:var(--rust);color:white;padding:6px 15px 6px 8px;border-radius:28px;font-weight:650;font-size:14px;line-height:1.2}
+ .c1-header-basket small{display:block;font-size:12px;font-weight:500}
+ .c1-header-count{display:grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:20px;background:var(--paper);color:var(--rust)}
+ .c1-header-basket strong{font-variant-numeric:tabular-nums}
+}
+@media(max-width:359px){
+ .c1-header-basket{gap:6px;padding-right:10px;font-size:13px}
+}
+@media(max-width:767px){
+ .c1-cover>div{padding:12px 0 12px 14px}
+ .c1-cover h1{margin:6px 0 10px}
+ .c1-menu{padding-bottom:calc(5rem + env(safe-area-inset-bottom))}
 }

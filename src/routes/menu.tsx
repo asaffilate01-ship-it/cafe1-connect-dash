@@ -1,5 +1,4 @@
-import {pages} from "@/lib/access-pages";
-import { publicDish, ST_ALBANS_SITE } from "@/lib/public-dish";
+import { loadPublicMenu, type PublicMenu } from "@/lib/public-menu";
 import "@/components/menu.css";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
 import { BrandRail, Kitchens, MenuInfo, MenuBanner } from "@/components/menu-banner";
@@ -7,7 +6,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-auth";
 import { getCustomerFavourites, toggleFavourite } from "@/lib/customer-experience.functions";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
@@ -46,49 +44,6 @@ const description =
   "Browse Café 1's St Albans menu: halal breakfast, Desi dishes, omelettes, curries, sandwiches, paninis, jackets, coffee and more. Order online.";
 const PUBLIC_MENU_STALE_TIME_MS = 60_000;
 
-async function loadPublicMenu() {
-  const [cats, items, mods] = await Promise.all([
-    supabase
-      .from("menu_categories")
-      .select("id,name,description,sort_order")
-      .eq("site_id", ST_ALBANS_SITE)
-      .eq("active", true)
-      .order("sort_order"),
-    supabase
-      .from("menu_items")
-      .select(
-        "id,category_id,name,description,price_cents,image_url,is_veg,needs_cooking,juror_menu,group_label,allergens,dietary_tags,sort_order",
-      )
-      .eq("site_id", ST_ALBANS_SITE)
-      .eq("active", true)
-      .eq("juror_menu", false)
-      .gt("price_cents", 0)
-      .order("sort_order"),
-    pages((a,b)=>    supabase
-      .from("menu_modifiers")
-      .select(
-        "id,item_id,category_id,name,description,price_cents,is_veg,group_name,group_type,required,min_selections,max_selections,is_exclusive,sort_order",
-      )
-      .eq("active", true)
-      .order("sort_order").order("id").range(a,b)),
-  ]);
-  const unavailable = !!(cats.error || items.error || mods.error);
-  const activeCats=new Set((cats.data??[]).map(c=>c.id));
-  const publicItems = (unavailable ? [] : items.data ?? []).flatMap(i=>{
-    const name=publicDish(i.name)
-    return name&&i.category_id&&activeCats.has(i.category_id)?[{...i,name}]:[]
-  });
-  const publicIds = new Set(publicItems.map((item) => item.id));
-  const publicCategoryIds = new Set(publicItems.map((item) => item.category_id));
-  return {
-    unavailable,
-    cats: (cats.data ?? []).filter((category) => publicCategoryIds.has(category.id)),
-    items: publicItems,
-    mods: (mods.data ?? []).filter((modifier) => modifier.item_id ? publicIds.has(modifier.item_id) : publicCategoryIds.has(modifier.category_id)),
-  };
-}
-
-type PublicMenu = Awaited<ReturnType<typeof loadPublicMenu>>;
 const emptyMenu: PublicMenu = { cats: [], items: [], mods: [], unavailable: false };
 
 type MenuSearch = {
@@ -369,10 +324,16 @@ function MenuPage() {
     </button>);
   return (
     <div className="c1-menu">
-      <SiteHeader />
+      <SiteHeader menuBasket={cartCount > 0 && (
+        <Link to="/cart" className="c1-header-basket xl:hidden">
+          <span className="c1-header-count">{cartCount}</span>
+          <span>View basket{groupsInBasket.length > 1 && <small>{groupsInBasket.length} brands</small>}</span>
+          <strong>{money(cartTotal)}</strong>
+        </Link>
+      )} />
       <PromoBanner />
       <div className="c1-width">
-        <MenuBanner selected={brand} deals={deals}>
+        <MenuBanner selected={brand} deals={deals} multiple={available.size > 1}>
           <button className="c1-order" onClick={openOrderSetup}>
             {ctx?describeContext(ctx):"Order options"} <span>{ctx?"Change":"→"}</span>
           </button>
@@ -614,27 +575,6 @@ function MenuPage() {
               <Link to="/cart" className="c1-order">View basket <b>{money(cartTotal)}</b></Link></>}
         </aside>
       </div>
-      {/* Floating basket bar */}
-      {cartCount > 0 && (
-        <div className="c1-float fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-center px-4 md:bottom-4">
-          <Link
-            to="/cart"
-            className="group flex w-full items-center justify-between gap-3 rounded-full bg-primary px-4 py-3 text-primary-foreground shadow-brand transition hover:bg-primary-hover"
-          >
-            <span className="inline-flex items-center gap-2">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-primary-foreground/15 text-sm font-bold">
-                {cartCount}
-              </span>
-              <span className="font-semibold">View basket{groupsInBasket.length>1 ? <small className="block text-left">{groupsInBasket.length} brands</small>:null}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 font-semibold">
-              {money(cartTotal)}
-              <ShoppingBag className="h-4 w-4 opacity-80" />
-            </span>
-          </Link>
-        </div>
-      )}
-
       <SiteFooter />
     </div>
   );
@@ -717,7 +657,8 @@ function ItemCard({
       setOpen(true);
       return;
     }
-    cart.add({ kitchen:item.kitchen, menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
+    const problem = cart.add({ kitchen:item.kitchen, menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
+    if (problem) { toast.error(problem); return; }
     toast.success(`Added ${item.name}`);
   }
 

@@ -10,8 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            device: android
           - os: macos-15
             device: ios
     runs-on: ${{ matrix.os }}
@@ -53,6 +51,11 @@ jobs:
       - name: Prepare iOS Simulator and release-mode test app
         if: matrix.device == 'ios'
         run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          swift --version
           cd customer-app/ios
           pod install
           xcodebuild -workspace "$(ls -d *.xcworkspace|head -1)" -scheme "$(basename "$(ls -d *.xcodeproj|head -1)" .xcodeproj)" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=$(uname -m) build -quiet

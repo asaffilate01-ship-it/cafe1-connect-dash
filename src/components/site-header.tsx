@@ -76,7 +76,7 @@ function CourtServices({ close }: { close?: () => void }) {
     </details>
   );
 }
-export function SiteHeader() {
+export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}) {
   const home = useCafeHome();
   const c = useCart();
   const { user } = useSession();
@@ -162,9 +162,10 @@ export function SiteHeader() {
               <span className="max-w-[8rem] truncate">{tabSession.name}</span>
             </Link>
           )}
+          {menuBasket}
           <Link
             to="/cart"
-            className="relative inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:border-primary hover:text-primary"
+            className={`${menuBasket ? "hidden xl:inline-flex" : "inline-flex"} relative h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:border-primary hover:text-primary`}
           >
             <ShoppingBag className="h-4 w-4" />
             Basket
