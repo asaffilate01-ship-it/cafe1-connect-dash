@@ -48,7 +48,8 @@ jobs:
           echo no | avdmanager create avd --force --name cafe --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
           cd customer-app/android
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2
+          for attempt in 1 2 3; do ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2 && break; sleep 15; done
+          test -f app/build/outputs/apk/release/app-release.apk
       - name: Prepare iOS Simulator and release-mode test app
         if: matrix.device == 'ios'
         run: |
@@ -83,4 +84,4 @@ jobs:
           curl -fsSL "$URL" -o maestro.zip
           node -e "const a=require('./release.json').assets.find(a=>a.name==='maestro.zip'); require('assert').equal(a.digest,'sha256:'+require('crypto').createHash('sha256').update(require('fs').readFileSync('maestro.zip')).digest('hex'))"
           unzip -q maestro.zip
-          maestro/bin/maestro test "$GITHUB_WORKSPACE/qa/order.yaml"
+          maestro/bin/maestro test "$GITHUB_WORKSPACE/qa/order.yaml" || { maestro/bin/maestro hierarchy | head -c 18000; tail -30 "$RUNNER_TEMP/web.log"; exit 1; }
