@@ -129,8 +129,9 @@ export function CustomiseSheet({
     );
     if (error) { setProblem(error); return; }
     setSaved(true);
-    onAdded?.();
-    toast.success(editing ? "Basket updated" : `Added ${qty} × ${item.name}`);
+    // Public menu cards confirm inline so a floating toast cannot cover View basket.
+    if (onAdded) onAdded();
+    else toast.success(editing ? "Basket updated" : `Added ${qty} × ${item.name}`);
     onClose();
   }
 

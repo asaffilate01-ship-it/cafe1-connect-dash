@@ -104,6 +104,7 @@ for (const category of ["Pasta", "Noodles", "Curry"]) {
         .getByRole("link", { name: "Desserts" })
         .click();
       await page.getByRole("button", { name: "Add Cake" }).click();
+      await expect(page.getByRole("status").filter({ hasText: "Cake · 1 in basket" })).toBeVisible();
       await page
         .getByRole("link", { name: /View basket/ })
         .first()
@@ -206,6 +207,8 @@ test("category menu upgrades use one exact combination and reset the drink when 
   await expect(sheet.getByRole("option", { name: "Cola" })).toHaveCount(0);
   await sheet.getByRole("combobox").selectOption({ label: "Juice" });
   await sheet.getByRole("button", { name: /Add to basket.*5.75/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Cheese · 1 in basket" })).toBeVisible();
+  await expect(page.locator('[data-sonner-toast][data-type="success"]')).toHaveCount(0);
   await page
     .getByRole("link", { name: /View basket/ })
     .first()
