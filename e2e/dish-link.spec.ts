@@ -1,5 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Page } from "@playwright/test";
 import { dishPath } from "../customer-app/dish-link";
+
+// Vite compiles the first menu route on demand in the full application.
+const expect = baseExpect.configure({ timeout: 20_000 });
+test.describe.configure({ timeout: 60_000 });
 
 const first = "a1000000-0000-4000-8000-000000000001";
 const second = "a1000000-0000-4000-8000-000000000002";
@@ -224,25 +228,34 @@ test("dish link dismisses to the exact card and keeps old search links working",
   ).toBeNull();
 });
 
-test("dish link never substitutes a name or another brand for unavailable products", async ({
-  page,
-}) => {
-  await catalogue(page);
-  for (const id of [missing, "malformed", tea, hidden, privateItem, orphan]) {
+for (const [reason, id] of Object.entries({
+  missing,
+  malformed: "malformed",
+  otherBrand: tea,
+  hidden,
+  privateItem,
+  orphan,
+})) {
+  test(`dish link rejects ${reason} without a name fallback`, async ({
+    page,
+  }) => {
+    await catalogue(page);
     await page.goto(`/menu?brand=classics&dishId=${id}&dish=Roll`);
     await expect(page.getByText(/this dish is unavailable/i)).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Roll" })).toHaveCount(0);
     await expect(
       page.getByRole("textbox", { name: "Search the menu" }),
     ).toHaveValue("");
-  }
-  await page.getByRole("button", { name: /reject non-essential/i }).click();
-  await page.getByRole("button", { name: "Browse the full menu" }).click();
-  await expect(page.getByRole("button", { name: "Add Tea" })).toBeVisible();
-  expect(
-    await page.evaluate(() => localStorage.getItem("cafe1_cart_v1")),
-  ).toBeNull();
-});
+    expect(
+      await page.evaluate(() => localStorage.getItem("cafe1_cart_v1")),
+    ).toBeNull();
+    if (reason === "missing") {
+      await page.getByRole("button", { name: /reject non-essential/i }).click();
+      await page.getByRole("button", { name: "Browse the full menu" }).click();
+      await expect(page.getByRole("button", { name: "Add Tea" })).toBeVisible();
+    }
+  });
+}
 
 test("dish link fails closed when modifier data is unavailable", async ({
   page,
@@ -254,4 +267,69 @@ test("dish link fails closed when modifier data is unavailable", async ({
   ).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Roll" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Add Roll/ })).toHaveCount(0);
+});
+
+test("dish link edits the selected preparation without losing the order setup", async ({
+  page,
+}) => {
+  await catalogue(page);
+  await page.goto(path);
+  const dialog = page.getByRole("dialog", { name: "Roll" });
+  await dialog.getByRole("radio", { name: /Egg/ }).check();
+  await dialog.getByRole("textbox").fill("Toast it");
+  await dialog.getByRole("button", { name: /Add to basket/ }).click();
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "cafe1_order_ctx_v1",
+      JSON.stringify({
+        mode: "collection",
+        schedule_mode: "asap",
+        updated_at: Date.now(),
+      }),
+    ),
+  );
+  await page.goto("/cart");
+  const edit = page.getByRole("button", { name: "Edit Roll" });
+  await edit.click();
+  await expect(dialog.getByRole("radio", { name: /Egg/ })).toBeChecked();
+  await expect(dialog.getByRole("textbox")).toHaveValue("Toast it");
+  await dialog.getByRole("textbox").fill("Discard this");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText(/Toast it/)).toBeVisible();
+  await edit.click();
+  await dialog.getByRole("checkbox", { name: /Sauce/ }).check();
+  await dialog.getByRole("textbox").fill("Cut in half");
+  await dialog.getByRole("button", { name: "Increase quantity" }).click();
+  await dialog.getByRole("button", { name: /Update basket.*10\.50/ }).click();
+  await page.reload();
+  await expect(page.getByText(/Cut in half/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Remove Roll from basket" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("link", { name: "Checkout", exact: true }),
+  ).toBeInViewport();
+  const context = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("cafe1_order_ctx_v1")!),
+  );
+  expect(context.mode).toBe("collection");
+});
+
+test("dish link search can expand beyond one kitchen without dropping the query", async ({
+  page,
+}) => {
+  await catalogue(page);
+  await page.goto("/menu?brand=classics");
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  const search = page.getByRole("textbox", { name: "Search the menu" });
+  await search.fill("icova tea");
+  await page
+    .getByRole("button", { name: "Show 1 match across all brands" })
+    .click();
+  await expect(page.getByRole("button", { name: "Add Tea" })).toBeVisible();
+  await expect(search).toHaveValue("icova tea");
+  await expect(
+    page.getByRole("heading", { name: "Roll", exact: true }),
+  ).toHaveCount(0);
 });

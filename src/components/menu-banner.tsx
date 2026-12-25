@@ -27,8 +27,8 @@ const artwork: Partial<Record<CafeRangeId, string>> = {
   icova: "icova",
   moktl: "moktl",
 };
-export function BrandRail({available,selected,reset,deals}:{
-  available:Set<CafeRangeId>;selected?:CafeRangeId;reset:()=>void;deals?:boolean
+export function BrandRail({available,selected,reset,deals,hasDeals}:{
+  available:Set<CafeRangeId>;selected?:CafeRangeId;reset:()=>void;deals?:boolean;hasDeals?:boolean
 }) {
   const rail=useRef<HTMLElement>(null);
   const groups=basketGroups(useCart().items);
@@ -38,10 +38,11 @@ export function BrandRail({available,selected,reset,deals}:{
     if(el && active)el.scrollLeft=active.offsetLeft-(el.clientWidth-active.offsetWidth)/2;
   },[selected,deals,available]);
   return <nav className="c1-brands" aria-label="Choose a brand" ref={rail}>
-    <Link to="/menu" search={{}} data-chosen={!selected&&!deals} onClick={reset}>All dishes</Link>
+    <Link to="/menu" search={{}} aria-current={!selected&&!deals?"page":undefined} data-chosen={!selected&&!deals} onClick={reset}>All dishes</Link>
+    {hasDeals && <Link to="/menu" search={{deals:true}} aria-current={deals?"page":undefined} data-chosen={!!deals} onClick={reset}>Meals up to £6</Link>}
     {CAFE_RANGES.filter(r=>available.has(r.id)).map(r=>{
       const count=groups.find(g=>g.id===r.id)?.count;
-      return <Link key={r.id} to="/menu" search={{brand:r.id}} data-chosen={selected===r.id} onClick={reset}>
+      return <Link key={r.id} to="/menu" search={{brand:r.id}} aria-current={selected===r.id?"page":undefined} data-chosen={selected===r.id} onClick={reset}>
         {artwork[r.id] && <img src={"/brands/"+artwork[r.id]+".webp"} alt="" width={42} height={36}/>}
         {r.name}
         {count && <b aria-label={count+" in basket"}>{count}</b>}

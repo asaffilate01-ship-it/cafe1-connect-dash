@@ -10,7 +10,7 @@ export async function customerCatalogue() {
       .eq("active", true),
     db
       .from("menu_items")
-      .select("id,name,category_id,price_cents")
+      .select("id,name,category_id,description,price_cents")
       .eq("site_id", ST_ALBANS_SITE)
       .eq("active", true)
       .eq("juror_menu", false)
@@ -28,6 +28,8 @@ export async function customerCatalogue() {
       {
         id: i.id,
         name,
+        category: cat,
+        description: i.description,
         range,
         brand: CAFE_RANGES.find((r) => r.id === range)?.name,
         price: i.price_cents,
