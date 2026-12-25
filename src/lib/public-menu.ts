@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { sectionFor } from "./menu-sections";
+import { cafeRangeFor } from "./cafe-ranges";
 import { pages } from "./access-pages";
 import { publicDish, ST_ALBANS_SITE } from "./public-dish";
 
@@ -33,15 +35,16 @@ export async function loadPublicMenu() {
     ),
   ]);
   const unavailable = !!(cats.error || items.error || mods.error);
-  const activeCats = new Set((cats.data ?? []).map((c) => c.id));
+  const activeCats = new Map((cats.data ?? []).map((c) => [c.id,c.name]));
   const publicItems = (unavailable ? [] : (items.data ?? [])).flatMap((i) => {
     const name = publicDish(i.name);
+    const category = i.category_id && activeCats.get(i.category_id);
     return name &&
       !i.juror_menu &&
       i.price_cents > 0 &&
       i.category_id &&
-      activeCats.has(i.category_id)
-      ? [{ ...i, name }]
+      category
+      ? [{ ...i, name, section:sectionFor(category,name), sourceCategory:category, kitchen:cafeRangeFor(category,name) }]
       : [];
   });
   const publicIds = new Set(publicItems.map((item) => item.id));

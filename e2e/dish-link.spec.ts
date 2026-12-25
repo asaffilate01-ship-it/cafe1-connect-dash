@@ -12,7 +12,7 @@ const missing = "a1000000-0000-4000-8000-000000000004";
 const hidden = "a1000000-0000-4000-8000-000000000005";
 const privateItem = "a1000000-0000-4000-8000-000000000006";
 const orphan = "a1000000-0000-4000-8000-000000000007";
-const path = dishPath({ id: second, range: "classics" });
+const path = dishPath({ id: second });
 
 async function catalogue(page: Page, failOptions = false) {
   await page.route("https://e2e.invalid/**", async (route) => {
@@ -122,8 +122,8 @@ test("dish link selects the right duplicate, requires choices and preserves the 
   page,
 }) => {
   await catalogue(page);
-  expect(path).toBe(`/menu?brand=classics&dishId=${second}`);
-  await page.goto(dishPath({ id: tea, range: "icova" }));
+  expect(path).toBe(`/menu?dishId=${second}`);
+  await page.goto(dishPath({ id: tea }));
   const drink = page.getByRole("dialog", { name: "Tea" });
   await expect(drink).toContainText("Allergen information unavailable");
   await expect(drink.getByRole("checkbox")).toHaveCount(0);
@@ -131,7 +131,7 @@ test("dish link selects the right duplicate, requires choices and preserves the 
     page.getByRole("dialog", { name: "Cookie preferences" }),
   ).toHaveCount(0);
   await drink.getByRole("button", { name: /Add to basket.*£1.50/ }).click();
-  await expect(page).toHaveURL(/\/menu\?brand=icova$/);
+  await expect(page).toHaveURL(/\/menu\?category=drinks$/);
   await page.getByRole("button", { name: /reject non-essential/i }).click();
 
   await page.goto(path + "&dish=Tea&price=1");
@@ -161,7 +161,7 @@ test("dish link selects the right duplicate, requires choices and preserves the 
   await sheet.getByRole("textbox").fill("Lightly toasted");
   await sheet.getByRole("button", { name: "Increase quantity" }).click();
   await sheet.getByRole("button", { name: /Add to basket.*£10.50/ }).click();
-  await expect(page).toHaveURL(/\/menu\?brand=classics$/);
+  await expect(page).toHaveURL(/\/menu\?category=breakfast$/);
   await expect(
     page.getByRole("textbox", { name: "Search the menu" }),
   ).toHaveValue("");
@@ -188,7 +188,7 @@ test("dish link selects the right duplicate, requires choices and preserves the 
   ]);
   await page.goBack();
   await expect(
-    page.getByRole("navigation", { name: "Choose a brand" }),
+    page.getByRole("navigation", { name: /Food categories|Menu categories/ }),
   ).toBeVisible();
   await expect(sheet).toHaveCount(0);
 });
@@ -200,7 +200,7 @@ test("dish link dismisses to the exact card and keeps old search links working",
   await page.goto(path);
   await expect(page.getByRole("dialog", { name: "Roll" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/menu\?brand=classics$/);
+  await expect(page).toHaveURL(/\/menu\?category=breakfast$/);
   await expect(
     page
       .getByRole("article")
@@ -214,8 +214,8 @@ test("dish link dismisses to the exact card and keeps old search links working",
   ).toHaveCount(2);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page
-    .getByRole("navigation", { name: "Choose a brand" })
-    .getByRole("link", { name: "Icova" })
+    .getByRole("navigation", { name: /Food categories|Menu categories/ })
+    .getByRole("link", { name: "Drinks" })
     .click();
   await expect(page.getByRole("button", { name: "Add Tea" })).toBeVisible();
   await page.goto("/menu?dish=Roll");
@@ -316,19 +316,19 @@ test("dish link edits the selected preparation without losing the order setup", 
   expect(context.mode).toBe("collection");
 });
 
-test("dish link search can expand beyond one kitchen without dropping the query", async ({
+test("dish link search can expand beyond one category without dropping the query", async ({
   page,
 }) => {
   await catalogue(page);
-  await page.goto("/menu?brand=classics");
+  await page.goto("/menu?category=breakfast");
   await page.getByRole("button", { name: /reject non-essential/i }).click();
   const search = page.getByRole("textbox", { name: "Search the menu" });
-  await search.fill("icova tea");
+  await search.fill("drinks tea");
   await page
-    .getByRole("button", { name: "Show 1 match across all brands" })
+    .getByRole("button", { name: "Show 1 match across all categories" })
     .click();
   await expect(page.getByRole("button", { name: "Add Tea" })).toBeVisible();
-  await expect(search).toHaveValue("icova tea");
+  await expect(search).toHaveValue("drinks tea");
   await expect(
     page.getByRole("heading", { name: "Roll", exact: true }),
   ).toHaveCount(0);

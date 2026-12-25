@@ -1,33 +1,4 @@
-import logo0 from "@/brand-thumbnails/souvano.webp";
-import logo1 from "@/brand-thumbnails/paratique.webp";
-import logo2 from "@/brand-thumbnails/icova.webp";
-import logo3 from "@/brand-thumbnails/tarka-box.webp";
-import logo4 from "@/brand-thumbnails/nusara.webp";
-import logo5 from "@/brand-thumbnails/pastarivo.webp";
-import logo6 from "@/brand-thumbnails/loadd.webp";
-import logo7 from "@/brand-thumbnails/skorch.webp";
-import logo8 from "@/brand-thumbnails/tavo-chicken.webp";
-import logo9 from "@/brand-thumbnails/vyta.webp";
-import logo10 from "@/brand-thumbnails/moktl.webp";
-import logo11 from "@/brand-thumbnails/rise-and-griddle.webp";
 import cafe from "@/assets/cafe1-logo.webp";
-const marks: Record<string, string> = {
-  classics: cafe,
-  dulcis:
-    "https://dulciscakes.com/__l5e/assets-v1/e43c96ff-b4ae-4673-b7e4-aab8279ededd/dulcis-logo-transparent.png",
-  souvano: logo0,
-  paratique: logo1,
-  icova: logo2,
-  "tarka-box": logo3,
-  nusara: logo4,
-  pastarivo: logo5,
-  loadd: logo6,
-  skorch: logo7,
-  tarvo: logo8,
-  vyta: logo9,
-  moktl: logo10,
-  "rise-n-griddle": logo11,
-};
 import { useState, useRef } from "react";
 import {
   ShoppingBag,
@@ -40,7 +11,7 @@ import {
   Snowflake,
 } from "lucide-react";
 import hero from "@/assets/cafe1-hero.webp";
-import { CAFE_RANGES, rangeLabel, type CafeRangeId } from "@/lib/cafe-ranges";
+import { CAFE_RANGES, type CafeRangeId } from "@/lib/cafe-ranges";
 import { allChecked, lineKey } from "@/lib/line-checks";
 import { consumption } from "@/lib/st-albans";
 import "./january.css";
@@ -90,7 +61,6 @@ export function January() {
   const [drink, setDrink] = useState("Water");
   const [room, setRoom] = useState(rooms[0]);
   const [done, finish] = useState(false);
-  const [failed, fail] = useState(false);
   const top = useRef<HTMLHeadingElement>(null);
   const jury = source === sources[1],
     judge = source === sources[2];
@@ -275,7 +245,7 @@ export function January() {
               </p>
             ) : null}
             <h2 id="flavours">
-              {jury ? "Jury meal deals" : "Our brands @ Café 1"}
+              {jury ? "Jury meal deals" : "Café 1 menu"}
             </h2>
             {!jury && (
               <div className="jan-select jan-filter">
@@ -302,23 +272,8 @@ export function January() {
                 const qty = items.find((i) => i.id === r.id)?.qty;
                 return (
                   <article key={r.id}>
-                    <div className="jan-logo">
-                      {r.id === "dulcis" && failed ? (
-                        <strong>Dulcis</strong>
-                      ) : (
-                        <img
-                          src={marks[r.id]}
-                          alt=""
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          onError={() => {
-                            if (r.id === "dulcis") fail(true);
-                          }}
-                        />
-                      )}
-                    </div>
-                    <b>{rangeLabel(r)}</b>
-                    <p>{name}</p>
+                    <b>{name}</b>
+                    <p>{examples[r.id][2]}</p>
                     <button
                       className="jan-add"
                       aria-label={"Add " + name}
@@ -411,7 +366,7 @@ export function January() {
                       {i.qty} × {i.name}
                     </b>
                     <p>
-                      {CAFE_RANGES.find((r) => r.id === i.id)?.name} {i.notes}
+                      {i.notes}
                     </p>
                     {stage === 2 && (
                       <span className={i.cold ? "jan-cold" : "jan-hot"}>

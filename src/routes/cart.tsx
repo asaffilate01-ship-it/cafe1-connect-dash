@@ -1,13 +1,14 @@
 import { loadPublicMenu } from "@/lib/public-menu";
 import { CustomiseSheet } from "@/components/menu-customise";
 import { useQuery } from "@tanstack/react-query";
-import { CAFE_RANGES,cafeRangeFor } from "@/lib/cafe-ranges";
+import { sections, type Section } from "@/lib/menu-sections";
+import { validateModifierSelection } from "@/lib/modifier-rules";
 import { useJurySession } from "@/lib/jury-session";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTab } from "@/lib/tab";
 import { useEffect, useRef, useState } from "react";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
-import { basketGroups, cart, useCart, type CartItem } from "@/lib/cart";
+import { cart, useCart, type CartItem } from "@/lib/cart";
 import { money } from "@/lib/format";
 import { Minus, Plus, Trash2, Pencil, ChevronLeft } from "lucide-react";
 
@@ -36,9 +37,10 @@ export const Route = createFileRoute("/cart")({
 function CartPage() {
   const c = useCart();
   const session = useTab();
-  const groups=basketGroups(c.items);
+
   const jury=useJurySession();
-  const canMix=!session&&!jury&&groups.length>0&&groups.every(g=>g.id);
+  const canMix=!session&&!jury&&c.items.length>0&&c.items.every(line=>line.kitchen);
+  const [extra, setExtra]=useState<string>();
   const [editing, setEditing] = useState<CartItem | null>(null);
   const editButton = useRef<HTMLButtonElement | null>(null);
   const { data: catalogue, isFetching, isError, isPaused } = useQuery({
@@ -49,19 +51,30 @@ function CartPage() {
     refetchOnMount: "always",
     staleTime: 60_000,
   });
-  const categoryNames = new Map(catalogue?.cats.map(cat => [cat.id, cat.name]));
-  const products = new Map(catalogue?.items.map(item => [item.id, {
-    ...item, kitchen: cafeRangeFor(categoryNames.get(item.category_id ?? "") ?? "", item.name),
-  }]));
-  const brands = new Set([...products.values()].map(item => item.kitchen));
-  const editItem = editing && products.get(editing.menu_item_id);
-  const options = catalogue?.mods.filter(option => editItem && (option.item_id
-    ? option.item_id === editItem.id
-    : option.category_id === editItem.category_id)) ?? [];
+  const products = new Map(catalogue?.items.map(item => [item.id,item]));
+  const editItem = products.get(editing?.menu_item_id ?? extra ?? "");
+  function optionsFor(product: NonNullable<typeof editItem>) {
+    return catalogue?.mods.filter(option => option.item_id
+      ? option.item_id === product.id
+      : option.category_id === product.category_id) ?? [];
+  }
   const checked = canMix && !!catalogue && !catalogue.unavailable && !isError && !isPaused;
   const unavailable = checked && c.items.some(line => !products.has(line.menu_item_id));
+  const changes = new Set((checked ? c.items : []).filter(line=>{
+    const product=products.get(line.menu_item_id);
+    if (!product) return false;
+    const mods=optionsFor(product);
+    return product.price_cents!==line.base_price_cents ||
+      line.modifiers.some(m=>!mods.some(option=>option.id===m.id && option.price_cents===m.price_cents)) ||
+      validateModifierSelection(mods,line.modifiers.map(m=>m.id)).length>0;
+  }).map(line=>line.id));
+  const changed=changes.size>0;
+  const suggestions:Section[] = ["drinks","desserts","sides"];
+  const courses = suggestions.filter(id=>catalogue?.items.some(i=>i.section===id));
+  const blocked = canMix && (!checked || isFetching || unavailable || changed);
   function closeEdit() {
     setEditing(null);
+    setExtra(undefined);
     requestAnimationFrame(() => {
       const target = editButton.current;
       if (target?.isConnected) target.focus({preventScroll: true});
@@ -88,8 +101,8 @@ function CartPage() {
           <ChevronLeft size={18}/> Continue ordering
         </Link>}
         <h1 id="basket-title" tabIndex={-1} className="font-display text-4xl font-bold">Your basket</h1>
-        {checked && editing && editItem && c.items.includes(editing) && (
-          <CustomiseSheet key={editing.id} item={editItem} mods={options} editing={editing} onClose={closeEdit}/>
+        {checked && !isFetching && editItem && (!editing || c.items.includes(editing)) && (
+          <CustomiseSheet key={editing?.id ?? editItem.id} item={editItem} mods={optionsFor(editItem)} editing={editing ?? undefined} onClose={closeEdit}/>
         )}
         {session?.judicial && (
           <p className="mt-3 font-semibold">
@@ -113,20 +126,18 @@ function CartPage() {
                 <p className="text-sm text-muted-foreground">Subtotal</p>
                 <p className="font-display text-2xl font-bold">{money(subtotal)}</p>
               </div>
-              {unavailable ? <span role="alert" className="text-sm font-medium text-red-800">Remove unavailable items first</span> : (
+              {blocked ? <span role="status" className="text-sm font-medium text-red-800">
+                {isFetching ? "Checking your basket…" : unavailable ? "Remove unavailable items first" : changed ? "Prices or choices changed. Review your items." : "Refresh the menu before checkout."}
+              </span> : (
                 <Link to="/checkout" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary-hover sm:max-w-64">
                   Checkout
                 </Link>
               )}
             </div>
             {canMix && !checked && !isFetching && <p className="my-3" role="alert">We couldn’t refresh your options. Please reload before editing.</p>}
-            {groups.map(group=><section key={group.id??"legacy"} className="mt-5 rounded-2xl border border-border bg-card">
-              {group.id && <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-primary-soft px-4 py-3">
-                <h2 className="font-display text-xl font-bold">{group.name}</h2>
-                <strong>{money(group.subtotal)}</strong>
-              </div>}
+            <section aria-label="Order items" className="mt-5 rounded-2xl border border-border bg-card">
               <ul className="divide-y divide-border">
-              {group.lines.map((i) => (
+              {c.items.map((i) => (
                 <li key={i.id} className="flex scroll-mt-48 flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
                   <div className="w-full min-w-0 break-words sm:flex-1">
                     <p className="font-semibold">{i.name}</p>
@@ -152,10 +163,11 @@ function CartPage() {
                     <p className="text-sm text-muted-foreground">
                       {money(i.price_cents)} each
                     </p>
+                    {changes.has(i.id) && <p className="text-sm font-semibold text-red-800">Edit this item to confirm its current choices and price.</p>}
                     {checked && !isFetching && (products.has(i.menu_item_id) ?
                       <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"
                         aria-label={`Edit ${i.name}`}
-                        onClick={event => { editButton.current = event.currentTarget; setEditing(i); }}>
+                        onClick={event => { editButton.current = event.currentTarget; setExtra(undefined); setEditing(i); }}>
                         <Pencil size={15}/> Edit options & notes
                       </button>
                       : <p role="alert" className="mt-2 text-sm font-semibold text-red-800">Unavailable · Remove this item to continue.</p>
@@ -197,17 +209,29 @@ function CartPage() {
                 </li>
               ))}
               </ul>
-            </section>)}
-            {canMix && <div className="mt-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-xl font-semibold">Add from another brand</h2>
-                <Link className="inline-flex min-h-11 items-center font-semibold text-primary" to="/menu" search={{}}>All menus →</Link>
-              </div>
-              <nav className="flex gap-2 overflow-x-auto pb-2" aria-label="More brands">
-                {CAFE_RANGES.filter(r=>brands.has(r.id)&&!groups.some(g=>g.id===r.id)).map(r=>
-                  <Link key={r.id} to="/menu" search={{brand:r.id}} className="inline-flex min-h-11 shrink-0 items-center rounded-xl border bg-card px-4 text-sm font-semibold hover:border-primary">{r.name}</Link>)}
-              </nav>
-            </div>}
+            </section>
+            {checked && !isFetching && courses.length>0 && (
+              <section className="mt-7" aria-label="Complete your meal">
+                <h2 className="font-display text-2xl font-bold">Complete your meal</h2>
+                {courses.map(category=>{
+                  const choices = catalogue.items.filter(item=>item.section===category && !c.items.some(line=>line.menu_item_id===item.id));
+                  return <div key={category} className="mt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-bold">{sections[category]}</h3>
+                      <Link to="/menu" search={{category}} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">All {sections[category].toLowerCase()} →</Link>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {choices.slice(0,3).map(item=>
+                        <button key={item.id} type="button" onClick={event=>{editButton.current=event.currentTarget;setEditing(null);setExtra(item.id)}}
+                          className="flex min-h-14 items-center justify-between gap-2 rounded-2xl border bg-card px-3 py-3 text-left text-sm hover:border-primary">
+                          <span><b>{item.name}</b><span className="block text-muted-foreground">{optionsFor(item).length?"From ":""}{money(item.price_cents)}</span></span>
+                          <Plus className="size-5 shrink-0 text-primary" aria-hidden />
+                        </button>)}
+                    </div>
+                  </div>;
+                })}
+              </section>
+            )}
           </>
         )}
       </div>

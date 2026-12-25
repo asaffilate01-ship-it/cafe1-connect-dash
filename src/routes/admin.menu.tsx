@@ -1,4 +1,5 @@
 import {pages} from "@/lib/access-pages";
+import { MealDraftReview } from "@/components/meal-draft-review";
 import { SeasonalReview } from "@/components/seasonal-review";
 import { SiteSetup } from "@/components/site-setup";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -251,7 +252,7 @@ function MenuManagerInner() {
         </div>
       </div>
 
-      {roles.includes("admin") && <><SeasonalReview items={items} refresh={refresh} /><SiteSetup /></>}
+      {roles.includes("admin") && <><MealDraftReview/><SeasonalReview items={items} refresh={refresh} /><SiteSetup /></>}
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 md:grid-cols-[260px_minmax(0,1fr)]">
         {/* Categories sidebar */}
         <aside className="h-fit rounded-2xl border border-border bg-card p-4 md:sticky md:top-4">
