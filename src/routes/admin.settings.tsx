@@ -1,3 +1,4 @@
+import {OmniqoraWhatsApp} from "@/lib/OmniqoraWhatsApp";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AdminNav } from "@/components/admin-nav";
 import { useEffect, useState } from "react";
@@ -94,6 +95,7 @@ function AdminSettings() {
           </div>
         </div>
 
+        <OmniqoraWhatsApp/>
         <div className="mt-8 space-y-6">
           <section className="rounded-2xl border border-border bg-card p-5">
             <p className="font-semibold">Ordering</p>
