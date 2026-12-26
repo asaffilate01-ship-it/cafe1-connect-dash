@@ -1,3 +1,4 @@
+import { promoContext, rememberOffer, selectedOffer } from "@/lib/menu-offers";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -85,7 +86,8 @@ function Checkout() {
     [hours, holidays, settings, mode],
   );
   const [promoInput, setPromoInput] = useState("");
-  const [promo, setPromo] = useState<null | {
+  const [validatedPromo, setPromo] = useState<null | {
+    context: string;
     code: string;
     discount_cents: number;
     discount_type: string;
@@ -388,6 +390,19 @@ function Checkout() {
   const freeThreshold = settings?.free_delivery_threshold_cents ?? null;
   const freeDeliveryByThreshold =
     mode === "delivery" && !!freeThreshold && subtotal >= (freeThreshold ?? 0);
+  const allowPromo = !tabSession && !jurorMenuId && !voucher;
+  const promoEmail = form.customer_email.trim() || emailForDiscount || "";
+  const context = promoContext(subtotal, mode, promoEmail);
+  const promo = allowPromo && validatedPromo?.context === context ? validatedPromo : null;
+  useEffect(() => {
+    if (allowPromo) setPromoInput(selectedOffer());
+  }, [allowPromo]);
+  useEffect(() => {
+    if (validatedPromo && !promo) {
+      setPromo(null);
+      if (allowPromo) toast.info("Your order changed. Apply the code again to check the saving.");
+    }
+  }, [allowPromo, validatedPromo, promo]);
   const freeDeliveryByPromo = promo?.discount_type === "free_delivery";
   const freeDeliveryByMember = emailDiscount?.discount_type === "free_delivery";
   const delivery =
@@ -535,7 +550,7 @@ function Checkout() {
 
   async function applyPromo() {
     const code = promoInput.trim().toUpperCase();
-    if (!code) return;
+    if (!code || !allowPromo || promoBusy) return;
     setPromoBusy(true);
     try {
       const row = await checkPromo({
@@ -543,7 +558,7 @@ function Checkout() {
           code,
           subtotal_cents: subtotal,
           order_type: mode,
-          email: emailForDiscount || undefined,
+          email: promoEmail || undefined,
         },
       });
       if (!row.valid) {
@@ -555,6 +570,7 @@ function Checkout() {
         return;
       }
       setPromo({
+        context,
         code: row.code,
         discount_cents: row.discount_cents,
         discount_type: row.discount_type,
@@ -573,7 +589,11 @@ function Checkout() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!c.items.length) return;
+    if (!c.items.length || promoBusy || busy) return;
+    if (allowPromo && promoInput.trim() && !promo) {
+      document.getElementById("checkout-code")?.focus();
+      return toast.info("Apply or remove the promo code before placing your order.");
+    }
     if (!ctx && !tabSession?.judicial) {
       setGateOpen(true);
       toast.error("Choose pickup, delivery or dine-in before continuing.");
@@ -636,6 +656,7 @@ function Checkout() {
           })),
           account_code: tabSession?.code,
           promo_code: promo?.code,
+          promo_quote: promo ? { type: promo.discount_type, cents: promo.discount_cents } : undefined,
           tip_cents: tipCents,
           points_to_redeem: pointsToRedeem,
           save_address: !jurorMenuId && saveThisAddress && mode === "delivery",
@@ -652,6 +673,7 @@ function Checkout() {
             staffApproved && mode === "delivery" ? courtLocation : undefined,
         },
       });
+      if (allowPromo) rememberOffer("");
       cart.clear();
       if(jurorMenuId){jurySession.clear();orderContext.clear();}
       if (res.on_tab) {
@@ -1161,11 +1183,14 @@ function Checkout() {
               </li>
             ))}
           </ul>
-          {!onTab && !jurorMenuId && (
+          {allowPromo && (
             <div className="mt-4 border-t border-border pt-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Promo code
               </p>
+              {!promo && promoInput && <p role="status" className="mt-2 text-sm">Apply your code to check the saving before ordering.{" "}
+                <button type="button" className="min-h-11 underline" disabled={busy || promoBusy}
+                  onClick={()=>{rememberOffer("");setPromoInput("")}}>Remove code</button></p>}
               {promo ? (
                 <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 p-2 text-sm">
                   <div>
@@ -1180,6 +1205,7 @@ function Checkout() {
                     type="button"
                     onClick={() => {
                       setPromo(null);
+                      rememberOffer("");
                       setPromoInput("");
                     }}
                     className="text-xs font-semibold text-primary underline"
@@ -1190,17 +1216,18 @@ function Checkout() {
               ) : (
                 <div className="mt-2 flex gap-2">
                   <input
+                    maxLength={40} disabled={busy || promoBusy}
                     value={promoInput}
                     onChange={(e) =>
                       setPromoInput(e.target.value.toUpperCase())
                     }
-                    aria-label="Promo code" placeholder="Enter code"
+                    id="checkout-code" aria-label="Promo code" placeholder="Enter code"
                     className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 font-mono text-sm uppercase"
                   />
                   <button
                     type="button"
                     onClick={applyPromo}
-                    disabled={promoBusy || !promoInput.trim()}
+                    disabled={busy || promoBusy || !promoInput.trim()}
                     className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
                   >
                     Apply
@@ -1519,7 +1546,7 @@ function Checkout() {
             type="submit"
             form="checkout-form"
             disabled={
-              busy ||
+              busy || promoBusy ||
               belowMin ||
               storeBlocks ||
               (mode === "delivery" && !jurorMenuId && area?.ok === false)

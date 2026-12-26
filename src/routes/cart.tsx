@@ -114,6 +114,7 @@ function CartPage() {
         {c.items.length > 0 && <Link to={menu} search={{code: undefined, room: undefined}} className="mb-2 inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
           <ChevronLeft size={18}/> Continue ordering
         </Link>}
+        {c.items.length>3 && <a className="float-right inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-4" href="#basket-summary">Jump to total ↓</a>}
         <h1 id="basket-title" tabIndex={-1} className="font-display text-4xl font-bold">Your basket</h1>
         {offering && offers.length>0 && (
           <BeforeCheckout offers={offers} subtotal={subtotal} close={()=>{
@@ -147,25 +148,6 @@ function CartPage() {
           </div>
         ) : (
           <>
-            <div className="paper-ticket sticky top-[calc(81px+env(safe-area-inset-top))] z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm [@media(max-height:540px)]:static">
-              <div aria-live="polite">
-                <p className="text-sm text-muted-foreground">Subtotal</p>
-                <p className="font-display text-2xl font-bold">{money(subtotal)}</p>
-              </div>
-              {blocked ? <span role="status" className="text-sm font-medium text-red-800">
-                {isFetching ? "Checking your basket…" : unavailable ? "Remove unavailable items first" : changed ? "Prices or choices changed. Review your items." : "Refresh the menu before checkout."}
-              </span> : (
-                <Link ref={checkout} to="/checkout" onClick={event=>{
-                    if(!offers.length || offered.current || event.defaultPrevented || event.button!==0 ||
-                       event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
-                    event.preventDefault();
-                    offered.current=true;
-                    setOffering(true);
-                  }} className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary-hover sm:max-w-64">
-                  Checkout
-                </Link>
-              )}
-            </div>
             {canMix && !checked && !isFetching && <p className="my-3" role="alert">We couldn’t refresh your options. <button className="paper-back" type="button" onClick={()=>void refetch()}>Try again</button></p>}
             <section aria-label="Order items" className="paper-lines mt-5 border border-border bg-card">
               <ul className="divide-y divide-border">
@@ -267,6 +249,25 @@ function CartPage() {
                 </div>
               </section>
             )}
+            <div id="basket-summary" className="paper-ticket scroll-mb-28 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+              <div aria-live="polite">
+                <p className="text-sm text-muted-foreground">Subtotal</p>
+                <p className="font-display text-2xl font-bold">{money(subtotal)}</p>
+              </div>
+              {blocked ? <span role="status" className="text-sm font-medium text-red-800">
+                {isFetching ? "Checking your basket…" : unavailable ? "Remove unavailable items first" : changed ? "Prices or choices changed. Review your items." : "Refresh the menu before checkout."}
+              </span> : (
+                <Link ref={checkout} to="/checkout" onClick={event=>{
+                    if(!offers.length || offered.current || event.defaultPrevented || event.button!==0 ||
+                       event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+                    event.preventDefault();
+                    offered.current=true;
+                    setOffering(true);
+                  }} className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary-hover sm:max-w-64">
+                  Checkout
+                </Link>
+              )}
+            </div>
           </>
         )}
       </div>

@@ -73,6 +73,7 @@ const CreateOrderSchema = z.object({
   items: z.array(CartItemSchema).min(1).max(50),
   account_code: z.string().min(3).max(40).optional(),
   promo_code: z.string().min(1).max(40).optional(),
+  promo_quote: z.object({ type: z.string().max(24), cents: z.number().int().nonnegative() }).optional(),
   voucher_code: z.string().min(1).max(40).optional(),
   voucher_pin: z
     .string()
@@ -411,6 +412,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   let applied_promo: string | null = null;
   let free_delivery_promo = false;
   if (data.promo_code) {
+    if (data.account_code || jurorOrder) throw new Error("Promos aren’t available on tabs or jury orders.");
     const { supabaseAdmin } =
       await import("@/integrations/supabase/client.server");
     const { data: rows, error: pErr } = await supabaseAdmin.rpc(
@@ -426,6 +428,11 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     const row = (rows ?? [])[0];
     if (!row || !row.valid)
       throw new Error(row?.message || "That promo code isn't valid.");
+    if (row.discount_type === "free_delivery" && data.type !== "delivery") throw new Error("This offer is for delivery only.");
+    if (data.promo_quote && (row.discount_type !== data.promo_quote.type ||
+        (row.discount_cents ?? 0) !== data.promo_quote.cents)) {
+      throw new Error("This offer changed. Apply the code again to confirm the new total.");
+    }
     applied_promo = row.code;
     if (row.discount_type === "free_delivery") {
       free_delivery_promo = true;

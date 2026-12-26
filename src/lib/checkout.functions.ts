@@ -64,6 +64,7 @@ export const validatePromo = createServerFn({ method: "POST" })
     if (!row || !row.valid) {
       return { valid: false as const, message: row?.message ?? "That code isn't valid." };
     }
+    if (row.discount_type === "free_delivery" && data.order_type !== "delivery") return {valid:false as const,message:"This offer is for delivery only."};
     return {
       valid: true as const,
       code: row.code,

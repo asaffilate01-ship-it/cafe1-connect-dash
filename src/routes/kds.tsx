@@ -1,3 +1,4 @@
+import { orderMatches } from "@/lib/order-finder";
 import { callOperationsRpc } from "@/lib/ops-rpc";
 import { dispatchLabel } from "@/lib/dispatch-label";
 import { MarketplacePass } from "@/components/marketplace-pass";
@@ -407,6 +408,10 @@ function KdsPage() {
 }
 
 function KDS() {
+  const [ticketQuery, setTicketQuery] = useState("");
+  const [readyOnly, setReadyOnly] = useState(false);
+  const narrowing = !!ticketQuery.trim() || readyOnly;
+  function clearTicketFilter() { setTicketQuery(""); setReadyOnly(false); }
   const [tickets, setTickets] = useState<Ticket[]>([]);
   // Ids currently shown on the board — used to announce cancellations/refunds.
   const liveIds = useRef<Set<string>>(new Set());
@@ -499,7 +504,7 @@ function KDS() {
         // Rolling 24-hour window, not "since midnight": a late shift running
         // past midnight would otherwise recall nothing at all.
         const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const { data: recent } = await supabase
+        const { data: recent, error: recentError } = await supabase
           .from("orders")
           .select(COLUMNS)
           .gte("created_at", since.toISOString())
@@ -513,6 +518,7 @@ function KDS() {
           ])
           .order("created_at", { ascending: false })
           .limit(15);
+        if (recentError) throw recentError;
         const seen = new Set(rows.map((o) => o.id));
         rows = rows.concat(
           ((recent ?? []) as Order[]).filter((o) => !seen.has(o.id)),
@@ -680,7 +686,7 @@ function KDS() {
         return { ...o, items: its, needsCooking: its.some((i) => i.cook) };
       });
       liveIds.current = new Set(grouped.map((g) => g.id));
-      setTickets(grouped);
+      if (!cancelled) setTickets(grouped);
     }
     // Realtime can fire several events per order change; coalesce them so the
     // board does at most one refetch per burst instead of one per row.
@@ -1192,6 +1198,7 @@ function KDS() {
   }
   async function setAll(from: string, status: "ready" | "completed") {
     if (status !== "completed" || from !== "ready") return;
+    if (narrowing || feedStale || linkDown || !canCompleteOrders) return;
     // Only sweep what the operator can actually see, and never a ticket that
     // landed in the last minute — that is what made fresh orders vanish
     // moments after arriving on a busy board.
@@ -1333,7 +1340,7 @@ function KDS() {
     "A new order was accepted — start preparing.",
   );
 
-  const visibleTickets = tickets
+  const stationTickets = tickets
     .filter((ticket) => matchesFeed(feed, ticket))
     .map((ticket) => ({
       ...ticket,
@@ -1343,6 +1350,10 @@ function KDS() {
           : ticket.items.filter((item) => item.station_code === station),
     }))
     .filter((ticket) => ticket.items.length > 0);
+  const readyCount = stationTickets.filter(t=>t.status==="ready").length;
+  const visibleTickets = stationTickets.filter(t=>
+    (!readyOnly || t.status==="ready") && orderMatches(t.order_number,ticketQuery,
+      [dispatchLabel(t),t.type,...t.items.map(i=>i.name)]));
   const canCompleteOrders = station === "ALL" || station === "PASS";
   const conn = useConnectionStatus();
   const linkDown = conn.offline || conn.backendDown;
@@ -1474,9 +1485,9 @@ function KDS() {
             <button
               onClick={() => setAll("ready", "completed")}
               disabled={
-                bulking ||
+                bulking || narrowing || feedStale || linkDown ||
                 !canCompleteOrders ||
-                !tickets.some((t) => t.status === "ready")
+                !readyCount
               }
               className="rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-40"
             >
@@ -1690,9 +1701,9 @@ function KDS() {
             <button
               onClick={() => setAll("ready", "completed")}
               disabled={
-                bulking ||
+                bulking || narrowing || feedStale || linkDown ||
                 !canCompleteOrders ||
-                !tickets.some((t) => t.status === "ready")
+                !readyCount
               }
               className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
               title="Mark every ready ticket as complete"
@@ -1798,6 +1809,21 @@ function KDS() {
         </header>
       )}
       <MarketplacePass />
+      {(stationTickets.length > 0 || narrowing) && (
+        <div className="mx-auto flex max-w-[110rem] flex-wrap items-center gap-2 px-2 pt-2 text-sm font-semibold">
+          <input type="search" aria-label="Find kitchen ticket" placeholder="Order #, dish or destination"
+            value={ticketQuery} onChange={e=>setTicketQuery(e.target.value)}
+            className="h-11 min-w-0 flex-1 basis-44 rounded-xl border bg-card px-3 text-base text-foreground sm:max-w-sm" />
+          <button aria-pressed={readyOnly} onClick={()=>setReadyOnly(!readyOnly)}
+            className="min-h-11 rounded-xl border px-3 aria-pressed:bg-emerald-800 aria-pressed:text-white">
+            Ready ({readyCount})
+          </button>
+          {narrowing && <>
+            <span role="status">{visibleTickets.length} of {stationTickets.length} tickets</span>
+            <button className="min-h-11 rounded-xl bg-amber-200 px-3 text-amber-950" onClick={clearTicketFilter}>Show all tickets</button>
+          </>}
+        </div>
+      )}
       <div className="kds-grid mx-auto grid max-w-[110rem] grid-cols-1 gap-2 p-2 pb-28 min-[860px]:max-lg:grid-cols-4 min-[860px]:max-lg:pb-2 lg:grid-cols-3 lg:gap-3 lg:p-3 lg:pb-3 xl:grid-cols-4 2xl:grid-cols-5">
         {tickets.some(
           (t) =>
@@ -2367,7 +2393,8 @@ function KDS() {
             </div>
           );
         })}
-        {!visibleTickets.length && (
+        {!visibleTickets.length && narrowing && <p className="col-span-full p-6 text-center">No matching tickets in this view.</p>}
+        {!visibleTickets.length && !narrowing && (
           <div className="col-span-full p-16 text-center text-muted-foreground">
             <p>
               No active tickets for{" "}
@@ -2471,9 +2498,9 @@ function KDS() {
                     setSheet(null);
                   }}
                   disabled={
-                    bulking ||
+                    bulking || narrowing || feedStale || linkDown ||
                     !canCompleteOrders ||
-                    !tickets.some((t) => t.status === "ready")
+                    !readyCount
                   }
                   className="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
                 >

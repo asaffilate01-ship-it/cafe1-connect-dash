@@ -1,3 +1,6 @@
+import { CategoryFinder } from "@/components/category-finder";
+import { MenuOffers } from "@/components/menu-offers";
+import { useTab } from "@/lib/tab";
 import { DishPrint } from "@/components/dish-print";
 import { loadPublicMenu, type PublicMenu } from "@/lib/public-menu";
 import "@/components/menu.css";
@@ -28,7 +31,7 @@ import {
   Settings2,
   Rows3,
   LayoutGrid,
-  List,
+
   Flame,
   Snowflake,
   Tag,
@@ -58,6 +61,7 @@ type MenuSearch = {
   brand?: CafeRangeId;
   category?: Section;
   dish?: string;
+  offers?: boolean;
   dishId?: string;
   deals?: boolean;
 };
@@ -73,6 +77,7 @@ function parseDishId(value: unknown): string | undefined {
 export const Route = createFileRoute("/menu")({
   loader: loadPublicMenu,
   validateSearch: (s: Partial<Record<keyof MenuSearch, unknown>>): MenuSearch => ({
+    offers: s.offers === true || s.offers === "true" ? true : undefined,
     juror: s.juror === true || s.juror === "true" ? true : undefined,
     // Old app versions used dish as free text. Never search by name for a broken ID.
     dishId: parseDishId(s.dishId),
@@ -100,7 +105,7 @@ export const Route = createFileRoute("/menu")({
 
 function MenuPage() {
   const initialMenu = Route.useLoaderData() as PublicMenu;
-  const { juror: jurorParam, brand, category, deals, dish, dishId } = Route.useSearch();
+  const { juror: jurorParam, brand, category, deals, dish, dishId, offers } = Route.useSearch();
   const selected = category ?? (brand && dishId === undefined ? legacySections[brand] : undefined);
   const navigate = useNavigate({ from: "/menu" });
   const ctx = useOrderContext();
@@ -290,7 +295,15 @@ function MenuPage() {
   const stickyBarRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLElement | null>(null);
   const [filterOpen,setFilterOpen]=useState(false);
-  const [categoryOpen,setCategoryOpen]=useState(false);
+  const tab = useTab();
+  useEffect(() => {
+    try { setCompact(localStorage.getItem("cafe1-menu-layout")==="list"); } catch { /* optional preference */ }
+  }, []);
+  function toggleLayout() {
+    resultsTop();
+    setCompact(!compact);
+    try { localStorage.setItem("cafe1-menu-layout",compact?"cards":"list"); } catch { /* keep in memory */ }
+  }
   const activeFilters=[savedOnly,vegOnly,under5,temp!=="any",excludedAllergen,dietaryTag].filter(Boolean).length;
   const available = useMemo(() => availableSections(data.items), [data]);
   const hasDeals = [...offerings.values()].some(o=>o.deal);
@@ -304,7 +317,7 @@ function MenuPage() {
     line.modifiers.some(m=>/^(chips|crisps?)\s*&/i.test(m.name)));
   function changeSection() {
     setQ("");
-    setCategoryOpen(false);
+
     setAdded(undefined);
     resultsTop();
   }
@@ -331,15 +344,21 @@ function MenuPage() {
           <strong>{money(cartTotal)}</strong>
         </Link>
       )} />
-      <PromoBanner />
+
       <div className="c1-width">
+        <PromoBanner />
         <MenuBanner section={selected} title={deals ? "Meal deals" : selected ? sections[selected] : "Café 1 menu"}>
           <button className="c1-order" onClick={openOrderSetup}>
             {ctx?describeContext(ctx):"Order options"} <span>{ctx?"Change":"→"}</span>
           </button>
+          <StoreStatus />
         </MenuBanner>
         <div className="c1-service">
-          <StoreStatus />
+          <div className="c1-tabs">
+            <Link to="/menu" search={{}} resetScroll={false} onClick={changeSection}
+              aria-current={!selected&&!deals?"page":undefined}>Menu</Link>
+            {!jurySessionActive && !tab && <MenuOffers initialOpen={offers} hasDeals={hasDeals} onSelect={changeSection}/>}
+          </div>
           <div><Link to="/jury-menu" search={{code:undefined,room:undefined}}>Jury only</Link>
           <a href="/judges">Judges’ room</a>
           <MenuInfo search={term=>{
@@ -370,9 +389,11 @@ function MenuPage() {
       <div className="c1-dock" ref={stickyBarRef}>
         <div className="c1-width">
           <div className="c1-tools">
+            {available.length>0 && <CategoryFinder available={available} select={changeSection}
+              current={selected} deals={deals} hasDeals={hasDeals} />}
             <div className="c1-find">
               <Search size={19}/>
-              <input ref={searchRef} aria-label="Search the menu" placeholder="Dish or budget" value={q} maxLength={120}
+              <input ref={searchRef} aria-label="Search the menu" placeholder="Search" value={q} maxLength={120}
                 onKeyDown={e=>{if(e.key==="Escape"){setQ("");resultsTop()}}}
                 onChange={e=>{resultsTop();setAdded(undefined);setQ(e.target.value)}}/>
               {q && <button aria-label="Clear search" onClick={()=>{resultsTop();setQ("");searchRef.current?.focus()}}><X size={18}/></button>}
@@ -453,28 +474,20 @@ function MenuPage() {
               </SheetContent>
             </Sheet>
             <button type="button" className="c1-tool c1-layout" aria-label="Compact list" aria-pressed={compact}
-              title={compact?"Show full menu cards":"Show compact list"} onClick={()=>{resultsTop();setCompact(v=>!v)}}>
+              title={compact?"Show full menu cards":"Show compact list"} onClick={toggleLayout}>
               {compact?<LayoutGrid size={18}/>:<Rows3 size={18}/>}<span>{compact?"Cards":"List"}</span>
             </button>
             <span className="c1-count" aria-live="polite">{formatCount(filtered?.items.length??0,"item")}</span>
             {activeFilters>0 && <button className="c1-reset" onClick={()=>{resultsTop();clearFilters()}}>Reset</button>}
           </div>
           {available.length ? <div className="c1-mobile-index">
-            <Sheet open={categoryOpen} onOpenChange={setCategoryOpen}>
-              <SheetTrigger aria-label="All categories"><List size={21}/></SheetTrigger>
-              <SheetContent className="c1-panel" >
-                <SheetTitle className="font-display text-3xl">Categories</SheetTitle>
-                <SheetDescription>Jump straight to a dish, drink or dessert.</SheetDescription>
-                <nav className="c1-index c1-picker mt-3" aria-label="Choose a category">{categories}</nav>
-              </SheetContent>
-            </Sheet>
             <nav aria-label="Food categories" className="c1-categories" ref={railRef}>{categories}</nav>
           </div>:null}
         </div>
       </div>
       <div className="c1-width c1-body">
         <aside className="c1-side">
-          <p className="c1-kicker">Categories</p>
+          <p className="c1-kicker">Browse the menu</p>
           <nav aria-label="Menu categories" className="c1-index">{categories}</nav>
         </aside>
         <div className="min-w-0">
@@ -584,6 +597,7 @@ function MenuPage() {
               </section>
             );
           })}
+
 
           <PromoCarousel />
         </div>

@@ -1,3 +1,5 @@
+import { orderMatches } from "@/lib/order-finder";
+import { matchesMenuQuery } from "@/lib/menu-discovery";
 import { DishPrint } from "@/components/dish-print";
 import { sectionFor } from "@/lib/menu-sections";
 import { suggestions } from "@/lib/basket-suggestions";
@@ -425,6 +427,7 @@ function Till() {
   const [lastOrder, setLastOrder] = useState<{ n: number; total: number; id: string } | null>(null);
   const [tendered, setTendered] = useState(0);
   const [showOrder, setShowOrder] = useState(false);
+  const [categoryQuery, setCategoryQuery] = useState("");
   const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false);
   const [voucher, setVoucher] = useState<AppliedVoucher | null>(null);
   /** One-off discount keyed in by the operator for this basket only. */
@@ -579,6 +582,9 @@ function Till() {
     void loadReaders();
   }, [loadReaders]);
 
+  const categoryMatches = cats.filter(c=>matchesMenuQuery(c,categoryQuery));
+  const showFavourites = matchesMenuQuery({name:"Favourites"},categoryQuery);
+  useEffect(()=>{if(!categoryDrawerOpen) setCategoryQuery("")},[categoryDrawerOpen]);
   const categoryLabels = useMemo(() => new Map(cats.map(c => [c.id, c.name])), [cats]);
   const extras=useMemo(()=>{
     if (!menuReady || !online || !lines.length || courtSale || side!=="public" || manualDiscount || pay || payOpen || tabOpen || busy || locked) return [];
@@ -596,7 +602,7 @@ function Till() {
     if (term) {
       return items
         .filter(
-          (item) => item.name.toLowerCase().includes(term) || item.barcode?.toLowerCase() === term,
+          (item) => matchesMenuQuery({name:item.name},term,categoryLabels.get(item.category_id ?? "")) || item.barcode?.toLowerCase() === term,
         )
         .sort(byName)
         .slice(0, 80);
@@ -608,7 +614,7 @@ function Till() {
         .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     }
     return items.filter((i) => i.category_id === catId).sort(byName);
-  }, [items, catId, q, favourites.ids]);
+  }, [items, catId, q, favourites.ids, categoryLabels]);
 
   function addBarcode(value: string) {
     const barcode = value.trim().toLowerCase();
@@ -1230,21 +1236,23 @@ function Till() {
       <Sheet open={categoryDrawerOpen} onOpenChange={setCategoryDrawerOpen}>
         <SheetContent
           side="left"
-          className="z-[100] w-[90vw] max-w-sm overflow-y-auto border-r-0 bg-slate-50 p-0 text-slate-950 shadow-2xl min-[960px]:hidden"
+          aria-describedby={undefined}
+          className="z-[100] flex w-full flex-col border-r-0 bg-slate-50 p-0 text-slate-950 shadow-2xl sm:max-w-xl"
+          onOpenAutoFocus={e=>{
+            if (window.matchMedia("(pointer: coarse)").matches) {
+              e.preventDefault();
+              document.getElementById("till-sections")?.focus();
+            }
+          }}
         >
-          <SheetHeader className="border-b border-slate-200 bg-gradient-to-br from-primary/15 via-white to-white px-5 pb-5 pt-[calc(1.25rem+env(safe-area-inset-top))] text-left">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25">
-              <PanelLeftOpen className="h-5 w-5" />
-            </span>
-            <SheetTitle className="font-display text-2xl font-black text-slate-950">
-              Till categories
-            </SheetTitle>
-            <p className="text-sm text-slate-500">
-              Choose a category and return straight to the product grid.
-            </p>
+          <SheetHeader className="border-b bg-white px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))] text-left">
+            <SheetTitle className="font-display text-xl"><span id="till-sections" tabIndex={-1}>Till categories</span></SheetTitle>
+            <input className="h-11 rounded-xl border px-3 text-base" type="search" value={categoryQuery}
+              placeholder="Find a category" aria-label="Find till category" onChange={e=>setCategoryQuery(e.target.value)}/>
           </SheetHeader>
-          <nav aria-label="Till categories" className="space-y-1.5 p-3 pb-28">
-            <button
+          <nav aria-label="Till categories" className="grid min-h-0 grid-cols-1 gap-2 overflow-y-auto p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] min-[420px]:grid-cols-2">
+            {!showFavourites && !categoryMatches.length && <p role="status">No matching categories.</p>}
+            {showFavourites && <button
               type="button"
               onClick={() => {
                 setCatId(FAVOURITES_CATEGORY);
@@ -1263,8 +1271,8 @@ function Till() {
               <span className="grid h-7 min-w-7 place-items-center rounded-full bg-black/10 px-2 text-xs">
                 {favourites.ids.length}
               </span>
-            </button>
-            {cats.map((category) => {
+            </button>}
+            {categoryMatches.map((category) => {
               const active = catId === category.id && !q;
               const itemCount = items.filter((item) => item.category_id === category.id).length;
               return (
@@ -1364,10 +1372,10 @@ function Till() {
               <button
                 type="button"
                 onClick={() => setCategoryDrawerOpen(true)}
-                aria-label="Open till categories"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm active:scale-95 sm:hidden"
+                aria-label="Open till categories" aria-haspopup="dialog"
+                className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 text-sm font-bold text-slate-700 shadow-sm active:scale-95"
               >
-                <PanelLeftOpen className="h-5 w-5" />
+                <PanelLeftOpen className="h-5 w-5" /> <span className="hidden sm:inline">Categories</span>
               </button>
               <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 shadow-inner shadow-slate-200 focus-within:border-primary/60">
                 <Search className="h-4 w-4 shrink-0 text-slate-500" />
@@ -2736,6 +2744,8 @@ function TabAccountPreview({
   onConfirm: () => void;
 }) {
   const unpaid = details?.orders.filter((order) => order.payment_status === "on_account") ?? [];
+  const [historyQuery,setHistoryQuery] = useState("");
+  useEffect(()=>setHistoryQuery(""),[account.id]);
   const paid = details?.orders.filter((order) => order.payment_status !== "on_account") ?? [];
   const unsettledPayments = details?.payments.filter((payment) => !payment.settled_at) ?? [];
   const charges = unpaid.reduce(
@@ -2752,6 +2762,12 @@ function TabAccountPreview({
     current.push(item);
     itemsByOrder.set(item.order_id, current);
   }
+
+  const previousOrders = paid.filter(o=>orderMatches(o.order_number,historyQuery,[
+    o.payment_status,o.status,...(itemsByOrder.get(o.id)??[]).map(i=>i.name)
+  ]));
+  const previousPayments = (details?.payments??[]).filter(p=>!historyQuery.trim()||
+    (!/^#?\d+$/.test(historyQuery.trim()) && matchesMenuQuery({name:p.method},historyQuery)));
 
   return (
     <div data-pos-region="tab-account-preview" className="space-y-3">
@@ -2842,11 +2858,14 @@ function TabAccountPreview({
             <h4 className="text-xs font-black uppercase tracking-widest text-white/55">
               Payment &amp; order history
             </h4>
-            <div className="mt-2 max-h-44 space-y-2 overflow-y-auto overscroll-contain pr-1">
-              {!details.payments.length && !paid.length && (
-                <p className="text-xs text-white/35">No settled history yet.</p>
+            <input value={historyQuery} onChange={e=>setHistoryQuery(e.target.value)}
+              aria-label="Search tab history" placeholder="Order #, dish or payment method" type="search"
+              className="mt-2 h-11 w-full rounded-lg border border-white/25 bg-black/20 px-3 text-base text-white" />
+            <div className="mt-2 max-h-56 space-y-2 overflow-y-auto overscroll-contain pr-1">
+              {!previousPayments.length && !previousOrders.length && (
+                <p role="status" className="text-sm text-white/75">{historyQuery?"No matching history.":"No payment or order history yet."}</p>
               )}
-              {details.payments.slice(0, 5).map((payment) => (
+              {previousPayments.map((payment) => (
                 <div
                   key={payment.id}
                   className="flex justify-between gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs"
@@ -2860,16 +2879,18 @@ function TabAccountPreview({
                   </span>
                 </div>
               ))}
-              {paid.slice(0, 5).map((order) => (
+              {previousOrders.map((order) => (
                 <div
                   key={order.id}
                   className="flex justify-between gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs"
                 >
-                  <span className="min-w-0 truncate text-white/55">
-                    #{order.order_number} · Paid · {new Date(order.created_at).toLocaleDateString()}
+                  <span className="min-w-0 break-words text-white/85">
+                    #{order.order_number} · {order.payment_status.replaceAll("_"," ")} · {new Date(order.created_at).toLocaleDateString("en-GB")}
+                    {!!order.refunded_cents && <span className="block text-amber-200">Refunded {money(order.refunded_cents)}</span>}
+                    <span className="block text-white/70">{itemsByOrder.get(order.id)?.map(i=>i.qty+" × "+i.name).join(", ")}</span>
                   </span>
                   <span className="shrink-0 font-bold tabular-nums">
-                    {money(order.total_cents)}
+                    {money(Math.max(0,order.total_cents-order.refunded_cents))}
                   </span>
                 </div>
               ))}
