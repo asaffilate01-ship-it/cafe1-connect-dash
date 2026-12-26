@@ -13,7 +13,7 @@ function source(name){
  return out
 }
 test('site policy and service-v1 reply must agree before showing a synthetic pass',async()=>{
- const {checkPilot}=source('OmniqoraWhatsApp.tsx')
+ const {checkPilot}=source('omniqora-pilot.ts')
  const expected={"product":"epos","mode":"synthetic","protocol":"service-v1","phases":["menu","review","duplicate-blocked","checkout-preview","receipt-check","opt-out"],"live":false}
  const send=(body)=>async(url,opt)=>{
   assert.equal(url,'https://omniqora.itechlounge.co.uk/api/integrations/connect/events?wa-test=epos')
