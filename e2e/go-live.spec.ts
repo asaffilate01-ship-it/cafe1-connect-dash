@@ -43,7 +43,9 @@ test("menu and empty basket remain usable without a signed-in session", async ({
 
 test("legacy jury URL asks for verification rather than unlocking a private menu", async ({ page }) => {
   await openHealthy(page, "/menu?juror=true");
-  await expect(page.getByRole("link", { name: /verify your juror id/i })).toHaveAttribute("href", /\/jury-menu/);
+  await expect(page).toHaveURL(/\/jury-menu$/);
+  await expect(page.getByLabel("Juror ID", { exact:true })).toBeVisible();
+  await expect(page.getByRole("link",{name:"Checkout"})).toHaveCount(0);
 });
 
 test.describe("public legal information", () => {

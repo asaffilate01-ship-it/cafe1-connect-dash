@@ -21,6 +21,8 @@ import { money } from "@/lib/format";
 import { Minus, Plus, Trash2, Pencil, ChevronLeft } from "lucide-react";
 
 export const Route = createFileRoute("/cart")({
+  validateSearch: (s:Record<string,unknown>):{checkout?:boolean} =>
+    s.checkout === true || s.checkout === "true" ? {checkout:true} : {},
   head: () => ({
     meta: [
       { title: "Your basket — Café 1 St Albans" },
@@ -43,6 +45,7 @@ export const Route = createFileRoute("/cart")({
 });
 
 function CartPage() {
+  const {checkout: express} = Route.useSearch();
   const c = useCart();
   const session = useTab();
 
@@ -54,7 +57,7 @@ function CartPage() {
   const [extra, setExtra]=useState<string>();
   const [editing, setEditing] = useState<CartItem | null>(null);
   const editButton = useRef<HTMLButtonElement | null>(null);
-  const { data: catalogue, isFetching, isError, isPaused, refetch } = useQuery({
+  const { data: catalogue, isFetchedAfterMount, isFetching, isError, isPaused, refetch } = useQuery({
     queryKey: ["menu"],
     enabled: canMix,
     queryFn: loadPublicMenu,
@@ -97,6 +100,24 @@ function CartPage() {
   }
   const menu = jury ? "/jury-menu" : session?.judicial ? "/judges" : "/menu";
   const navigate = useNavigate();
+  // A menu checkout uses the exact same basket validation and optional
+  // upgrade prompt as the review screen. Consume the shortcut once.
+  const handled = useRef(false);
+  const hasExtras = offers.length > 0;
+  const checking = canMix && !isPaused && (!isFetchedAfterMount || isFetching);
+  useEffect(() => {
+    if (!express || handled.current || !c.items.length || checking) return;
+    handled.current = true;
+    if (!blocked && !hasExtras) {
+      void navigate({to:"/checkout",replace:true});
+      return;
+    }
+    void navigate({to:"/cart",search:{},replace:true,resetScroll:false});
+    if (!blocked) {
+      offered.current = true;
+      setOffering(true);
+    }
+  }, [express, c.items.length, checking, blocked, hasExtras, navigate]);
   const hadItems = useRef(false);
   useEffect(() => {
     if (c.items.length > 0) {
@@ -106,6 +127,13 @@ function CartPage() {
       navigate({ to: menu, search: {code: undefined, room: undefined} });
     }
   }, [c.items.length, navigate, menu]);
+  if (express && c.items.length && (checking || (!blocked && !hasExtras))) {
+    return <main className="mx-auto max-w-lg p-8">
+      <h1 className="font-display text-3xl font-bold">Checkout</h1>
+      <p className="my-4" role="status">Checking prices and availability…</p>
+      <Link className="inline-flex min-h-11 items-center font-bold text-primary" to="/cart" search={{}} replace>Review basket</Link>
+    </main>;
+  }
   const subtotal = c.items.reduce((s, i) => s + i.price_cents * i.qty, 0);
   return (
     <div className="cafe-paper min-h-screen">
@@ -249,7 +277,7 @@ function CartPage() {
                 </div>
               </section>
             )}
-            <div id="basket-summary" className="paper-ticket scroll-mb-28 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+            <div id="basket-summary" className="paper-ticket sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] scroll-mb-28 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
               <div aria-live="polite">
                 <p className="text-sm text-muted-foreground">Subtotal</p>
                 <p className="font-display text-2xl font-bold">{money(subtotal)}</p>

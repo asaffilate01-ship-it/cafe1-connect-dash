@@ -24,7 +24,7 @@ export function MobileTabBar() {
   const count = c.items.reduce((s, i) => s + i.qty, 0);
 
   const hidden = /^(\/(platform|admin|kds|driver|pos|till|display|print|pay))/.test(path);
-  if ((path === "/january" && demo) || hidden || (path === "/" && renovating())) return null;
+  if ((path === "/menu" && count > 0) || (path === "/january" && demo) || hidden || (path === "/" && renovating())) return null;
 
   const tabs = [
     { to: home, label: "Home", Icon: Home, exact: true },

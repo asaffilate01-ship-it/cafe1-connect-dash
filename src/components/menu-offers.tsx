@@ -38,7 +38,7 @@ export function MenuOffers({
       <SheetTrigger>
         <Tag size={15} aria-hidden /> Offers
       </SheetTrigger>
-      <SheetContent side="left" className="c1-panel c1-promotions">
+      <SheetContent side="right" className="c1-panel c1-promotions">
         <SheetTitle className="font-display text-3xl">Offers</SheetTitle>
         <SheetDescription className="my-3">
           Choose one code here, then apply it at checkout to check your saving.

@@ -157,7 +157,7 @@ export function CategoryFinder({
           <LayoutGrid size={17} aria-hidden /> Categories
         </SheetTrigger>
         <SheetContent
-          side="left"
+          side="right"
           className="c1-panel c1-finder"
           data-kiosk={kiosk}
           data-reviewing={!!active}
@@ -341,11 +341,16 @@ export function CategoryFinder({
               })}
             </div>
           </div>
-          {basketCount > 0 && (
-            <Link className="c1-finder-cart" to="/cart" onClick={() => setPanel(null)}>
-              <ShoppingBag size={18} aria-hidden /> View basket ({basketCount}){" "}
-              <strong>{money(basketTotal)}</strong>
-            </Link>
+          {open && basketCount > 0 && (
+            <div className="c1-finder-actions">
+              <Link className="c1-finder-cart" to="/cart" onClick={() => setPanel(null)}>
+                <ShoppingBag size={18} aria-hidden /> View basket ({basketCount})
+                <strong>{money(basketTotal)}</strong>
+              </Link>
+              <Link className="c1-checkout-link" to="/cart" search={{checkout:true}} onClick={()=>setPanel(null)}>
+                Checkout <span aria-hidden="true">→</span>
+              </Link>
+            </div>
           )}
           {active && (
             <CustomiseSheet

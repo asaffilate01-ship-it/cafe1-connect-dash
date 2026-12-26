@@ -208,20 +208,26 @@ export function GatedMenuList({
         <CustomiseSheet
           item={customising}
           mods={optionsFor(customising)}
+          onAdded={() => setCustomising(null)}
           onClose={() => setCustomising(null)}
         />
       )}
       {count > 0 ? (
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-0 z-30 border-t border-border bg-background/95 p-4 backdrop-blur">
+          <div className="mx-auto flex max-w-3xl items-center gap-2">
           <Link
             to="/cart"
-            className="mx-auto flex h-12 max-w-3xl items-center justify-between rounded-full bg-primary px-5 font-bold text-primary-foreground"
+            className="flex min-h-12 flex-1 flex-wrap items-center justify-center gap-x-2 rounded-xl border px-2 text-sm font-bold"
           >
             <span className="inline-flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4" /> View basket · {count} item{count === 1 ? "" : "s"}
+              <ShoppingBag className="h-4 w-4" /> Basket ({count})
             </span>
-            <span>{money(total)}</span>
+            <span aria-live="polite">{money(total)}</span>
           </Link>
+          <Link to="/checkout" className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-primary px-3 font-bold text-primary-foreground">
+            Checkout <span aria-hidden="true" className="ml-2">→</span>
+          </Link>
+          </div>
         </div>
       ) : null}
     </div>

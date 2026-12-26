@@ -55,27 +55,6 @@ function GoogleIcon({ className }: { className?: string }) {
   );
 }
 
-function CourtServices({ close }: { close?: () => void }) {
-  return (
-    <details className="text-sm font-normal">
-      <summary className="cursor-pointer py-3 hover:text-primary">
-        Court services
-      </summary>
-      <div className="flex flex-col pl-3">
-        <a
-          href="/jury-menu"
-          onClick={close}
-          className="py-3 hover:text-primary"
-        >
-          Jury vouchers
-        </a>
-        <a href="/judges" onClick={close} className="py-3 hover:text-primary">
-          Judges’ tabs
-        </a>
-      </div>
-    </details>
-  );
-}
 export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}) {
   const home = useCafeHome();
   const c = useCart();
@@ -238,7 +217,6 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
                     Tab: {tabSession.name}
                   </Link>
                 )}
-                <CourtServices close={() => setOpen(false)} />
               </nav>
             </SheetContent>
           </Sheet>
@@ -347,7 +325,6 @@ export function SiteFooter() {
           <Link to="/faq" className="hover:text-primary">
             FAQ
           </Link>
-          <CourtServices />
           <Link to="/privacy" className="hover:text-primary">
             Privacy Policy
           </Link>
