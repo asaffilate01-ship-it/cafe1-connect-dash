@@ -31,6 +31,7 @@ test("homepage stays under renovation and the preview retains ordering and addre
 
 test("menu and empty basket remain usable without a signed-in session", async ({ page }) => {
   await openHealthy(page, "/menu");
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Café 1 menu", level: 1 })).toBeVisible();
   await expect(page.getByRole("textbox", { name: /search/i })).toBeVisible();
 
@@ -117,6 +118,7 @@ test("browse and customise without blocking setup or clipped controls", async ({
   });
   await openHealthy(page,"/menu");
   await page.getByRole("button",{name:/reject non-essential/i}).click();
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   const customise=page.getByRole("button",{name:"Customise Breakfast roll"});
   await expect(customise).toBeVisible();
   for(const width of [320,360,390,768,1024,1440]){

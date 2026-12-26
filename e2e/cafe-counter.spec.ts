@@ -65,6 +65,7 @@ test("counter search accounts for required extras, keeps allergy filters and pre
     });
   });
   await page.goto("/menu");
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   const button = (name: string | RegExp) => page.getByRole("button", { name });
   await button(/reject non-essential/i).click();
   const input = page.getByRole("textbox", { name: "Search the menu" });

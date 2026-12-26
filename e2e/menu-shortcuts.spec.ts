@@ -37,6 +37,7 @@ test("search categories and choose an offer without committing an order", async 
   });
   await page.route("**/test-tea.png",route=>route.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64")}));
   await page.goto("/menu");
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByRole("button", { name: /reject non-essential/i }).click();
   await button("All categories").click();

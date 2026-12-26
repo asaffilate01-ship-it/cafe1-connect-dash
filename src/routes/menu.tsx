@@ -1,3 +1,4 @@
+import { hasPublicMethod } from "@/lib/menu-intent";
 import { MenuCheckout } from "@/components/menu-checkout";
 import { CategoryFinder, type DishPanel } from "@/components/category-finder";
 import { MenuOffers } from "@/components/menu-offers";
@@ -9,8 +10,8 @@ import { CafePrint } from "@/components/cafe-print";
 import { upgradeOffer } from "@/lib/upgrade-offer";
 import { menuBudget, startingPrice } from "@/lib/menu-budget";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
-import { MenuInfo, MenuBanner } from "@/components/menu-banner";
-import { createFileRoute, Link, Navigate, redirect, useNavigate } from "@tanstack/react-router";
+import { MenuInfo, MenuBanner, TrendingMenu } from "@/components/menu-banner";
+import { createFileRoute, Link, Navigate, redirect, useHydrated, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -42,7 +43,8 @@ import { toast } from "sonner";
 import { OrderSetupGate } from "@/components/order-setup-gate";
 import { useJurySession } from "@/lib/jury-session";
 import { describeContext, orderContext, useOrderContext } from "@/lib/order-context";
-import { setMenuBrowsingIntent } from "@/lib/menu-intent";
+import { ServiceChoice } from "@/components/service-choice";
+import { useStoreStatus } from "@/hooks/use-store-status";
 import { CustomiseSheet, type Modifier } from "@/components/menu-customise";
 import { parseCafeRange, hasTwoPortions, isValueMealDeal, type CafeRangeId } from "@/lib/cafe-ranges";
 import { availableSections, legacySections, parseSection, sections, type Section } from "@/lib/menu-sections";
@@ -111,21 +113,46 @@ export const Route = createFileRoute("/menu")({
 
 function MenuEntry() {
   const jury = useJurySession();
+  const context = useOrderContext();
   const session = useTab();
   if (jury) return <Navigate to="/jury-menu" search={{code:undefined,room:undefined}} replace />;
   if (session?.judicial) return <Navigate to="/judges" replace />;
+  if(!hasPublicMethod(context)) return <StartOrder/>;
   return <MenuPage />;
 }
 
+function StartOrder(){
+  const hydrated=useHydrated();
+  const {settings,status}=useStoreStatus();
+  const {kiosk}=Route.useSearch();
+  return <div className="c1-menu">
+    <SiteHeader/>
+    <main className="c1-start">
+      <div className="c1-start-hero">
+        <div><p>CAFÉ 1 · ST ALBANS</p><h1 tabIndex={-1}>How would you like your order?</h1></div>
+        <div aria-hidden="true"><CafePrint section="breakfast"/><CafePrint section="drinks"/></div>
+      </div>
+      <div className="c1-start-body">
+        <ServiceChoice disabled={!hydrated} choose={method=>{
+          orderContext.set({...method,schedule_mode:!status.open && settings?.allow_preorder_when_closed?"scheduled":"asap"});
+          if(!kiosk)requestAnimationFrame(()=>document.querySelector<HTMLElement>(".c1-cover h1")?.focus({preventScroll:true}));
+        }}/>
+        <p className="mt-5 text-sm text-muted-foreground" role="status">{hydrated?"Choose a service to open the menu. You can change it and select a time at checkout.":"Getting the menu ready…"}</p>
+        <div className="mt-3"><StoreStatus/></div>
+      </div>
+    </main>
+    <SiteFooter/>
+  </div>;
+}
+
 function MenuPage() {
+  const {status}=useStoreStatus();
   const initialMenu = Route.useLoaderData() as PublicMenu;
   const { brand, category, deals, dish, dishId, offers, kiosk } = Route.useSearch();
   const selected = category ?? (brand && dishId === undefined ? legacySections[brand] : undefined);
   const navigate = useNavigate({ from: "/menu" });
   const ctx = useOrderContext();
   const [gateOpen, setGateOpen] = useState(false);
-  // The checkout still requires an explicit order context before payment.
-  useEffect(()=>{setMenuBrowsingIntent(!ctx)},[ctx]);
   const linked = dishId !== undefined;
   const { data: menu, isLoading, isFetchedAfterMount, isError, isPaused } = useQuery<PublicMenu>({
     queryKey: ["menu"],
@@ -161,21 +188,6 @@ function MenuPage() {
 
   const cartCount = cartState.items.reduce((a, i) => a + i.qty, 0);
   const cartTotal = cartState.items.reduce((a, i) => a + i.qty * i.price_cents, 0);
-  function browseMenuOnly() {
-    // Browsing replaces any previous order setup; checkout will ask again if
-    // the visitor later adds items and tries to pay.
-    if (orderContext.get()) orderContext.clear();
-    setMenuBrowsingIntent(true);
-
-    setGateOpen(false);
-  }
-
-  function openOrderSetup() {
-    setMenuBrowsingIntent(false);
-
-    setGateOpen(true);
-  }
-
   useEffect(() => {
     if (!user) {
       setSavedOnly(false);
@@ -259,7 +271,7 @@ function MenuPage() {
   const linkedItem = linked ? filtered?.items.find(item => item.id === dishId && (!brand || item.kitchen === brand)) : undefined;
 
   function dismissDish() {
-    return navigate({ search: { category:category ?? linkedItem?.section, deals }, replace: true, resetScroll: false });
+    return navigate({ search: { category:category ?? linkedItem?.section, deals,kiosk:kioskView }, replace: true, resetScroll: false });
   }
 
   function clearFilters() {
@@ -377,8 +389,8 @@ function MenuPage() {
       <div className="c1-width">
         <PromoBanner />
         <MenuBanner section={selected} title={deals ? "Meal deals" : selected ? sections[selected] : "Café 1 menu"}>
-          <button className="c1-order" onClick={openOrderSetup}>
-            {ctx?describeContext(ctx):"Order options"} <span>{ctx?"Change":"→"}</span>
+          <button className="c1-order" onClick={()=>setGateOpen(true)}>
+            {ctx?describeContext(ctx,status.open):"Order options"} <span>{ctx?"Change":"→"}</span>
           </button>
           <StoreStatus />
         </MenuBanner>
@@ -387,12 +399,12 @@ function MenuPage() {
             <Link to="/menu" search={{kiosk:kioskView}} resetScroll={false} onClick={changeSection}
               aria-current={!selected&&!deals?"page":undefined}>Menu</Link>
             {!tab && <MenuOffers initialOpen={offers} hasDeals={hasDeals} onSelect={changeSection}/>}
+            {!tab && <TrendingMenu catalogue={data.items} eligible={eligible} kiosk={kioskView}
+              price={id=>offerings.get(id)?.price??null}
+              showDish={dishId=>{changeSection();void navigate({search:{dishId,kiosk:kioskView},resetScroll:false})}}
+              showSection={category=>{changeSection();void navigate({search:{category,kiosk:kioskView},resetScroll:false})}}/>}
           </div>
-          <div>
-          <MenuInfo search={term=>{
-            void navigate({search:{kiosk:kioskView},replace:linked,resetScroll:false});
-            setQ(term);setAdded(undefined);resultsTop();
-          }} /></div>
+          <div><MenuInfo/></div>
         </div>
         {checkingDish && <p role="status" className="py-3">Checking dish availability…</p>}
         {linked && !checkingDish && !linkedItem && !data.unavailable && (
@@ -407,7 +419,6 @@ function MenuPage() {
       <OrderSetupGate
         open={gateOpen}
         onClose={() => setGateOpen(false)}
-        onBrowse={browseMenuOnly}
         dismissible
       />
 

@@ -148,8 +148,7 @@ function AdminSettings() {
           <section className="rounded-2xl border border-border bg-card p-5">
             <p className="font-semibold">Uber courier (longer deliveries)</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              When a delivery address is further than our own half-mile area, an Uber courier can
-              collect and deliver it instead. Turn this off to keep deliveries in-house.
+              When enabled, direct delivery uses Uber Direct within the courier radius. Turn this off to keep deliveries in-house.
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="flex items-center gap-2 text-sm">
@@ -181,7 +180,7 @@ function AdminSettings() {
           <section className="rounded-2xl border border-border bg-card p-5">
             <p className="font-semibold">Delivery partners</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Shown to customers who enter a postcode outside our own half-mile delivery area as a fallback ordering option.
+              Use the full HTTPS listing for Café 1 St Albans. Customers outside the direct delivery area can check their address with each partner.
             </p>
             <div className="mt-3 grid gap-3">
               <label className="text-sm">

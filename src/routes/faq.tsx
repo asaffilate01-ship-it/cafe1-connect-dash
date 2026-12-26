@@ -6,32 +6,32 @@ const faqs = [
   {
     question: "Where is Café 1 and what are the opening hours?",
     answer:
-      "Café 1 is inside St Albans Crown Court, AL1 3JU. We serve breakfast, lunch and hot drinks on court sitting days; live opening times are shown at the top of every page.",
+      "Café 1 is inside St Albans Crown Court, AL1 3JU. We serve breakfast, lunch and hot drinks on court sitting days. Check the menu for today’s status.",
   },
   {
     question: "Can I order online for collection or delivery?",
     answer:
-      "Yes. Order from the menu for dine-in, collection or local delivery, and choose ASAP or a timed slot at checkout. Ordering direct means no aggregator mark-up.",
+      "Choose dine in, collection or delivery first. For delivery, check your postcode before choosing dishes. You can change the service and select an available time at checkout.",
   },
   {
     question: "How do I pay?",
     answer:
-      "Card online via SumUp, plus Google Pay and Apple Pay where supported, or card and cash at the counter. Approved court and chambers house accounts can charge to a weekly tab.",
+      "Card online via SumUp, plus Google Pay and Apple Pay where supported, or card and cash at the counter.",
   },
   {
-    question: "I'm on jury service — how does the juror allowance work?",
+    question: "What if my postcode is outside the delivery area?",
     answer:
-      "Verify your HMCTS Juror ID on the jury menu page. Your daily allowance is applied automatically and scheme members receive 10% off non-beverage items. We never store your personal details.",
+      "You can switch to collection or dine in and keep your basket. If you use a delivery partner, check your full address there and place a separate order. Prices and fees can differ.",
   },
   {
     question: "Do you cater for halal, vegetarian and allergy needs?",
     answer:
-      "We serve halal chicken and lamb, with vegetarian and vegan options daily. Please tell us about allergies in the order notes or at the counter and staff will confirm what is safe.",
+      "We serve halal chicken and lamb, with vegetarian and vegan options daily. Please speak to the café before ordering about ingredients, substitutions and cross-contact.",
   },
   {
     question: "How do I use a promo code?",
     answer:
-      "Enter it in the promo code field on the place-order page. One promo applies per order and codes cannot be combined with juror or member discounts.",
+      "Enter it in the promo code field on the place-order page. One promo applies per order and codes cannot be combined with member discounts.",
   },
   {
     question: "Something went wrong with my order — what do I do?",
@@ -43,17 +43,17 @@ const faqs = [
 export const Route = createFileRoute("/faq")({
   head: () => ({
     meta: [
-      { title: "FAQ — Ordering, Payments & Jury Service | Café 1 St Albans" },
+      { title: "FAQ — Ordering, Payments & Delivery | Café 1 St Albans" },
       {
         name: "description",
         content:
-          "Answers about Café 1 St Albans: opening hours, online ordering, delivery, SumUp payments, house accounts, juror allowances, halal and allergy information.",
+          "Answers about Café 1 St Albans: opening hours, online ordering, delivery, SumUp payments, halal and allergy information.",
       },
       { property: "og:title", content: "Café 1 St Albans — Frequently Asked Questions" },
       {
         property: "og:description",
         content:
-          "Opening hours, ordering, delivery, payments, house accounts and the juror allowance scheme explained.",
+          "Opening hours, ordering, delivery, payments and menu options explained.",
       },
       { property: "og:type", content: "article" },
       { property: "og:url", content: "https://cafe1stalbans.co.uk/faq" },
@@ -69,12 +69,13 @@ function FaqPage() {
   return (
     <LegalPage
       title="Frequently asked questions"
-      intro="Everything customers, court staff and jurors ask us most often about ordering from Café 1."
+      intro="Find out how to order, check delivery and get help with your food."
     >
       {faqs.map((faq) => (
-        <Section key={faq.question} heading={faq.question}>
-          <p>{faq.answer}</p>
-        </Section>
+        <details key={faq.question} className="border-b border-border">
+          <summary className="cursor-pointer py-4 font-bold hover:text-primary">{faq.question}</summary>
+          <p className="pb-5 leading-relaxed">{faq.answer}</p>
+        </details>
       ))}
       <Section heading="Still need help?">
         <p>

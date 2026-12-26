@@ -20,6 +20,7 @@ async function sample(page: Page) {
   });
   await page.goto("/menu");
   await page.getByRole("button", { name: /reject non-essential/i }).click();
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   return menu;
 }
 

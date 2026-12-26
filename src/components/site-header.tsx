@@ -1,7 +1,7 @@
 import { useJurySession } from "@/lib/jury-session";
 import { NAP } from "@/lib/nap";
 import { useCafeHome } from "@/hooks/use-cafe-home";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   ShoppingBag,
   ReceiptText,
@@ -57,6 +57,8 @@ function GoogleIcon({ className }: { className?: string }) {
 
 export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}) {
   const home = useCafeHome();
+  const path = useRouterState({select:s=>s.location.pathname});
+  const orderLink=/^\/(january|about|contact|faq|socials|blog|order-direct|breakfast-st-albans|lunch-st-albans|halal-food-st-albans|privacy|cookies|terms|complaints|allergens|accessibility)(\/|$)/.test(path);
   const c = useCart();
   const { user } = useSession();
   const tabSession = useTab();
@@ -96,13 +98,13 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
           >
             Home
           </Link>
-          <Link
+          {!orderLink && <Link
             to={menuUrl} search={{code:undefined,room:undefined}}
             activeProps={{ className: "text-primary" }}
             className="hover:text-primary"
           >
             Menu
-          </Link>
+          </Link>}
           <Link
             to="/order-direct"
             activeProps={{ className: "text-primary" }}
@@ -143,13 +145,15 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
               <span className="max-w-[8rem] truncate">{tabSession.name}</span>
             </Link>
           )}
+          {orderLink && <Link to={menuUrl} search={{code:undefined,room:undefined}}
+            className="inline-flex min-h-11 items-center rounded-full bg-primary px-3 text-sm font-bold text-primary-foreground hover:bg-primary-hover sm:px-5">Menu &amp; order</Link>}
           {menuBasket}
           <Link
             to="/cart"
-            className={`${menuBasket ? "hidden xl:inline-flex" : "inline-flex"} relative h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:border-primary hover:text-primary`}
+            className={`${menuBasket ? "hidden xl:inline-flex" : "inline-flex"} relative h-11 items-center gap-2 rounded-full border border-border bg-card px-4 ${orderLink?"max-sm:px-3":""} text-sm font-semibold hover:border-primary hover:text-primary`}
           >
             <ShoppingBag className="h-4 w-4" />
-            Basket
+            <span className={orderLink?"max-sm:sr-only":""}>Basket</span>
             {count > 0 && (
               <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
                 {count}

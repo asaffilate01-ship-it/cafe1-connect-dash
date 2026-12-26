@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { FoodLinks } from "@/components/food-links";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +12,7 @@ const title = "St Albans Food Guide | Breakfast, Lunch & Café News";
 const description =
   "Local guides to halal breakfast, lunch, coffee and food near St Albans Crown Court, plus practical updates from the Café 1 team.";
 
-async function loadPublishedPosts() {
+async function fetchPublishedPosts() {
   const { data, error } = await supabase
     .from("blog_posts")
     .select("id,slug,title,excerpt,cover_url,author,tags,published_at,created_at,updated_at")
@@ -19,6 +21,8 @@ async function loadPublishedPosts() {
   if (error) throw error;
   return (data ?? []) as Post[];
 }
+
+const loadPublishedPosts = () => fetchPublishedPosts().catch(() => null);
 
 export const Route = createFileRoute("/blog/")({
   loader: loadPublishedPosts,
@@ -52,38 +56,66 @@ type Post = {
 };
 
 function BlogIndex() {
-  const initialPosts = Route.useLoaderData() as Post[];
-  const { data: posts, isLoading } = useQuery<Post[]>({
+  const initialPosts = Route.useLoaderData();
+  const [query, search] = useState("");
+  const {
+    data: posts,
+    isLoading,
+    isError,
+    refetch,
+    isFetching,
+  } = useQuery<Post[]>({
     queryKey: ["blog-posts"],
-    queryFn: loadPublishedPosts,
-    initialData: initialPosts,
+    queryFn: fetchPublishedPosts,
+    initialData: initialPosts ?? undefined,
+    retry: false,
   });
 
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const filtered = (posts ?? []).filter((p) => {
+    const text = [p.title, p.excerpt, ...(p.tags ?? [])].join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl px-4 py-12">
-        <header className="mb-10">
+      <main className="mx-auto max-w-6xl px-4 py-6">
+        <header className="mb-2">
           <p className="text-sm font-semibold uppercase tracking-widest text-primary">
             St Albans food guide
           </p>
-          <h1 className="mt-2 font-display text-4xl font-bold sm:text-5xl">
-            Useful local food guides from Café 1
+          <h1 className="mt-2 font-display text-3xl font-bold sm:text-5xl">
+            From the Café 1 kitchen
           </h1>
-          <p className="mt-3 max-w-3xl text-muted-foreground">
-            Practical guides to breakfast, halal food, lunch, coffee, delivery and eating near St
-            Albans Crown Court—written by the team serving it.
-          </p>
-          <nav aria-label="Popular local guides" className="mt-6 flex flex-wrap gap-2">
+          <FoodLinks />
+          <div className="flex gap-3 items-center">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              aria-label="Search guides"
+              placeholder="Search stories, dishes or topics"
+              className="min-w-0 flex-1 rounded-xl border bg-card px-4 py-3"
+            />
+            {query && (
+              <button
+                className="min-h-11 font-semibold text-primary underline"
+                onClick={() => search("")}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <nav aria-label="Popular local guides" className="mt-2 flex flex-wrap gap-3">
             {[
-              ["/breakfast-st-albans", "Breakfast in St Albans"],
-              ["/halal-food-st-albans", "Halal food in St Albans"],
-              ["/lunch-st-albans", "Lunch in St Albans"],
+              ["/breakfast-st-albans", "Breakfast"],
+              ["/halal-food-st-albans", "Halal food"],
+              ["/lunch-st-albans", "Lunch"],
             ].map(([href, label]) => (
               <a
                 key={href}
                 href={href}
-                className="rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary hover:text-primary"
+                className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 hover:text-primary"
               >
                 {label}
               </a>
@@ -95,7 +127,7 @@ function BlogIndex() {
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
             {Array.from({ length: 6 }, (_, n) => (
               <li key={n} className="overflow-hidden rounded-2xl border border-border bg-card">
-                <Skeleton className="aspect-[16/10] w-full rounded-none" />
+                <Skeleton className="aspect-[16/9] w-full rounded-none" />
                 <div className="space-y-2 p-4">
                   <Skeleton className="h-5 w-4/5" />
                   <Skeleton className="h-4 w-full" />
@@ -105,23 +137,41 @@ function BlogIndex() {
             ))}
           </ul>
         )}
-        <span className="sr-only" role="status" aria-live="polite">
-          {isLoading ? "Loading posts" : ""}
+        <span className="mb-3 block text-sm text-muted-foreground" role="status" aria-live="polite">
+          {isLoading
+            ? "Loading stories…"
+            : posts?.length
+              ? filtered.length
+                ? filtered.length + " " + (filtered.length === 1 ? "story" : "stories")
+                : "No matching stories. Try another topic."
+              : ""}
         </span>
-        {!isLoading && (!posts || posts.length === 0) && (
+        {isError && !posts && (
+          <p role="alert">
+            Stories couldn’t load.{" "}
+            <button
+              className="min-h-11 text-primary underline"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              Try again
+            </button>
+          </p>
+        )}
+        {!isError && !isLoading && (!posts || posts.length === 0) && (
           <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">
             No posts published yet. Check back soon.
           </div>
         )}
 
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {(posts ?? []).map((p) => (
+          {filtered.map((p) => (
             <li
               key={p.id}
-              className="card-3d group overflow-hidden rounded-2xl border border-border bg-card transition-transform hover:-translate-y-0.5"
+              className="group overflow-hidden rounded-2xl border border-border bg-card transition-transform hover:-translate-y-0.5"
             >
               <Link to="/blog/$slug" params={{ slug: p.slug }} className="block">
-                <div className="aspect-[16/10] w-full overflow-hidden bg-muted">
+                <div className="aspect-[16/9] w-full overflow-hidden bg-muted">
                   {p.cover_url ? (
                     <img
                       src={p.cover_url}

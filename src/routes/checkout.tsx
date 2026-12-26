@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { createOrder } from "@/lib/orders.functions";
 import { lookupVoucher } from "@/lib/vouchers.functions";
-import { checkDeliveryPostcode } from "@/lib/delivery.functions";
+import { useDeliveryCheck } from "@/hooks/use-delivery-check";
+import { Alternatives } from "@/components/service-choice";
+import {ukPostcode} from "@/lib/partner-coverage";
 import { supabase } from "@/integrations/supabase/client";
 import { getEmailDiscount, validatePromo } from "@/lib/checkout.functions";
 import { Pairings } from "@/components/menu-banner";
@@ -66,12 +68,12 @@ function Checkout() {
   const { status, settings, hours, holidays } = useStoreStatus();
   const place = useServerFn(createOrder);
   const findVoucher = useServerFn(lookupVoucher);
-  const checkArea = useServerFn(checkDeliveryPostcode);
   const fetchEmailDiscount = useServerFn(getEmailDiscount);
   const checkPromo = useServerFn(validatePromo);
   const ctx = useOrderContext();
   const jurySessionActive = useJurySession();
   const user = jurySessionActive ? null : signedIn;
+  const [preferDelivery,setPreferDelivery]=useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [requestedMode, setMode] = useState<Mode>(ctx?.mode ?? "collection");
   const mode: Mode = jurySessionActive ? "delivery" : tabSession?.judicial ? "dine_in" : requestedMode;
@@ -106,15 +108,7 @@ function Checkout() {
     table_number: "",
   });
   const [busy, setBusy] = useState(false);
-  const [area, setArea] = useState<null | { ok: boolean; message: string }>(
-    ctx?.mode === "delivery" && ctx.postcode && ctx.distance_m != null
-      ? {
-          ok: true,
-          message: `You're in our delivery area (${(ctx.distance_m / 1609.34).toFixed(2)} mi away).`,
-        }
-      : null,
-  );
-  const [areaBusy, setAreaBusy] = useState(false);
+  const { area, setArea, areaBusy, verifyPostcode } = useDeliveryCheck();
 
   // Clear a scheduled slot that no longer matches opening hours / delivery window.
   useEffect(() => {
@@ -132,6 +126,7 @@ function Checkout() {
     if (!ctx) return;
     setJuryRoom(ctx.jury_room ?? "");
     setCourtNumber("");
+    setArea(null);
     setMode(ctx.mode);
     setScheduleMode(ctx.schedule_mode);
     setScheduledFor(ctx.scheduled_for ?? "");
@@ -143,42 +138,19 @@ function Checkout() {
         address_line1: courtRoom?.venue.address_line1 ?? f.address_line1,
         city: courtRoom?.venue.city ?? f.city,
       }));
-      if (ctx.distance_m != null) {
+      if (ctx.distance_m != null && ctx.postcode && !ctx.jury_room) {
         setArea({
-          ok: true,
+          ok: true, postcode:ukPostcode(ctx.postcode),distance_m:ctx.distance_m,
           message: `You're in our delivery area (${(ctx.distance_m / 1609.34).toFixed(2)} mi away).`,
         });
       }
     }
-  }, [ctx]);
+  }, [ctx,setArea]);
 
   useEffect(() => {
     if (!tabSession?.judicial && requiresOrderSetup(ctx, c.items.length))
       setGateOpen(true);
   }, [c.items.length, ctx, tabSession?.judicial]);
-
-  async function verifyPostcode(pc: string) {
-    if (!pc.trim()) {
-      setArea(null);
-      return;
-    }
-    setAreaBusy(true);
-    try {
-      const res = await checkArea({ data: { postcode: pc } });
-      setArea(
-        res.ok
-          ? {
-              ok: true,
-              message: `Great — you're in our delivery area (${((res.distance_m ?? 0) / 1609.34).toFixed(2)} miles away).`,
-            }
-          : { ok: false, message: res.reason },
-      );
-    } catch {
-      setArea(null);
-    } finally {
-      setAreaBusy(false);
-    }
-  }
 
   useEffect(() => {
     if (user?.email && !form.customer_email)
@@ -386,6 +358,17 @@ function Checkout() {
   const [courtNumber,setCourtNumber]=useState("");
   const selectedRoom=approvedJuryRoom(juryRoom.trim() || ctx?.jury_room);
   const internalJury=!!(jurorMenuId||voucher)&&!!selectedRoom;
+  const publicDelivery = mode==="delivery" && !jurorMenuId && !voucher && !(staffApproved && courtLocations.length>0);
+  const needsPostcode = publicDelivery && (areaBusy || !area?.ok || !area.postcode || area.postcode!==ukPostcode(form.postcode));
+  function changeMethod(next: Mode) {
+    if(next===mode)return;
+    if(next==="delivery"){
+      setPreferDelivery(true);
+      setGateOpen(true);
+      return;
+    }
+    orderContext.set({mode:next,schedule_mode:scheduleMode,scheduled_for:scheduleMode==="scheduled"?scheduledFor:undefined});
+  }
   const baseDelivery = settings?.delivery_fee_cents ?? 299;
   const freeThreshold = settings?.free_delivery_threshold_cents ?? null;
   const freeDeliveryByThreshold =
@@ -542,6 +525,9 @@ function Checkout() {
     user && !onTab ? Math.floor(Math.max(0, subtotal - discount) / 100) : 0;
   const minOrder = settings?.min_order_cents ?? 0;
   const belowMin = minOrder > 0 && subtotal < minOrder;
+  useEffect(()=>{
+    if(!status.open && settings?.allow_preorder_when_closed) setScheduleMode("scheduled");
+  },[status.open,settings?.allow_preorder_when_closed,ctx]);
   const storeBlocks =
     !status.open &&
     !(settings?.allow_preorder_when_closed && scheduleMode === "scheduled");
@@ -590,13 +576,17 @@ function Checkout() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!c.items.length || promoBusy || busy) return;
+    if(needsPostcode) {
+      document.getElementById("checkout-postcode")?.focus();
+      return toast.error("Check the delivery postcode first.");
+    }
     if (allowPromo && promoInput.trim() && !promo) {
       document.getElementById("checkout-code")?.focus();
       return toast.info("Apply or remove the promo code before placing your order.");
     }
     if (!ctx && !tabSession?.judicial) {
       setGateOpen(true);
-      toast.error("Choose pickup, delivery or dine-in before continuing.");
+      toast.error("Choose dine in, collection or delivery before continuing.");
       return;
     }
     if (jurorMenuId || voucher) {
@@ -738,12 +728,12 @@ function Checkout() {
                 {tabSession?.judicial
                   ? "Delivery to the Judges’ Room"
                   : describeContext(
-                      ctx ?? {
+                      {
                         mode,
                         schedule_mode: scheduleMode,
                         scheduled_for: scheduledFor,
                         postcode: form.postcode,
-                      },
+                      },status.open,
                     )}
               </p>
             </div>
@@ -759,7 +749,8 @@ function Checkout() {
           </div>
           <OrderSetupGate
             open={gateOpen && !tabSession?.judicial}
-            onClose={() => setGateOpen(false)}
+            startDelivery={preferDelivery}
+            onClose={() => {setGateOpen(false);setPreferDelivery(false)}}
             dismissible={!!ctx}
             juryOnly={!!jurySessionActive}
           />
@@ -849,19 +840,20 @@ function Checkout() {
             <div className="rounded-2xl border border-border bg-card p-5">
               <p className="font-semibold">How would you like your order?</p>
               <div className="mt-3 grid grid-cols-3 gap-2">
-                {(["collection", "delivery", "dine_in"] as const).map((m) => (
+                {(["dine_in", "collection", "delivery"] as const).map((m) => (
                   <button
                     type="button"
                     key={m}
-                    onClick={() => setMode(m)}
-                    className={`h-11 rounded-xl border text-sm font-semibold capitalize transition ${
+                    aria-pressed={mode===m}
+                    onClick={() => changeMethod(m)}
+                    className={`h-11 rounded-xl border text-xs sm:text-sm font-semibold transition ${
                       mode === m
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-background hover:border-primary"
                     }`}
                   >
                     {m === "collection"
-                      ? "Pickup"
+                      ? "Collection"
                       : m === "dine_in"
                         ? "Dine in"
                         : "Delivery"}
@@ -877,8 +869,10 @@ function Checkout() {
                 <button
                   type="button"
                   key={s}
+                  disabled={s==="asap" && !status.open}
+                  aria-pressed={scheduleMode===s}
                   onClick={() => setScheduleMode(s)}
-                  className={`h-11 rounded-xl border text-sm font-semibold transition ${
+                  className={`h-11 rounded-xl border text-sm font-semibold transition disabled:opacity-50 ${
                     scheduleMode === s
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-background hover:border-primary"
@@ -1081,13 +1075,13 @@ function Checkout() {
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <input
                       required
-                      placeholder="Postcode"
+                      id="checkout-postcode" aria-label="Postcode" maxLength={16} placeholder="Postcode"
                       value={form.postcode}
                       onChange={(e) => {
                         setForm({ ...form, postcode: e.target.value });
                         setArea(null);
                       }}
-                      onBlur={(e) => void verifyPostcode(e.target.value)}
+                      onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();if(!areaBusy)void verifyPostcode(e.currentTarget.value)}}}
                       className="h-11 rounded-xl border border-border bg-background px-4"
                     />
                     <input
@@ -1139,25 +1133,15 @@ function Checkout() {
                   </label>
                 </>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">
-                We deliver up to ½ mile from{" "}
-                {settings?.delivery_origin_postcode ?? "AL1 3JU"}, between{" "}
-                {(settings?.delivery_open_time ?? "09:00").slice(0, 5)}–
-                {(settings?.delivery_close_time ?? "16:00").slice(0, 5)}.
-                Typical delivery time {settings?.delivery_minutes ?? 45} min.
-              </p>
-              {areaBusy && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Checking your postcode…
-                </p>
-              )}
-              {area && (
-                <p
-                  className={`mt-2 rounded-xl px-3 py-2 text-xs font-medium ${area.ok ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}
-                >
-                  {area.message}
-                </p>
-              )}
+              {publicDelivery && <div className="mt-3 text-sm">
+                <p>Delivery hours {(settings?.delivery_open_time??"09:00").slice(0,5)}–{(settings?.delivery_close_time??"16:00").slice(0,5)}.</p>
+                {areaBusy ? <p role="status">Checking your postcode…</p> : <>
+                  {area?.ok ? <p role="status" className="py-2 font-semibold">{area.message}</p> : <>
+                    <button type="button" className="min-h-11 font-bold text-primary underline" disabled={areaBusy} onClick={()=>void verifyPostcode(form.postcode)}>Check postcode</button>
+                    {area && <Alternatives area={area} choose={changeMethod}/>}
+                  </>}
+                </>}
+              </div>}
             </div>
           )}
         </form>
@@ -1537,7 +1521,7 @@ function Checkout() {
               busy || promoBusy ||
               belowMin ||
               storeBlocks ||
-              (mode === "delivery" && !jurorMenuId && area?.ok === false)
+              needsPostcode
             }
             className="mt-4 min-h-12 w-full rounded-lg bg-primary p-2 font-semibold text-primary-foreground transition hover:bg-primary-hover disabled:opacity-60"
           >
@@ -1545,8 +1529,8 @@ function Checkout() {
               ? "Placing…"
               : storeBlocks
                 ? "Closed — try later"
-                : mode === "delivery" && !jurorMenuId && area?.ok === false
-                  ? "Outside delivery area"
+                : needsPostcode
+                  ? "Check delivery postcode"
                   : belowMin
                     ? `Add £${((minOrder - subtotal) / 100).toFixed(2)} more`
                     : onTab

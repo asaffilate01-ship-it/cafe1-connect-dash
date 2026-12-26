@@ -37,7 +37,7 @@ export const config: LocalSearchPageConfig = {
       ],
       bullets: [
         "Order online for collection before leaving the office",
-        "Dine in or take away from 8:30am to 4:30pm",
+        "Dine in or take away from 9am to 4pm",
         "Eligible delivery addresses can order until 4pm",
         "All food served at Café 1 is halal",
       ],
@@ -45,15 +45,15 @@ export const config: LocalSearchPageConfig = {
     {
       heading: "Lunch near St Albans Crown Court",
       paragraphs: [
-        "The café is inside St Albans Crown Court on Bricket Road, postcode AL1 3JU. It serves jurors, court users and staff, but it is also open to local workers, residents and other members of the public.",
+        "The café is inside St Albans Crown Court on Bricket Road, postcode AL1 3JU. It serves court users and staff, but it is also open to local workers, residents and other members of the public.",
         "If you are visiting the court, the café gives you a food option without leaving the building. If you are coming from outside, check the contact page for directions and allow for the courthouse’s normal visitor and security procedures.",
       ],
     },
     {
       heading: "Local lunch delivery in St Albans",
       paragraphs: [
-        "Café 1 offers its own local delivery within half a mile of the café. Enter your address on the website to confirm that it is inside the delivery area and to see the current order conditions before payment.",
-        "Delivery runs from 9am to 4pm, Monday to Friday, excluding public holidays. Collection and takeaway remain available during the café’s wider 8:30am to 4:30pm opening hours.",
+        "Choose Delivery and enter your postcode first. If you are outside our area, you can switch to collection or dine in.",
+        "Choose an available time at checkout. Delivery slots depend on the service window and the date.",
       ],
     },
   ],
@@ -61,7 +61,7 @@ export const config: LocalSearchPageConfig = {
     {
       question: "Where can I get lunch near St Albans Crown Court?",
       answer:
-        "Café 1 is located inside St Albans Crown Court at AL1 3JU and is open to the public. It serves breakfast, lunch, snacks and drinks from 8:30am to 4:30pm on open weekdays.",
+        "Café 1 is located inside St Albans Crown Court at AL1 3JU and is open to the public. It serves breakfast, lunch, snacks and drinks from 9am to 4pm on open weekdays.",
     },
     {
       question: "What lunch food does Café 1 serve?",
@@ -76,7 +76,7 @@ export const config: LocalSearchPageConfig = {
     {
       question: "Does Café 1 deliver lunch to nearby offices?",
       answer:
-        "Yes, when the delivery address is within the half-mile service area. Delivery is available from 9am to 4pm on open weekdays, subject to the current checkout conditions.",
+        "Check your postcode before choosing dishes. Available delivery times and charges are shown before payment.",
     },
   ],
 };

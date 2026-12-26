@@ -1,3 +1,4 @@
+import { ST_ALBANS_SITE } from "./public-dish";
 import { serviceWindow } from "./st-albans";
 import { allChecked } from "./line-checks";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
@@ -160,7 +161,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     .select(
       "id,name,price_cents,active,category_id,loyalty_drink,is_beverage,juror_menu",
     )
-    .eq("site_id", "cafe1000-0000-4000-8000-000000000001")
+    .eq("site_id", ST_ALBANS_SITE)
     .in("id", ids);
   if (menuErr) throw new Error(menuErr.message);
   const menuRows = (menu ?? []) as OrderMenuRow[];
@@ -254,11 +255,12 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
 
   // Load business settings + hours for pricing + open/closed enforcement.
   const [{ data: settings }, { data: hoursRows }] = await Promise.all([
-    supabase.from("business_settings").select("*").limit(1).maybeSingle(),
+    supabase.from("business_settings").select("*").eq("site_id",ST_ALBANS_SITE).maybeSingle(),
     supabase.from("business_hours").select("*").order("day_of_week"),
   ]);
 
-  if (settings && !settings.accepting_orders) {
+  if (!settings) throw new Error("Café 1 settings unavailable. Please try again later.");
+  if (!settings.accepting_orders) {
     throw new Error(
       settings.closed_message || "Sorry, we're not accepting orders right now.",
     );

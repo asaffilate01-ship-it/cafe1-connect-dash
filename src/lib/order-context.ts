@@ -25,7 +25,11 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as OrderContext & { updated_at?: number };
-      if (parsed.jury_room || (typeof parsed.updated_at === "number" && Date.now() - parsed.updated_at > TTL_MS)) {
+      if (
+        !["collection", "dine_in", "delivery"].includes(parsed.mode) ||
+        parsed.jury_room ||
+        (typeof parsed.updated_at === "number" && Date.now() - parsed.updated_at > TTL_MS)
+      ) {
         localStorage.removeItem(KEY);
       } else {
         state = parsed;
@@ -37,8 +41,13 @@ function load() {
 }
 function persist() {
   if (typeof window === "undefined") return;
-  if (state && !state.jury_room) localStorage.setItem(KEY, JSON.stringify({ ...state, updated_at: Date.now() }));
-  else localStorage.removeItem(KEY);
+  try {
+    if (state && !state.jury_room)
+      localStorage.setItem(KEY, JSON.stringify({ ...state, updated_at: Date.now() }));
+    else localStorage.removeItem(KEY);
+  } catch {
+    /* Keep this page usable when device storage is disabled. */
+  }
   listeners.forEach((l) => l());
 }
 load();
@@ -67,10 +76,10 @@ export function useOrderContext() {
   );
 }
 
-export function describeContext(ctx: OrderContext | null): string {
+export function describeContext(ctx: OrderContext | null, open = true): string {
   if (!ctx) return "Set up order";
   const modeLabel =
-    ctx.mode === "collection" ? "Pickup" : ctx.mode === "dine_in" ? "Dine in" : "Delivery";
+    ctx.mode === "collection" ? "Collection" : ctx.mode === "dine_in" ? "Dine in" : "Delivery";
   const when =
     ctx.schedule_mode === "asap"
       ? "ASAP"
@@ -78,5 +87,5 @@ export function describeContext(ctx: OrderContext | null): string {
         ? new Date(ctx.scheduled_for).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         : "Later";
   const post = ctx.mode === "delivery" && ctx.postcode ? ` · ${ctx.postcode.toUpperCase()}` : "";
-  return `${modeLabel} · ${when}${post}`;
+  return modeLabel + (open || ctx.schedule_mode === "scheduled" ? " · " + when : "") + post;
 }

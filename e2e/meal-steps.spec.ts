@@ -69,6 +69,7 @@ for (const category of ["Pasta", "Noodles", "Curry"]) {
       });
       await page.goto("/menu?category=" + category.toLowerCase());
       await page.getByRole("button", { name: /reject non-essential/i }).click();
+      await page.getByRole("button", { name: "Collection", exact: true }).click();
       await page
         .getByRole("button", { name: /Customise Build your own/ })
         .click();
@@ -171,6 +172,7 @@ test("category menu upgrades use one exact combination and reset the drink when 
   });
   await page.goto("/menu");
   await page.getByRole("button", { name: /reject non-essential/i }).click();
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /Customise Cheese/ }),
   ).toBeVisible();

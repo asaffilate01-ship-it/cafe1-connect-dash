@@ -39,8 +39,8 @@ export function Home() {
               <em>One Café 1.</em>
             </h1>
             <p>
-              All-day breakfasts, hot lunches and coffee inside St Albans Crown
-              Court. Everyone’s welcome.
+              Breakfast all day, lunch and coffee at St Albans Crown Court.
+              Dine in, collect or check your delivery postcode.
             </p>
             <div className="front-actions">
               <Link

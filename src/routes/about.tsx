@@ -50,7 +50,7 @@ const customerGroups = [
   {
     Icon: Landmark,
     title: "Court community",
-    text: "Breakfast, lunch and refreshments for jurors, visitors, legal professionals and court staff.",
+    text: "Breakfast, lunch and refreshments for visitors, legal professionals and court staff.",
   },
   {
     Icon: Users,
@@ -60,7 +60,7 @@ const customerGroups = [
   {
     Icon: Truck,
     title: "Made for your day",
-    text: "Dine in, take away, collect an online order or choose local delivery within half a mile.",
+    text: "Dine in, take away, collect an online order or choose delivery to eligible postcodes.",
   },
 ];
 
@@ -185,7 +185,7 @@ function About() {
                   In café and online
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  Dine-in, takeaway, pickup and tightly local delivery, backed
+                  Dine-in, takeaway, collection and local delivery, backed
                   by our own ordering and loyalty experience.
                 </p>
               </li>
@@ -248,12 +248,12 @@ function About() {
                 {
                   Icon: Clock3,
                   title: "Mon–Fri",
-                  text: "Dine-in, pickup and takeaway · 9am–4pm",
+                  text: "Dine-in, collection and takeaway · 9am–4pm",
                 },
                 {
                   Icon: Truck,
                   title: "Local delivery",
-                  text: "09:00–16:00 · within half a mile of AL1 3JU",
+                  text: "09:00–16:00 · check your postcode",
                 },
                 {
                   Icon: ShieldCheck,

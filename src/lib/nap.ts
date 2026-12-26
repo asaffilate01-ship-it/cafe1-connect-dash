@@ -35,7 +35,7 @@ export function localBusinessJsonLd(image: string) {
     email: NAP.email,
     telephone: NAP.telephone,
     description:
-      "Café 1 is a halal café at St Albans Crown Court serving coffee, all-day breakfasts, British classics and Desi favourites, with local delivery within half a mile.",
+      "Café 1 is a halal café at St Albans Crown Court serving coffee, all-day breakfasts, British classics and Desi favourites, with local delivery to eligible postcodes.",
     servesCuisine: [...NAP.cuisines],
     priceRange: NAP.priceRange,
     currenciesAccepted: "GBP",

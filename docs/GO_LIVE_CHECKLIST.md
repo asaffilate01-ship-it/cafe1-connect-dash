@@ -58,9 +58,9 @@ Do not enable live ordering or live SumUp charging until every mandatory box is 
 
 - [ ] Verify menu names, prices, the confirmed non-VAT-registered accounting treatment, allergens, dietary labels and availability.
 - [ ] Test a vegetarian item with both vegetarian and non-vegetarian modifiers on the customer menu and till; confirm the Veg labels and non-veg warning are correct through basket and checkout.
-- [ ] Verify Mon–Fri 08:00–17:00 dine-in/pickup/takeaway, 08:30–16:30 delivery, weekend/bank-holiday closure, the 805-metre radius and AL1 3JU map origin.
+- [ ] Verify the public opening times, delivery window, weekend/bank-holiday closure, active delivery radius and AL1 3JU map origin against settings and published terms.
 - [ ] Test delivery, collection, dine-in and jury-room orders from phone and desktop.
-- [ ] On `/menu`, choose **Just browsing**, confirm no order mode is silently created, then add an item and prove checkout requires pickup, delivery or dine-in before submission.
+- [ ] On `/menu`, verify no default service is created, check inside and outside postcodes, switch to collection or dine in and confirm the basket survives. Verify partner coverage independently before enabling any feed.
 - [ ] Test barcode search, held/recovered baskets and every KDS station.
 - [ ] Enter opening stock, build recipes, post waste and complete a controlled stocktake.
 - [ ] Clock staff in/out and generate/sign off a daily control summary.
