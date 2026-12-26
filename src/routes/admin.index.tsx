@@ -1,3 +1,4 @@
+import { orderMatches } from "@/lib/order-finder";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AdminNav } from "@/components/admin-nav";
 import { RequireRole } from "@/components/require-role";
@@ -115,6 +116,7 @@ function Admin() {
   const canLoadOrders = has("admin");
   const canLoadDrivers = canLoadOrders || has("staff");
   const navigate = useNavigate();
+  const [orderQuery,setOrderQuery] = useState("");
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [feed, setFeed] = useState<"all" | "outstanding">("all");
@@ -280,7 +282,9 @@ function Admin() {
 
   const incoming = orders.filter((o) => o.status === "paid");
   const outstanding = orders.filter(isOutstandingOrder);
-  const visibleOrders = feed === "outstanding" ? outstanding : orders;
+  const visibleOrders = (feed === "outstanding" ? outstanding : orders).filter(o=>
+    orderMatches(o.order_number,orderQuery,[o.customer_name,o.accounts?.name,o.type,o.status,
+      ...(o.order_items??[]).map(i=>i.name)]));
   const courierExceptions = orders.filter(
     (order) =>
       order.courier_provider === "uber_direct" &&
@@ -444,7 +448,7 @@ function Admin() {
           ).map(([key, label]) => (
             <Button
               key={key}
-              onClick={() => setFeed(key)}
+              onClick={() => {setFeed(key);setOrderQuery("")}}
               variant={feed === key ? "default" : "outline"}
               aria-pressed={feed === key}
             >
@@ -459,6 +463,12 @@ function Admin() {
           </Link>
         </div>
 
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input type="search" placeholder="Order #, customer, account or dish" aria-label="Search displayed orders"
+            value={orderQuery} onChange={e=>setOrderQuery(e.target.value)}
+            className="h-11 min-w-0 flex-1 rounded-xl border bg-card px-3 text-base sm:max-w-sm"/>
+          {orderQuery && <Button variant="outline" onClick={()=>setOrderQuery("")}>Clear ({visibleOrders.length} found)</Button>}
+        </div>
         {ordersError && <p role="alert" className="mt-3 text-sm text-destructive">{ordersError}</p>}
         <div className="mt-3 overflow-x-auto rounded-lg border border-border bg-card" tabIndex={0} aria-label="Orders table">
           <table className="w-full min-w-[960px] text-sm">
@@ -627,7 +637,7 @@ function Admin() {
               {!visibleOrders.length && (
                 <tr>
                   <td colSpan={8} className="p-6 text-center text-muted-foreground">
-                    {ordersLoading ? "Loading orders…" : ordersError ? "Orders unavailable." : feed === "outstanding" ? "No outstanding unpaid orders." : "No orders yet."}
+                    {ordersLoading ? "Loading orders…" : ordersError ? "Orders unavailable." : orderQuery ? "No matching orders in this view." : feed === "outstanding" ? "No outstanding unpaid orders." : "No orders yet."}
                   </td>
                 </tr>
               )}

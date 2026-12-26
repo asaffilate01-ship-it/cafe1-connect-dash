@@ -173,11 +173,11 @@
   }
   .front-hero {
     grid-template-columns: 1fr;
-    gap: 24px;
-    padding-block: 32px;
+    gap: 16px;
+    padding-block: 20px;
   }
   .front-photo img {
-    aspect-ratio: 1.95;
+    aspect-ratio: 2.35;
     border-radius: 49% 49% 10px 10px/70% 70% 10px 10px;
   }
   .front-photo > div {
@@ -185,7 +185,7 @@
     left: 1%;
   }
   .front-intro h1 {
-    font-size: clamp(43px, 12.7vw, 78px);
+    font-size: clamp(39px, 11vw, 72px);
   }
   .front-board nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -207,7 +207,17 @@
     padding-inline: 16px;
   }
 }
-@media (max-width: 360px) {
+#cafe-ranges {scroll-margin-top: 5.5rem}
+@media (max-width: 560px) {
+  .front-board nav a {
+    flex-direction:row;
+    min-height:68px;
+    gap:6px;
+    text-align:left;
+    padding:6px;
+    justify-content:flex-start;
+  }
+  .front-board nav .cafe-print {width:38px;flex-shrink:0}
   .front-board nav {
     grid-template-columns: 1fr 1fr;
   }

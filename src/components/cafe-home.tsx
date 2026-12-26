@@ -50,7 +50,7 @@ export function Home() {
               >
                 Order now <ArrowRight size={19} />
               </Link>
-              <a href="#visit">Plan a visit</a>
+              {destination==="/menu" ? <Link to="/menu" search={{offers:true}}>View offers</Link> : <a href="#visit">Plan a visit</a>}
             </div>
             <StoreStatus />
           </div>

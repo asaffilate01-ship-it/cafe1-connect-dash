@@ -17,7 +17,7 @@ import { REWARD_TIERS } from "@/lib/loyalty-tiers";
 export function MenuBanner({title,children,section}:{title:string;children:React.ReactNode;section?:Section}) {
   return <section className="c1-cover">
     <div>
-      <p className="c1-kicker">Café 1 · St Albans</p>
+
       <h1>{title}</h1>
       {children}
     </div>

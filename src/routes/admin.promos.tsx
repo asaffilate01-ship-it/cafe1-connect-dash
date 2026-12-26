@@ -29,6 +29,7 @@ type Row = {
   max_uses: number | null;
   uses: number;
   active: boolean;
+  listed_on_menu?: boolean;
   applies_to: "all" | "delivery" | "collection" | "dine_in";
   expires_at: string | null;
   starts_at: string | null;
@@ -38,13 +39,14 @@ type Row = {
 function AdminPromos() {
   const qc = useQueryClient();
 
-  const { data: rows } = useQuery({
+  const { data: rows, isError } = useQuery({
     queryKey: ["admin-promos"],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("promo_codes")
         .select("*")
         .order("created_at", { ascending: false });
+      if (error) throw error;
       return (data ?? []) as Row[];
     },
   });
@@ -79,6 +81,14 @@ function AdminPromos() {
       return toast.error("Percentage must be between 1 and 100");
     if (form.discount_type !== "free_delivery" && value <= 0)
       return toast.error("Enter a discount amount");
+    if (code.length > 40) return toast.error("Codes can contain up to 40 characters");
+    if (form.starts_at && form.expires_at && form.expires_at <= form.starts_at)
+      return toast.error("Set the expiry after the start time");
+    if (form.discount_type === "free_delivery" && !["all","delivery"].includes(form.applies_to))
+      return toast.error("Free delivery requires delivery orders");
+    if (form.max_uses && (!Number.isSafeInteger(Number(form.max_uses)) || Number(form.max_uses) < 1))
+      return toast.error("Enter a whole number of uses");
+    if (Number(form.min_subtotal) < 0) return toast.error("Minimum spend cannot be negative");
     setBusy(true);
     const { error } = await supabase.from("promo_codes").insert({
       code,
@@ -98,18 +108,24 @@ function AdminPromos() {
       return toast.error(
         error.message.includes("duplicate") ? "That code already exists" : error.message,
       );
-    toast.success("Promo code created");
+    toast.success("Code created privately. Choose Show on menu to advertise it.");
     setForm({ ...form, code: "", description: "" });
     qc.invalidateQueries({ queryKey: ["admin-promos"] });
   }
 
-  async function toggle(id: string, active: boolean) {
-    await supabase.from("promo_codes").update({ active }).eq("id", id);
+  async function toggle(id: string, patch: { active: boolean } | { listed_on_menu: boolean }) {
+    if ("listed_on_menu" in patch && patch.listed_on_menu &&
+        !(await askConfirm("Show this code and its terms to everyone on the public menu when active?"))) return;
+    const { error } = await supabase.from("promo_codes").update(patch).eq("id", id).select("id").single();
+    if (error) return toast.error("Code unchanged. Check your permissions and the offers migration.");
+    qc.invalidateQueries({ queryKey: ["cafe-menu-offers"] });
     qc.invalidateQueries({ queryKey: ["admin-promos"] });
   }
   async function remove(id: string) {
     if (!(await askConfirm("Delete this code?"))) return;
-    await supabase.from("promo_codes").delete().eq("id", id);
+    const {error} = await supabase.from("promo_codes").delete().eq("id", id).select("id").single();
+    if (error) return toast.error("Could not remove code. Refresh and try again.");
+    qc.invalidateQueries({ queryKey: ["cafe-menu-offers"] });
     qc.invalidateQueries({ queryKey: ["admin-promos"] });
   }
 
@@ -246,13 +262,15 @@ function AdminPromos() {
         </form>
 
         <h2 className="mt-10 font-display text-xl font-bold">All codes</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Active codes work at checkout. Only listed codes appear in Offers during the promotion period.</p>
+        {isError && <p role="alert">Could not load promo codes.</p>}
         <ul className="mt-3 space-y-2">
           {(rows ?? []).map((r) => (
             <li
               key={r.id}
-              className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4"
+              className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4"
             >
-              <span className="rounded-lg border border-dashed border-primary bg-primary-soft px-3 py-1 font-mono text-sm font-bold text-primary">
+              <span className="max-w-full break-all rounded-lg border border-dashed border-primary bg-primary-soft px-3 py-1 font-mono text-sm font-bold text-primary">
                 {r.code}
               </span>
               <div className="min-w-0 flex-1">
@@ -269,11 +287,16 @@ function AdminPromos() {
                   {r.expires_at && ` · expires ${new Date(r.expires_at).toLocaleDateString()}`}
                 </p>
               </div>
-              <label className="flex items-center gap-1 text-xs">
+              {typeof r.listed_on_menu === "boolean" && <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" aria-label={"Show "+r.code+" on menu"} checked={r.listed_on_menu}
+                  onChange={e=>void toggle(r.id,{listed_on_menu:e.target.checked})} />
+                Show on menu
+              </label>}
+              <label className="flex min-h-11 items-center gap-1 text-sm">
                 <input
                   type="checkbox"
                   checked={r.active}
-                  onChange={(e) => toggle(r.id, e.target.checked)}
+                  onChange={(e) => toggle(r.id, { active: e.target.checked })}
                 />{" "}
                 Active
               </label>

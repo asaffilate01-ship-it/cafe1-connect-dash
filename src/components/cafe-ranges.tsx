@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
@@ -11,6 +12,7 @@ export function CafeRanges() {
     queryFn: loadPublicMenu,
     staleTime: 60000,
   });
+  const [expanded,setExpanded] = useState(false);
   const categories = availableSections(data?.items ?? []);
   return (
     <section className="front-width front-board" aria-labelledby="cafe-ranges">
@@ -22,8 +24,8 @@ export function CafeRanges() {
       </div>
       {isLoading && <p role="status">Checking the menu…</p>}
       {categories.length > 0 && (
-        <nav aria-label="Choose a category">
-          {categories.map((category) => (
+        <nav id="front-categories" aria-label="Choose a category">
+          {(expanded ? categories : categories.slice(0,6)).map((category) => (
             <Link key={category} to="/menu" search={{ category }}>
               <CafePrint section={category} />
               <span>{sections[category]}</span>
@@ -31,6 +33,11 @@ export function CafeRanges() {
           ))}
         </nav>
       )}
+      {categories.length>6 && <button className="mt-3 min-h-11 w-full rounded-xl border border-current font-semibold"
+        aria-expanded={expanded} aria-controls="front-categories" onClick={()=>{
+          if(expanded) document.getElementById("cafe-ranges")?.scrollIntoView();
+          setExpanded(!expanded);
+        }}>{expanded?"Show fewer categories":"Browse all "+categories.length+" categories"}</button>}
       {!isLoading && !categories.length && (
         <p>Call the café to check today’s selection.</p>
       )}

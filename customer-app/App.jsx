@@ -7,6 +7,8 @@ import {
   View,
   Text,
   FlatList,
+  Modal,
+  Keyboard,
   TextInput,
   Pressable,
   Linking,
@@ -33,9 +35,7 @@ function Action({ label, path, primary = false }) {
         flexGrow: primary ? 2 : 1,
       }}
     >
-      <Text style={{ fontWeight: "700", color: primary ? "white" : "#513629" }}>
-        {label}
-      </Text>
+      <Text style={{ fontWeight: "700", color: primary ? "white" : "#513629" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -56,6 +56,8 @@ function App() {
       : width / Math.max(1, fontScale || 1) >= 700
         ? 2
         : 1;
+  const [showCategories, setShowCategories] = useState(false);
+  const [sectionSearch, setSectionSearch] = useState("");
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState(""),
     [items, setItems] = useState([]),
@@ -73,9 +75,7 @@ function App() {
         if (!Array.isArray(data.items)) throw Error();
         if (mounted) {
           setItems(data.items);
-          setState(
-            data.items.length ? "" : "The menu is currently unavailable.",
-          );
+          setState(data.items.length ? "" : "The menu is currently unavailable.");
         }
       })
       .catch(() => {
@@ -92,16 +92,21 @@ function App() {
     };
   }, [retry]);
   const categories = [...new Set(items.map((i) => i.category).filter(Boolean))];
+  const sections = ["", ...categories].filter((name) =>
+    normalise(name || "All dishes").includes(normalise(sectionSearch)),
+  );
+  function selectSection(name) {
+    Keyboard.dismiss();
+    setCategory(name);
+    setQuery("");
+    setShowCategories(false);
+  }
   const words = normalise(query).split(" ");
   const matches = items.filter((item) => {
-    const text = normalise(
-      [item.name, item.category, item.description].join(" "),
-    );
+    const text = normalise([item.name, item.category, item.description].join(" "));
     return words.every((word) => text.includes(word));
   });
-  const filtered = category
-    ? matches.filter((item) => item.category === category)
-    : matches;
+  const filtered = category ? matches.filter((item) => item.category === category) : matches;
   const searchAll = category && matches.length > 0 && filtered.length === 0;
   function resetSearch() {
     if (!searchAll) setQuery("");
@@ -114,10 +119,7 @@ function App() {
         flex: 1,
         backgroundColor: "#faf6ed",
         paddingHorizontal: 14,
-        paddingTop:
-          Platform.OS === "ios"
-            ? 64
-            : Math.max(34, StatusBar.currentHeight || 0),
+        paddingTop: Platform.OS === "ios" ? 64 : Math.max(34, StatusBar.currentHeight || 0),
       }}
     >
       <StatusBar barStyle="dark-content" />
@@ -127,7 +129,7 @@ function App() {
             flexDirection: "row",
             alignItems: "center",
             gap: 12,
-            marginBottom: 12,
+            marginBottom: 6,
           }}
         >
           <Image
@@ -148,6 +150,7 @@ function App() {
           >
             {category || "Café 1 menu"}
           </Text>
+          <Action label="Offers" path="/menu?offers=true" />
         </View>
       )}
       <View
@@ -190,11 +193,119 @@ function App() {
           </Pressable>
         )}
       </View>
-      <View>
+      <Modal
+        visible={showCategories}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowCategories(false)}
+      >
+        <View
+          style={{ flex: 1, backgroundColor: "rgba(0,25,21,0.52)", justifyContent: "flex-end" }}
+        >
+          <View
+            accessibilityViewIsModal
+            style={{
+              backgroundColor: "#faf6ed",
+              maxHeight: "90%",
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 16,
+              paddingBottom: 32,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Text
+                accessibilityRole="header"
+                style={{ fontSize: 22, fontWeight: "800", color: "#10372f" }}
+              >
+                Categories
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowCategories(false)}
+                style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 8 }}
+              >
+                <Text style={{ fontWeight: "700", color: "#9d2018" }}>Close</Text>
+              </Pressable>
+            </View>
+            <TextInput
+              accessibilityLabel="Find a category"
+              value={sectionSearch}
+              onChangeText={setSectionSearch}
+              placeholder="Find a category"
+              placeholderTextColor="#645950"
+              style={{
+                minHeight: 48,
+                paddingHorizontal: 10,
+                borderRadius: 12,
+                backgroundColor: "white",
+                fontSize: 16,
+                color: "#302019",
+              }}
+            />
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+            >
+              {!sections.length && <Text>No categories found</Text>}
+              {sections.map((name) => (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: name === category }}
+                  onPress={() => selectSection(name)}
+                  style={{
+                    width: width > 660 ? "32%" : "48%",
+                    padding: 9,
+                    minHeight: 48,
+                    justifyContent: "center",
+                    backgroundColor: name === category ? "#10372f" : "white",
+                    borderRadius: 12,
+                  }}
+                >
+                  <Text
+                    style={{ fontWeight: "700", color: name === category ? "white" : "#10372f" }}
+                  >
+                    {name || "All dishes"}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showCategories }}
+          onPress={() => {
+            Keyboard.dismiss();
+            setSectionSearch("");
+            setShowCategories(true);
+          }}
+          style={{
+            backgroundColor: "#10372f",
+            paddingHorizontal: 10,
+            borderRadius: 12,
+            minHeight: 46,
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ color: "white", fontWeight: "700" }}>Categories</Text>
+        </Pressable>
+        {compact && <Action label="Offers" path="/menu?offers=true" />}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingVertical: 10 }}
+          contentContainerStyle={{ gap: 6, paddingVertical: 6 }}
         >
           {["", ...categories].map((key) => (
             <Pressable
@@ -238,29 +349,17 @@ function App() {
         columnWrapperStyle={columns > 1 ? { gap: 12 } : undefined}
         ListHeaderComponent={
           filtered.length && !compact ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={{ marginBottom: 10, color: "#645950" }}
-            >
-              {filtered.length} {filtered.length === 1 ? "dish" : "dishes"} ·
-              Café 1 St Albans
+            <Text accessibilityLiveRegion="polite" style={{ marginBottom: 10, color: "#645950" }}>
+              {filtered.length} {filtered.length === 1 ? "dish" : "dishes"} · Café 1 St Albans
             </Text>
           ) : null
         }
         ListEmptyComponent={
           <View style={{ padding: 20, gap: 12 }}>
             <Text>{state || "No matching dishes"}</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={resetSearch}
-              style={{ minHeight: 44 }}
-            >
+            <Pressable accessibilityRole="button" onPress={resetSearch} style={{ minHeight: 44 }}>
               <Text style={{ color: "#9d2018", fontWeight: "700" }}>
-                {state
-                  ? "Try again"
-                  : searchAll
-                    ? "Search all categories"
-                    : "Show all dishes"}
+                {state ? "Try again" : searchAll ? "Search all categories" : "Show all dishes"}
               </Text>
             </Pressable>
           </View>
@@ -281,17 +380,10 @@ function App() {
               borderColor: "#e8dfd4",
             })}
           >
-            <Text style={{ color: "#745143", fontSize: 13 }}>
-              {item.category}
-            </Text>
-            <Text style={{ fontWeight: "700", fontSize: 19, color: "#302019" }}>
-              {item.name}
-            </Text>
+            <Text style={{ color: "#745143", fontSize: 13 }}>{item.category}</Text>
+            <Text style={{ fontWeight: "700", fontSize: 19, color: "#302019" }}>{item.name}</Text>
             {!!item.description && (
-              <Text
-                numberOfLines={2}
-                style={{ color: "#645950", lineHeight: 20 }}
-              >
+              <Text numberOfLines={2} style={{ color: "#645950", lineHeight: 20 }}>
                 {item.description}
               </Text>
             )}
@@ -307,16 +399,13 @@ function App() {
               <Text style={{ color: "#302019", fontWeight: "700" }}>
                 From £{(item.price / 100).toFixed(2)}
               </Text>
-              <Text style={{ color: "#9d2018", fontWeight: "700" }}>
-                Customise ↗
-              </Text>
+              <Text style={{ color: "#9d2018", fontWeight: "700" }}>Customise ↗</Text>
             </View>
           </Pressable>
         )}
         ListFooterComponent={
           <Text style={{ color: "#58493f", marginVertical: 12 }}>
-            For allergy advice call 01727
-            753228 before ordering.
+            For allergy advice call 01727 753228 before ordering.
           </Text>
         }
       />

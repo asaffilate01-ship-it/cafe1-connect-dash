@@ -212,6 +212,19 @@ for (const viewport of [
   });
 }
 
+test("till category finder stays available on tablets", async ({page})=>{
+  await page.setViewportSize({width:1024,height:768});
+  await openTill(page);
+  await page.getByRole("button",{name:"Open till categories"}).click();
+  const panel=page.getByRole("dialog",{name:"Till categories"});
+  await panel.getByRole("searchbox").fill("unmatched");
+  await expect(panel.getByText("No matching categories.")).toBeVisible();
+  await panel.getByRole("searchbox").fill("fav");
+  await panel.getByRole("button",{name:/Favourites/}).click();
+  await expect(panel).toBeHidden();
+  await expectNoHorizontalOverflow(page);
+});
+
 test("landscape tablet keeps the efficient catalogue and checkout split", async ({ page }) => {
   const viewport = { width: 1024, height: 768 };
   await page.setViewportSize(viewport);
@@ -338,6 +351,13 @@ test("kitchen restores line checks and blocks handover while the feed is stale",
   const ticket = page.locator(".kds-card");
   await expect(curry).toBeEnabled();
   await expect(ticket).toHaveCount(1);
+  const find = page.getByRole("searchbox", {name:"Find kitchen ticket"});
+  await find.fill("no matching item");
+  await expect(ticket).toHaveCount(0);
+  await expect(page.getByText("No matching tickets in this view.")).toBeVisible();
+  await find.fill("curry");
+  await expect(ticket).toHaveCount(1);
+  await page.getByRole("button",{name:"Show all tickets"}).click();
   await expect(ticket).toContainText("Jury MC");
   await expect(ticket).toContainText("Test allergy note");
   await expect(page.getByText(/lines left to check/)).toBeDisabled();

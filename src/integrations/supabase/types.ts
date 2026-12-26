@@ -2300,6 +2300,7 @@ export type Database = {
       }
       promo_codes: {
         Row: {
+          listed_on_menu: boolean
           active: boolean
           applies_to: string
           code: string
@@ -2317,6 +2318,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          listed_on_menu?: boolean
           active?: boolean
           applies_to?: string
           code: string
@@ -2333,6 +2335,7 @@ export type Database = {
           uses?: number
         }
         Update: {
+          listed_on_menu?: boolean
           active?: boolean
           applies_to?: string
           code?: string
