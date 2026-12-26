@@ -80,11 +80,11 @@ function BlogIndex() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-6">
-        <header className="mb-5">
+        <header className="mb-2">
           <p className="text-sm font-semibold uppercase tracking-widest text-primary">
             St Albans food guide
           </p>
-          <h1 className="mt-2 font-display text-4xl font-bold sm:text-5xl">
+          <h1 className="mt-2 font-display text-3xl font-bold sm:text-5xl">
             From the Café 1 kitchen
           </h1>
           <FoodLinks />
@@ -106,16 +106,16 @@ function BlogIndex() {
               </button>
             )}
           </div>
-          <nav aria-label="Popular local guides" className="mt-3 flex flex-wrap gap-2">
+          <nav aria-label="Popular local guides" className="mt-2 flex flex-wrap gap-3">
             {[
-              ["/breakfast-st-albans", "Breakfast guide"],
-              ["/halal-food-st-albans", "Halal food guide"],
-              ["/lunch-st-albans", "Lunch guide"],
+              ["/breakfast-st-albans", "Breakfast"],
+              ["/halal-food-st-albans", "Halal food"],
+              ["/lunch-st-albans", "Lunch"],
             ].map(([href, label]) => (
               <a
                 key={href}
                 href={href}
-                className="inline-flex min-h-11 items-center pr-3 text-sm font-semibold underline underline-offset-4 hover:text-primary"
+                className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 hover:text-primary"
               >
                 {label}
               </a>

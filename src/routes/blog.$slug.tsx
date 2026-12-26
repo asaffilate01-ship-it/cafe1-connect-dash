@@ -157,10 +157,10 @@ function BlogPost() {
               ))}
             </div>
           )}
-          <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">
+          <h1 className="font-display text-3xl font-bold leading-tight sm:text-5xl">
             {post.title}
           </h1>
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="h-4 w-4" />
               {formatDate(post.published_at ?? post.created_at)}

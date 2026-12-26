@@ -134,3 +134,22 @@ test("food guide search leads to the selected menu category on narrow screens", 
   await page.getByRole("button", { name: "Dine in", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wraps");
 });
+
+test("contact actions fit narrow screens and open the correct phone and email apps", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route("https://www.google.com/**", (r) => r.abort());
+  await page.goto("/contact");
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  const contact = page.getByRole("main");
+  await expect(contact.getByRole("link", { name: /01727 753228/ })).toHaveAttribute(
+    "href",
+    "tel:+441727753228",
+  );
+  await expect(contact.getByRole("link", { name: /info@/ })).toHaveAttribute(
+    "href",
+    "mailto:info@cafe1stalbans.co.uk",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

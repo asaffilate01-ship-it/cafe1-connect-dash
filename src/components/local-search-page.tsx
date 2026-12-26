@@ -54,9 +54,6 @@ export function LocalSearchPage({ config }: { config: LocalSearchPageConfig }) {
                   </li>
                 </ol>
               </nav>
-              <p className="mt-4 text-sm font-semibold uppercase tracking-[0.2em] text-primary">
-                {config.eyebrow}
-              </p>
               <h1 className="mt-3 max-w-3xl font-display text-4xl font-bold leading-[0.98] sm:text-6xl">
                 {config.title}
               </h1>
