@@ -19,7 +19,7 @@
   grid-template-columns: 1fr 1fr;
   align-items: center;
   gap: 5%;
-  padding-block: clamp(38px, 4.2vw, 70px);
+  padding-block: clamp(24px, 3vw, 52px);
 }
 .front-label {
   font-size: 12px;
@@ -185,7 +185,7 @@
     left: 1%;
   }
   .front-intro h1 {
-    font-size: clamp(39px, 11vw, 72px);
+    font-size: clamp(35px, 10vw, 66px);
   }
   .front-board nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));

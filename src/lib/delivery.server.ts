@@ -19,8 +19,6 @@ export async function geocodePostcode(postcode: string): Promise<LatLng | null> 
   const lovableKey = process.env.LOVABLE_API_KEY;
   const gmKey = process.env.GOOGLE_MAPS_API_KEY;
   if (!lovableKey || !gmKey) {
-    // Connector not linked yet — don't block orders.
-    cache.set(key, null);
     return null;
   }
 
@@ -28,13 +26,13 @@ export async function geocodePostcode(postcode: string): Promise<LatLng | null> 
     const address = `${postcode}, UK`;
     const url = `${GATEWAY_URL}/maps/api/geocode/json?address=${encodeURIComponent(address)}&region=uk&components=country:GB`;
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(4500),
       headers: {
         Authorization: `Bearer ${lovableKey}`,
         "X-Connection-Api-Key": gmKey,
       },
     });
     if (!res.ok) {
-      cache.set(key, null);
       return null;
     }
     const json = (await res.json()) as {
@@ -42,7 +40,8 @@ export async function geocodePostcode(postcode: string): Promise<LatLng | null> 
       results?: Array<{ geometry?: { location?: { lat: number; lng: number } } }>;
     };
     const loc = json.results?.[0]?.geometry?.location;
-    const out = loc ? { lat: loc.lat, lng: loc.lng } : null;
+    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return null;
+    const out = { lat: loc.lat, lng: loc.lng };
     cache.set(key, out);
     return out;
   } catch {
@@ -102,7 +101,7 @@ export async function checkDeliveryArea(
     return {
       ok: false,
       reason:
-        "Delivery availability is temporarily unavailable. Please choose Pickup or try again shortly.",
+        "Delivery availability is temporarily unavailable. Please choose collection or try again shortly.",
       radius_m: settings.uber_direct_enabled ? (settings.uber_direct_max_radius_m ?? 8000) : radius,
       ...partners,
     };
@@ -117,7 +116,7 @@ export async function checkDeliveryArea(
     const miles = (d / 1609.34).toFixed(2);
     return {
       ok: false,
-      reason: `Sorry, you're outside our delivery area — we deliver within ${settings.uber_direct_enabled ? (uberMax / 1609.34).toFixed(2) + " miles" : "half a mile"} of ${settings.delivery_origin_postcode} (you're about ${miles} mi away). Please switch to Pickup or Dine-in instead.`,
+      reason: `This postcode is about ${miles} miles away, outside our delivery area. Choose collection or dine in.`,
       distance_m: d,
       radius_m: settings.uber_direct_enabled ? (settings.uber_direct_max_radius_m ?? 8000) : radius,
       ...partners,

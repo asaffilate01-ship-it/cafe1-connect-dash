@@ -45,14 +45,14 @@ export const config: LocalSearchPageConfig = {
     {
       heading: "Lunch near St Albans Crown Court",
       paragraphs: [
-        "The café is inside St Albans Crown Court on Bricket Road, postcode AL1 3JU. It serves jurors, court users and staff, but it is also open to local workers, residents and other members of the public.",
+        "The café is inside St Albans Crown Court on Bricket Road, postcode AL1 3JU. It serves court users and staff, but it is also open to local workers, residents and other members of the public.",
         "If you are visiting the court, the café gives you a food option without leaving the building. If you are coming from outside, check the contact page for directions and allow for the courthouse’s normal visitor and security procedures.",
       ],
     },
     {
       heading: "Local lunch delivery in St Albans",
       paragraphs: [
-        "Café 1 offers its own local delivery within half a mile of the café. Enter your address on the website to confirm that it is inside the delivery area and to see the current order conditions before payment.",
+        "Choose Delivery and enter your postcode first. If you are outside our area, you can switch to collection or dine in.",
         "Delivery runs from 9am to 4pm, Monday to Friday, excluding public holidays. Collection and takeaway remain available during the café’s wider 8:30am to 4:30pm opening hours.",
       ],
     },
@@ -76,7 +76,7 @@ export const config: LocalSearchPageConfig = {
     {
       question: "Does Café 1 deliver lunch to nearby offices?",
       answer:
-        "Yes, when the delivery address is within the half-mile service area. Delivery is available from 9am to 4pm on open weekdays, subject to the current checkout conditions.",
+        "Check your postcode before choosing dishes. Available delivery times and charges are shown before payment.",
     },
   ],
 };

@@ -1,3 +1,5 @@
+import { useOrderContext } from "@/lib/order-context";
+import { hasPublicMethod } from "@/lib/menu-intent";
 import { useJurySession } from "@/lib/jury-session";
 import { useTab } from "@/lib/tab";
 import { useCafeHome } from "@/hooks/use-cafe-home";
@@ -21,6 +23,7 @@ export function MobileTabBar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useSession();
   const c = useCart();
+  const method = useOrderContext();
   const count = c.items.reduce((s, i) => s + i.qty, 0);
 
   const hidden = /^(\/(platform|admin|kds|driver|pos|till|display|print|pay))/.test(path);
@@ -51,7 +54,7 @@ export function MobileTabBar() {
         {tabs.map(({ to, label, Icon, ...rest }) => {
           const badge = "badge" in rest ? (rest.badge as number) : 0;
           const exact = "exact" in rest ? rest.exact : false;
-          const finder = to === "/menu" && path === "/menu";
+          const finder = to === "/menu" && path === "/menu" && hasPublicMethod(method);
           const title = finder ? "Categories" : label;
           const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
           return (
@@ -59,8 +62,13 @@ export function MobileTabBar() {
               <Link
                 to={to}
                 onClick={(event) => {
-                  if (!finder || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  if (to === "/menu" && path === "/menu" && !finder) {
+                    event.preventDefault();
+                    document.querySelector<HTMLElement>(".c1-start h1")?.focus();
                     return;
+                  }
+                  if (!finder) return;
                   const trigger = document.getElementById("cafe-categories");
                   if (!trigger) return;
                   event.preventDefault();

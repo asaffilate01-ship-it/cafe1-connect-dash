@@ -1,3 +1,4 @@
+import { ST_ALBANS_SITE } from "@/lib/public-dish";
 import { serviceWindow } from "@/lib/st-albans";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +16,7 @@ export function useStoreStatus() {
     queryFn: async () => {
       const today = new Date().toISOString().slice(0, 10);
       const [s, h, bh] = await Promise.all([
-        supabase.from("business_settings").select("*").limit(1).maybeSingle(),
+        supabase.from("business_settings").select("*").eq("site_id",ST_ALBANS_SITE).maybeSingle(),
         supabase.from("business_hours").select("*").order("day_of_week"),
         supabase
           .from("bank_holidays")

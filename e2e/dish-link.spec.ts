@@ -125,6 +125,7 @@ test("dish link selects the right duplicate, requires choices and preserves the 
   await catalogue(page);
   expect(path).toBe(`/menu?dishId=${second}`);
   await page.goto(dishPath({ id: tea }));
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   const drink = page.getByRole("dialog", { name: "Tea" });
   await expect(drink).toContainText("Allergen information unavailable");
   await expect(drink.getByRole("checkbox")).toHaveCount(0);
@@ -200,6 +201,7 @@ test("dish link dismisses to the exact card and keeps old search links working",
 }) => {
   await catalogue(page);
   await page.goto(path);
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Roll" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/menu\?category=breakfast$/);
@@ -243,6 +245,7 @@ for (const [reason, id] of Object.entries({
   }) => {
     await catalogue(page);
     await page.goto(`/menu?brand=classics&dishId=${id}&dish=Roll`);
+    await page.getByRole("button", { name: "Collection", exact: true }).click();
     await expect(page.getByText(/this dish is unavailable/i)).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Roll" })).toHaveCount(0);
     await expect(
@@ -264,6 +267,7 @@ test("dish link fails closed when modifier data is unavailable", async ({
 }) => {
   await catalogue(page, true);
   await page.goto(path);
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   await expect(
     page.getByText(/menu is temporarily unavailable/i),
   ).toBeVisible();
@@ -276,6 +280,7 @@ test("dish link edits the selected preparation without losing the order setup", 
 }) => {
   await catalogue(page);
   await page.goto(path);
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Roll" });
   await dialog.getByRole("radio", { name: /Egg/ }).check();
   await dialog.getByRole("textbox").fill("Toast it");
@@ -323,6 +328,7 @@ test("dish link search can expand beyond one category without dropping the query
 }) => {
   await catalogue(page);
   await page.goto("/menu?category=breakfast");
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   await page.getByRole("button", { name: /reject non-essential/i }).click();
   const search = page.getByRole("textbox", { name: "Search the menu" });
   await search.fill("drinks tea");
@@ -341,6 +347,7 @@ test("pop-out finds dishes by price and opens the chosen duplicate without dropp
 }) => {
   await catalogue(page);
   await page.goto("/menu?category=drinks");
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   await page.getByRole("button", { name: /reject non-essential/i }).click();
   const trigger = page.getByRole("button", { name: "All categories", exact: true });
   await trigger.click();
@@ -379,6 +386,7 @@ test("kiosk starts with touch categories and retains the basket and touch layout
   await page.setViewportSize({ width: 1024, height: 768 });
   await catalogue(page);
   await page.goto("/menu?kiosk=true");
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Choose a category" });
   const drinks = panel.getByRole("link", { name: "Drinks" });
   await expect(drinks).toBeVisible();
@@ -408,6 +416,7 @@ test("phone bottom shortcut opens the finder without resetting the list", async 
   await page.setViewportSize({ width: 360, height: 680 });
   await catalogue(page);
   await page.goto("/menu?category=drinks");
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
   await page.getByRole("button", { name: /reject non-essential/i }).click();
   await page
     .getByRole("navigation", { name: "Main", exact: true })

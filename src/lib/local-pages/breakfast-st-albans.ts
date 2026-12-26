@@ -52,7 +52,7 @@ export const config: LocalSearchPageConfig = {
     {
       heading: "Breakfast for the table, the desk or the journey",
       paragraphs: [
-        "You can dine in, take your order away, place a collection order online or request delivery within our half-mile local area. Delivery orders are accepted from 9am to 4pm on open weekdays; the site checks your address before checkout.",
+        "Choose dine in, collection or delivery. If we can’t deliver to your postcode, you can switch to collection or dine in.",
         "For the quickest choice, browse the menu before you set off. Online availability reflects the café’s current menu more reliably than an old photo or third-party listing.",
       ],
     },
@@ -76,7 +76,7 @@ export const config: LocalSearchPageConfig = {
     {
       question: "Does Café 1 deliver breakfast in St Albans?",
       answer:
-        "Local delivery is available within half a mile of Café 1 from 9am on open weekdays. Enter the delivery address on the website to confirm eligibility and see current checkout terms.",
+        "Choose Delivery and enter your postcode to check our area before selecting your breakfast.",
     },
   ],
 };

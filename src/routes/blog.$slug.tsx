@@ -1,3 +1,4 @@
+import { FoodLinks } from "@/components/food-links";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -136,14 +137,14 @@ function BlogPost() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <article className="mx-auto max-w-3xl px-4 py-10">
+      <article className="mx-auto max-w-3xl px-4 py-5 [overflow-wrap:anywhere]">
         <Link
           to="/blog"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" /> All posts
         </Link>
-        <header className="mt-6">
+        <header className="mt-3">
           {post.tags?.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-1.5">
               {post.tags.map((t: string) => (
@@ -171,7 +172,7 @@ function BlogPost() {
 
         {post.cover_url && (
           <div className="mt-8 overflow-hidden rounded-2xl border border-border">
-            <img src={post.cover_url} alt={post.title} className="w-full object-cover" />
+            <img src={post.cover_url} alt={post.title} className="max-h-[38svh] w-full object-cover" />
           </div>
         )}
 
@@ -179,6 +180,7 @@ function BlogPost() {
 
         <BlogContent markdown={post.body_md} />
 
+        <FoodLinks topic={[post.title,...(post.tags??[])].join(" ")} />
         <ShareBar url={pageUrl} title={post.title} />
 
         {related && related.length > 0 && (

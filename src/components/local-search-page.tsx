@@ -1,3 +1,4 @@
+import { FoodLinks } from "./food-links";
 import {
   ArrowRight,
   BadgeCheck,
@@ -56,26 +57,14 @@ export function LocalSearchPage({ config }: { config: LocalSearchPageConfig }) {
               <p className="mt-7 text-sm font-semibold uppercase tracking-[0.2em] text-primary">
                 {config.eyebrow}
               </p>
-              <h1 className="mt-3 max-w-3xl font-display text-5xl font-bold leading-[0.98] sm:text-6xl">
+              <h1 className="mt-3 max-w-3xl font-display text-4xl font-bold leading-[0.98] sm:text-6xl">
                 {config.title}
               </h1>
-              <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
                 {config.intro}
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <a
-                  href="/menu"
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 font-semibold text-primary-foreground shadow-brand transition hover:bg-primary-hover"
-                >
-                  View the live menu <ArrowRight className="h-4 w-4" />
-                </a>
-                <a
-                  href="/contact"
-                  className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-card px-6 font-semibold hover:border-primary hover:text-primary"
-                >
-                  Plan your visit <MapPin className="h-4 w-4" />
-                </a>
-              </div>
+              <FoodLinks topic={config.title}/>
+              <a href="/contact" className="inline-flex min-h-11 items-center gap-2 font-semibold hover:underline">Plan your visit <MapPin className="h-4 w-4" /></a>
             </div>
 
             <div className="relative">

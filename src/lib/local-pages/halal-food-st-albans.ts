@@ -52,7 +52,7 @@ export const config: LocalSearchPageConfig = {
     {
       heading: "Order halal food in the way that suits your day",
       paragraphs: [
-        "Order at the till if you are already in the building, or use the website for collection, takeaway, dine-in ordering and eligible local delivery. Delivery operates from 9am to 4pm within a half-mile radius on open weekdays.",
+        "Order at the till or choose dine in, collection or delivery online. Enter your postcode first to check delivery.",
         "The live menu is the best place to confirm what is being sold today. It also prevents an old social post, blog article or third-party menu from becoming an inaccurate promise about stock or price.",
       ],
     },

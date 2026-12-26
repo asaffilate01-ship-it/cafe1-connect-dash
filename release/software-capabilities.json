@@ -663,40 +663,42 @@
     },
     {
       "id": "public_menu_browsing_intent",
-      "name": "Public menu browsing without a fake order context and enforced setup at checkout",
+      "name": "Explicit service before the public menu, checked delivery and mandatory checkout setup",
       "evidence": [
         {
           "path": "src/lib/menu-intent.ts",
           "includes": [
-            "cafe1_menu_browsing_v1",
+            "hasPublicMethod",
+            "ukPostcode",
             "requiresOrderSetup"
           ]
         },
         {
           "path": "src/lib/menu-intent.test.ts",
           "includes": [
-            "remembers Just browsing only in the supplied session store",
+            "requires an explicit method and a checked delivery postcode",
             "requires order setup once a browsing customer proceeds with a basket"
           ]
         },
         {
           "path": "src/components/order-setup-gate.tsx",
           "includes": [
-            "Order now or just browse?",
-            "Just browsing"
+            "ServiceChoice",
+            "JURY_DELIVERY_ROOMS"
           ]
         },
         {
           "path": "src/routes/menu.tsx",
           "includes": [
-            "browseMenuOnly",
-            "onBrowse={browseMenuOnly}"
+            "hasPublicMethod(context)",
+            "How would you like your order?",
+            "<ServiceChoice"
           ]
         },
         {
           "path": "src/routes/checkout.tsx",
           "includes": [
-            "Choose pickup, delivery or dine-in before continuing.",
+            "Choose dine in, collection or delivery before continuing.",
             "dismissible={!!ctx}"
           ]
         }

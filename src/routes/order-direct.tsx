@@ -31,7 +31,7 @@ import {
 const path = "/order-direct";
 const title = "Order Direct from Café 1 St Albans | No App Fees";
 const description =
-  "Order direct from Café 1 St Albans and skip third-party app fees: counter prices, loyalty points, live delivery tracking, tabs and card, Apple Pay or Google Pay checkout.";
+  "Order direct from Café 1 St Albans and skip third-party app fees: counter prices, loyalty points, local delivery and card, Apple Pay or Google Pay checkout.";
 
 const faqs = [
   {
@@ -47,12 +47,12 @@ const faqs = [
   {
     question: "How do I pay when ordering direct?",
     answer:
-      "Checkout takes card payments through SumUp, including Apple Pay and Google Pay on supported devices. Court staff and approved house accounts can also charge to a tab and settle later.",
+      "Checkout takes card payments through SumUp, including Apple Pay and Google Pay on supported devices.",
   },
   {
     question: "Can I track my delivery?",
     answer:
-      "Yes. Local deliveries within half a mile of the café include live driver tracking on your order page, plus status updates as the kitchen prepares and sends the order.",
+      "Your order page shows kitchen updates and tracking when available. Choose Delivery and check your postcode before selecting dishes.",
   },
   {
     question: "Do I need to install an app?",
@@ -100,8 +100,8 @@ const benefits = [
   },
   {
     icon: Bike,
-    title: "Live tracking, our own drivers",
-    body: "Local deliveries are run by Café 1, so you watch the real driver on the map instead of guessing.",
+    title: "Local delivery",
+    body: "Check your postcode for direct delivery. Outside our area, switch to collection or dine in.",
   },
   {
     icon: Clock3,
@@ -110,8 +110,8 @@ const benefits = [
   },
   {
     icon: ReceiptText,
-    title: "Tabs and house accounts",
-    body: "Court staff, chambers and approved businesses can charge to a tab and settle on one weekly statement.",
+    title: "Build your meal",
+    body: "Choose sizes and extras, see the price change and skip any optional upgrades.",
   },
   {
     icon: Wallet,
@@ -126,15 +126,14 @@ const comparison = [
   { label: "Loyalty points", direct: "Earned on every order", apps: "Not available" },
   { label: "Live driver map", direct: "Yes, our own driver", apps: "Varies" },
   { label: "Scheduled collection", direct: "Choose your slot", apps: "Limited" },
-  { label: "Tabs and weekly invoices", direct: "Supported", apps: "Not supported" },
   { label: "Who gets the money", direct: "The café", apps: "Commission to the platform" },
 ];
 
 const steps = [
-  { icon: Smartphone, title: "Browse the live menu", body: "Real-time availability, allergen notes and photos." },
-  { icon: Store, title: "Pick how you want it", body: "Dine in, collect or local delivery, ASAP or a set time." },
-  { icon: Wallet, title: "Pay in a tap", body: "Card, Apple Pay or Google Pay — or charge it to your tab." },
-  { icon: BadgeCheck, title: "Track to the door", body: "Kitchen updates and live driver tracking until it lands." },
+  { icon: Store, title: "Choose your service", body: "Dine in, collect or check your postcode for delivery." },
+  { icon: Smartphone, title: "Build your order", body: "Choose dishes, check allergens and add any extras." },
+  { icon: Wallet, title: "Check out", body: "Review the total, choose a time and pay securely." },
+  { icon: BadgeCheck, title: "Follow your order", body: "See the latest updates on your order page." },
 ];
 
 function OrderDirect() {
@@ -193,7 +192,7 @@ function OrderDirect() {
                   <BadgeCheck className="h-4 w-4 text-primary" /> Open to the public
                 </span>
                 <span className="flex items-center gap-2">
-                  <Bike className="h-4 w-4 text-primary" /> Local delivery within half a mile
+                  <Bike className="h-4 w-4 text-primary" /> Check delivery by postcode
                 </span>
               </div>
             </div>
