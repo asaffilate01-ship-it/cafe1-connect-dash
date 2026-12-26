@@ -1,3 +1,4 @@
+import { dishArt } from "./dish-art";
 import { pages } from "./access-pages";
 import { startingPrice } from "./menu-budget";
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
@@ -9,7 +10,7 @@ export async function customerCatalogue() {
     db.from("menu_categories").select("id,name").eq("site_id", ST_ALBANS_SITE).eq("active", true),
     db
       .from("menu_items")
-      .select("id,name,category_id,description,price_cents,allergens")
+      .select("id,name,category_id,description,price_cents,allergens,image_url")
       .eq("site_id", ST_ALBANS_SITE)
       .eq("active", true)
       .eq("juror_menu", false)
@@ -47,6 +48,8 @@ export async function customerCatalogue() {
         brand: "Café 1",
         price: i.price_cents,
         allergens: i.allergens,
+        image_url: i.image_url,
+        art: dishArt(cat, name),
         starting_price: startingPrice(
           i.price_cents,
           mods.filter((m) => (m.item_id ? m.item_id === i.id : m.category_id === i.category_id)),

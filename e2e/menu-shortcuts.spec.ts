@@ -8,7 +8,7 @@ test("search categories and choose an offer without committing an order", async 
     ],
     menu_items: [
       { id: "eggs", name: "Poached eggs", category_id: "b", price_cents: 450 },
-      { id: "tea", name: "Tea", category_id: "d", price_cents: 150 },
+      { id: "tea", name: "Tea", category_id: "d", price_cents: 150, image_url:"/test-tea.png" },
     ],
     menu_modifiers: [],
     cafe1_menu_offers: [
@@ -35,6 +35,7 @@ test("search categories and choose an offer without committing an order", async 
       },
     });
   });
+  await page.route("**/test-tea.png",route=>route.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64")}));
   await page.goto("/menu");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByRole("button", { name: /reject non-essential/i }).click();
@@ -45,6 +46,19 @@ test("search categories and choose an offer without committing an order", async 
   await finder.getByRole("link", { name: "Drinks" }).click();
   await expect(button("Add Tea")).toBeVisible();
   await expect(button("Add Poached eggs")).toHaveCount(0);
+  const panel=page.getByRole("dialog",{name:"Drinks",exact:true});
+  await expect(panel).toBeInViewport();
+  await expect(panel).toHaveCSS("left","0px");
+  await expect(panel.locator(".dish-art")).toHaveAttribute("data-photo","true");
+  await expect(panel.locator(".dish-art > svg")).toBeHidden();
+  await panel.locator(".c1-pick").click();
+  const options=page.getByRole("dialog",{name:"Tea",exact:true});
+  await expect(options.locator(".dish-art").first()).toHaveAttribute("data-photo","true");
+  await options.getByRole("button",{name:"Close"}).click();
+  await panel.getByRole("button",{name:"Back to categories"}).click();
+  await expect(finder.getByLabel("Find a category")).toHaveValue("drink");
+  await finder.getByRole("button",{name:"Close"}).click();
+  await expect(button("Add Tea")).toBeVisible();
   await button("Offers").click();
   await expect(page.getByText("15% off", { exact: true })).toBeVisible();
   await button("Choose SYNTHETIC").click();

@@ -54,6 +54,7 @@ export function BeforeCheckout({
                 className="mb-2 flex min-h-16 w-full items-center gap-3 rounded-xl border bg-background p-3 text-left hover:border-primary focus-visible:outline-primary"
               >
                 <DishPrint
+                  photo={item.image_url}
                   category={item.sourceCategory}
                   name={item.name}
                   variant="small"

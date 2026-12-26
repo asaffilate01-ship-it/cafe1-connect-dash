@@ -13,6 +13,7 @@ import { groupModifierOptions, selectionInstruction, toggleModifierSelection, va
 
 type CustomiseItem = {
   sourceCategory?: string;
+  image_url?: string | null;
   kitchen?: CafeRangeId;
   allergens?: string[] | null;
   id: string;
@@ -147,7 +148,7 @@ export function CustomiseSheet({
 
             {preview && <p className="text-xs font-bold uppercase text-primary">Private preview · Allergen review pending</p>}
             <Dialog.Title className="flex items-center gap-2 break-words font-display text-2xl font-bold">
-              <DishPrint variant="small" category={item.sourceCategory} name={item.name}/><span className="min-w-0">{item.name}</span>
+              <DishPrint variant="small" photo={item.image_url} category={item.sourceCategory} name={item.name}/><span className="min-w-0">{item.name}</span>
             </Dialog.Title>
             {!preview && <p aria-live="polite" className="mt-1 text-sm font-medium">
               {money(item.price_cents)} base · {selectionErrors.length ? "Choose required options for total" : money(unit)+" each"}

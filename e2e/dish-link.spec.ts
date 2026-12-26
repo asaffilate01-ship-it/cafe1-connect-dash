@@ -28,6 +28,7 @@ async function catalogue(page: Page, failOptions = false) {
           id: first,
           category_id: "food",
           name: "Roll",
+          image_url: "/bad-image.webp",
           price_cents: 300,
           allergens: ["Mustard"],
         },
@@ -382,13 +383,24 @@ test("kiosk starts with touch categories and retains the basket and touch layout
   const drinks = panel.getByRole("link", { name: "Drinks" });
   await expect(drinks).toBeVisible();
   expect((await drinks.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  await page.route("**/bad-image.webp",route=>route.abort());
   await drinks.click();
-  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  await expect(page.getByRole("dialog",{name:"Drinks"})).toBeVisible();
+  await expect(page.locator(".c1-finder .dish-art > svg")).toBeVisible();
   await expect(page).toHaveURL(/kiosk=true/);
   await page.getByRole("button", { name: "Add Tea" }).click();
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
   await page.getByRole("button", { name: "All categories", exact: true }).click();
   await expect(panel.getByRole("link", { name: /View basket/ })).toContainText("£1.50");
   await panel.getByRole("link", { name: "Breakfast" }).click();
+  const breakfast=page.getByRole("dialog",{name:"Breakfast",exact:true});
+  await expect(breakfast.locator(".c1-pick")).toHaveCount(2);
+  await expect(breakfast.locator(".dish-art img")).toHaveCount(0);
+  await expect(breakfast.locator(".dish-art > svg").first()).toBeVisible();
+  await expect(breakfast.getByRole("link",{name:/View basket/})).toContainText("£1.50");
+  await page.keyboard.press("Escape");
+  await expect(panel.getByRole("link",{name:"Breakfast"})).toBeFocused();
+  await panel.getByRole("button",{name:"Close"}).click();
   await expect(page.getByRole("heading", { name: "Breakfast", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: /View basket/ }).first()).toContainText("£1.50");
 });
