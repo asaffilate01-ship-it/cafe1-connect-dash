@@ -23,14 +23,16 @@ export function MobileTabBar() {
   const c = useCart();
   const count = c.items.reduce((s, i) => s + i.qty, 0);
 
-  const hidden =
-    /^(\/(platform|admin|kds|driver|pos|till|display|print|pay))/.test(path);
-  if ((path === "/january" && demo) || hidden || (path === "/" && renovating()))
-    return null;
+  const hidden = /^(\/(platform|admin|kds|driver|pos|till|display|print|pay))/.test(path);
+  if ((path === "/january" && demo) || hidden || (path === "/" && renovating())) return null;
 
   const tabs = [
     { to: home, label: "Home", Icon: Home, exact: true },
-    { to: jury ? "/jury-menu" : tab?.judicial ? "/judges" : "/menu", label: "Menu", Icon: UtensilsCrossed },
+    {
+      to: jury ? "/jury-menu" : tab?.judicial ? "/judges" : "/menu",
+      label: "Menu",
+      Icon: UtensilsCrossed,
+    },
     { to: "/cart", label: "Basket", Icon: ShoppingBag, badge: count },
     {
       to: user ? "/account" : "/auth",
@@ -49,14 +51,22 @@ export function MobileTabBar() {
         {tabs.map(({ to, label, Icon, ...rest }) => {
           const badge = "badge" in rest ? (rest.badge as number) : 0;
           const exact = "exact" in rest ? rest.exact : false;
-          const active = exact
-            ? path === to
-            : path === to || path.startsWith(`${to}/`);
+          const finder = to === "/menu" && path === "/menu";
+          const title = finder ? "Categories" : label;
+          const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
           return (
             <li key={label} className="flex-1">
               <Link
                 to={to}
-                aria-label={label}
+                onClick={(event) => {
+                  if (!finder || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                    return;
+                  const trigger = document.getElementById("cafe-categories");
+                  if (!trigger) return;
+                  event.preventDefault();
+                  trigger.click();
+                }}
+                aria-label={title}
                 aria-current={active ? "page" : undefined}
                 className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition ${
                   active ? "text-primary" : "text-muted-foreground"
@@ -72,7 +82,7 @@ export function MobileTabBar() {
                     </span>
                   )}
                 </span>
-                {label}
+                {title}
                 {active && (
                   <span
                     aria-hidden
