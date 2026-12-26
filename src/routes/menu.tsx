@@ -11,7 +11,7 @@ import { upgradeOffer } from "@/lib/upgrade-offer";
 import { menuBudget, startingPrice } from "@/lib/menu-budget";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
 import { MenuInfo, MenuBanner, TrendingMenu } from "@/components/menu-banner";
-import { createFileRoute, Link, Navigate, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, redirect, useHydrated, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -122,6 +122,7 @@ function MenuEntry() {
 }
 
 function StartOrder(){
+  const hydrated=useHydrated();
   const {settings,status}=useStoreStatus();
   const {kiosk}=Route.useSearch();
   return <div className="c1-menu">
@@ -132,11 +133,11 @@ function StartOrder(){
         <div aria-hidden="true"><CafePrint section="breakfast"/><CafePrint section="drinks"/></div>
       </div>
       <div className="c1-start-body">
-        <ServiceChoice choose={method=>{
+        <ServiceChoice disabled={!hydrated} choose={method=>{
           orderContext.set({...method,schedule_mode:!status.open && settings?.allow_preorder_when_closed?"scheduled":"asap"});
           if(!kiosk)requestAnimationFrame(()=>document.querySelector<HTMLElement>(".c1-cover h1")?.focus({preventScroll:true}));
         }}/>
-        <p className="mt-5 text-sm text-muted-foreground">Choose a service to open the menu. You can change it and select a time at checkout.</p>
+        <p className="mt-5 text-sm text-muted-foreground" role="status">{hydrated?"Choose a service to open the menu. You can change it and select a time at checkout.":"Getting the menu ready…"}</p>
         <div className="mt-3"><StoreStatus/></div>
       </div>
     </main>

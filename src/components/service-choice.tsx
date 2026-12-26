@@ -76,9 +76,11 @@ const methods = [
 
 export function ServiceChoice({
   current,
+  disabled = false,
   choose,
 }: {
   current?: Method | null;
+  disabled?: boolean;
   choose: (value: Method) => void;
 }) {
   const [mode, setMode] = useState<OrderMode | undefined>(current?.mode);
@@ -99,9 +101,10 @@ export function ServiceChoice({
           <button
             key={id}
             type="button"
+            disabled={disabled}
             aria-pressed={mode === id}
             onClick={() => select(id)}
-            className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card text-[13px] font-bold shadow-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-white sm:min-h-28 sm:text-base"
+            className="flex min-h-24 disabled:opacity-60 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card text-[13px] font-bold shadow-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-white sm:min-h-28 sm:text-base"
           >
             <Icon aria-hidden size={25} strokeWidth={1.7} />
             {label}
