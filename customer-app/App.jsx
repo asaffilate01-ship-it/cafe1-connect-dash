@@ -91,11 +91,11 @@ function App() {
   const [browse, setBrowse] = useState(null);
   const listing = browse !== null;
   const panelWidth = Math.min(width, 560);
-  const slide = useRef(new Animated.Value(-560)).current;
+  const slide = useRef(new Animated.Value(560)).current;
   useEffect(() => {
     if (!showCategories) return;
     let active = true;
-    slide.setValue(-560);
+    slide.setValue(560);
     AccessibilityInfo.isReduceMotionEnabled()
       .catch(() => true)
       .then((reduced) => {
@@ -241,6 +241,7 @@ function App() {
             style={{
               backgroundColor: "#faf6ed",
               width: panelWidth,
+              alignSelf: "flex-end",
               flex: 1,
               paddingHorizontal: 14,
               paddingTop:
@@ -531,9 +532,8 @@ function App() {
           justifyContent: "center",
         }}
       >
-        <Action label="View basket" path="/cart" primary />
-        <Action label="Jury" path="/jury-menu" />
-        <Action label="Judges" path="/judges" />
+        <Action label="View basket" path="/cart" />
+        <Action label="Checkout →" path="/cart?checkout=true" primary />
       </View>
     </View>
   );

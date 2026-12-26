@@ -70,13 +70,15 @@ for (const skip of [false, true])
           }),
         );
       });
-      await page.goto("/cart");
-      await page.getByRole("button", { name: /reject non-essential/i }).click();
+      await page.goto(skip ? "/cart?checkout=true" : "/cart");
       const basket = page.getByRole("link", { name: "Checkout", exact: true });
-      const suggestions = page.getByRole("region", { name: "Complete your meal" });
-      await expect(suggestions).toBeVisible();
-      expect(await suggestions.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector("#basket-summary")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-      await basket.click();
+      if (!skip) {
+        const suggestions = page.getByRole("region", { name: "Complete your meal" });
+        await expect(suggestions).toBeVisible();
+        expect(await suggestions.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector("#basket-summary")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+        await page.getByRole("button", { name: /reject non-essential/i }).click();
+        await basket.click();
+      }
       const offer = page.getByRole("dialog", { name: "Complete your order" });
       await expect(offer).toBeVisible();
       await expect(offer.locator('[data-art="toasties"]')).toBeVisible();

@@ -1,3 +1,4 @@
+import { MenuCheckout } from "@/components/menu-checkout";
 import { CategoryFinder, type DishPanel } from "@/components/category-finder";
 import { MenuOffers } from "@/components/menu-offers";
 import { useTab } from "@/lib/tab";
@@ -9,7 +10,7 @@ import { upgradeOffer } from "@/lib/upgrade-offer";
 import { menuBudget, startingPrice } from "@/lib/menu-budget";
 import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose, SheetDescription } from "@/components/ui/sheet";
 import { MenuInfo, MenuBanner } from "@/components/menu-banner";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -76,6 +77,9 @@ function parseDishId(value: unknown): string | undefined {
 }
 
 export const Route = createFileRoute("/menu")({
+  beforeLoad: ({search}) => {
+    if (search.juror) throw redirect({to:"/jury-menu",search:{code:undefined,room:undefined},replace:true});
+  },
   loader: loadPublicMenu,
   validateSearch: (s: Partial<Record<keyof MenuSearch, unknown>>): MenuSearch => ({
     kiosk: s.kiosk === true || s.kiosk === "true" ? true : undefined,
@@ -102,17 +106,24 @@ export const Route = createFileRoute("/menu")({
       ),
     ],
   }),
-  component: MenuPage,
+  component: MenuEntry,
 });
+
+function MenuEntry() {
+  const jury = useJurySession();
+  const session = useTab();
+  if (jury) return <Navigate to="/jury-menu" search={{code:undefined,room:undefined}} replace />;
+  if (session?.judicial) return <Navigate to="/judges" replace />;
+  return <MenuPage />;
+}
 
 function MenuPage() {
   const initialMenu = Route.useLoaderData() as PublicMenu;
-  const { juror: jurorParam, brand, category, deals, dish, dishId, offers, kiosk } = Route.useSearch();
+  const { brand, category, deals, dish, dishId, offers, kiosk } = Route.useSearch();
   const selected = category ?? (brand && dishId === undefined ? legacySections[brand] : undefined);
   const navigate = useNavigate({ from: "/menu" });
   const ctx = useOrderContext();
   const [gateOpen, setGateOpen] = useState(false);
-  const jurySessionActive = useJurySession();
   // The checkout still requires an explicit order context before payment.
   useEffect(()=>{setMenuBrowsingIntent(!ctx)},[ctx]);
   const linked = dishId !== undefined;
@@ -248,12 +259,12 @@ function MenuPage() {
   const linkedItem = linked ? filtered?.items.find(item => item.id === dishId && (!brand || item.kitchen === brand)) : undefined;
 
   function dismissDish() {
-    return navigate({ search: { category:category ?? linkedItem?.section, deals, juror: jurorParam }, replace: true, resetScroll: false });
+    return navigate({ search: { category:category ?? linkedItem?.section, deals }, replace: true, resetScroll: false });
   }
 
   function clearFilters() {
     resetLocal();
-    void navigate({search: {juror:jurorParam,kiosk:kioskView}, replace: linked, resetScroll:false});
+    void navigate({search: {kiosk:kioskView}, replace: linked, resetScroll:false});
   }
   function resetLocal() {
     setQ("");
@@ -324,7 +335,7 @@ function MenuPage() {
     line.modifiers.some(m=>/^(chips|crisps?)\s*&/i.test(m.name)));
   function expandSearch() {
     resultsTop();
-    void navigate({search:{juror:jurorParam,deals,kiosk:kioskView},resetScroll:false});
+    void navigate({search:{deals,kiosk:kioskView},resetScroll:false});
   }
   function changeSection() {
     setQ("");
@@ -339,7 +350,7 @@ function MenuPage() {
     const origin=bar.previousElementSibling?.getBoundingClientRect().bottom;
     if(origin!==undefined && origin<top) window.scrollBy({top:origin-top,behavior:"instant"});
   }
-  const kioskView = kiosk && !jurySessionActive && !tab && !user ? true : undefined;
+  const kioskView = kiosk && !tab && !user ? true : undefined;
   const [panel,setPanel] = useState<DishPanel>(()=>kioskView && !selected && !deals && !linked && !offers && !dish ? "index" : null);
   function openSection(e:React.MouseEvent, section:DishPanel) {
     if(e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)return;
@@ -375,12 +386,11 @@ function MenuPage() {
           <div className="c1-tabs">
             <Link to="/menu" search={{kiosk:kioskView}} resetScroll={false} onClick={changeSection}
               aria-current={!selected&&!deals?"page":undefined}>Menu</Link>
-            {!jurySessionActive && !tab && <MenuOffers initialOpen={offers} hasDeals={hasDeals} onSelect={changeSection}/>}
+            {!tab && <MenuOffers initialOpen={offers} hasDeals={hasDeals} onSelect={changeSection}/>}
           </div>
-          <div><Link to="/jury-menu" search={{code:undefined,room:undefined}}>Jury only</Link>
-          <a href="/judges">Judges’ room</a>
+          <div>
           <MenuInfo search={term=>{
-            void navigate({search:{juror:jurorParam,kiosk:kioskView},replace:linked,resetScroll:false});
+            void navigate({search:{kiosk:kioskView},replace:linked,resetScroll:false});
             setQ(term);setAdded(undefined);resultsTop();
           }} /></div>
         </div>
@@ -393,14 +403,12 @@ function MenuPage() {
             </button>
           </div>
         )}
-        {jurorParam && <p className="py-2"><Link to="/jury-menu" search={{ code: undefined, room: undefined }} className="font-semibold text-primary underline">Verify your Juror ID to open the Jury Only Menu</Link></p>}
       </div>
       <OrderSetupGate
         open={gateOpen}
         onClose={() => setGateOpen(false)}
         onBrowse={browseMenuOnly}
         dismissible
-        juryOnly={!!jurySessionActive}
       />
 
       <div aria-hidden="true" />
@@ -557,7 +565,7 @@ function MenuPage() {
                 </button>
               )}
               <button
-                onClick={()=>{setQ("");setAdded(undefined);void navigate({search:{juror:jurorParam,kiosk:kioskView},resetScroll:false});resultsTop()}}
+                onClick={()=>{setQ("");setAdded(undefined);void navigate({search:{kiosk:kioskView},resetScroll:false});resultsTop()}}
                 className="mt-4 min-h-11 rounded-full border border-border px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary"
               >
                 {activeFilters ? "All categories with these filters" : "Show all dishes"}
@@ -613,7 +621,7 @@ function MenuPage() {
                                 <Link to="/menu" search={{category:"drinks",kiosk:kioskView}} onClick={changeSection}>Add a drink</Link>}
                               {justAdded.section!=="desserts" && available.includes("desserts") &&
                                 <Link to="/menu" search={{category:"desserts",kiosk:kioskView}} onClick={changeSection}>Desserts</Link>}
-                              <Link to="/cart">Review order →</Link>
+                              <Link to="/cart">Edit basket →</Link>
                             </nav>
                           )}
                           dismissLink={i.id === linkedItem?.id ? dismissDish : undefined}
@@ -646,6 +654,7 @@ function MenuPage() {
               <Link to="/cart" className="c1-order">View basket <b>{money(cartTotal)}</b></Link></>}
         </aside>
       </div>
+      <MenuCheckout count={cartCount} total={cartTotal} canBrowse={available.length>0} />
       <SiteFooter />
     </div>
   );

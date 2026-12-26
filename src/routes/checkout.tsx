@@ -792,13 +792,15 @@ function Checkout() {
                   This order will be added to the running bill — no payment now.
                 </p>
               </div>
-              <button
+              {tabSession.judicial ? (
+                <Link to="/judges" className="inline-flex min-h-11 items-center underline">Manage tab</Link>
+              ) : <button
                 type="button"
                 onClick={() => tab.clear()}
                 className="rounded-full border border-primary/40 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/20"
               >
                 Leave tab
-              </button>
+              </button>}
             </div>
           )}
           {!user && !loading && !tabSession && !jurorMenuId && (
@@ -1237,23 +1239,9 @@ function Checkout() {
             </div>
           )}
           {!onTab && !jurySessionActive && (
-            <details className="mt-4 border-t text-sm text-muted-foreground">
-              <summary className="py-3 cursor-pointer">
-                Court services and business accounts
-              </summary>
-              <p>Start a separate court order using your private sign-in.</p>
-              <div className="flex flex-wrap gap-x-5 text-primary font-semibold">
-                <a className="py-3" href="/jury-menu">
-                  Jury vouchers
-                </a>
-                <a className="py-3" href="/judges">
-                  Judges’ tabs
-                </a>
-                <Link className="py-3" to="/tab">
-                  Business account
-                </Link>
-              </div>
-            </details>
+            <Link className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-primary" to="/tab">
+              Sign in to a business account
+            </Link>
           )}
           {!onTab && jurySessionActive && (
             <div className="mt-4 border-t border-border pt-4">

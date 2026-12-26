@@ -45,7 +45,7 @@ export function JudicialMenu() {
       }
       cart.clear();
       jurySession.clear();
-      orderContext.set({ mode: "dine_in", schedule_mode: "asap" });
+      orderContext.clear();
       tab.set({
         judicial: true,
         account_id: result.account_id,
@@ -67,14 +67,13 @@ export function JudicialMenu() {
       {!current?.judicial || !current.code.startsWith("J:") ? (
         <main className="mx-auto max-w-lg px-5 py-12 sm:py-20">
           <p className="text-xs font-bold uppercase tracking-widest text-primary">
-            Court services · St Albans
+            Café 1 · St Albans
           </p>
           <h1 className="mt-3 font-display text-4xl font-bold">
-            Judges’ Room orders
+            Private tab sign-in
           </h1>
           <p className="mb-7 mt-4">
-            Use the code Café 1 issued to you. We’ll bring your food to the
-            Judges’ Room and add the cost to your weekly tab.
+            Enter the code issued with your individual Café 1 account. Refreshing this page ends your private session and clears its basket.
           </p>
           <form
             className="rounded-3xl border bg-card p-6 shadow-sm"
@@ -108,8 +107,7 @@ export function JudicialMenu() {
             )}
             {pending === "enter" && (
               <p role="status" className="mb-3">
-                Starting a Judges’ Room order clears your basket and signs you
-                out of any other tab or jury session.{" "}
+                Opening your tab clears your current basket and ends any other private session.{" "}
                 <button
                   type="button"
                   className="underline"

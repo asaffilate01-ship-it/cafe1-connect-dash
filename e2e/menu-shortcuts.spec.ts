@@ -48,7 +48,7 @@ test("search categories and choose an offer without committing an order", async 
   await expect(button("Add Poached eggs")).toHaveCount(0);
   const panel=page.getByRole("dialog",{name:"Drinks",exact:true});
   await expect(panel).toBeInViewport();
-  await expect(panel).toHaveCSS("left","0px");
+  await expect(panel).toHaveCSS("right","0px");
   await expect(panel.locator(".dish-art")).toHaveAttribute("data-photo","true");
   await expect(panel.locator(".dish-art > svg")).toBeHidden();
   await panel.locator(".c1-pick").click();

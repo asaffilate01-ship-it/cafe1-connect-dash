@@ -195,31 +195,7 @@ export function January() {
             </section>
             <nav className="jan-links" aria-label="Café navigation">
               <a href="#flavours">Browse menus ↓</a>
-              <details>
-                <summary>Court services</summary>
-                <div className="jan-select">
-                  {sources.map((s) => (
-                    <button
-                      key={s}
-                      aria-pressed={source === s}
-                      disabled={count > 0 && source !== s}
-                      onClick={(e) => {
-                        e.currentTarget
-                          .closest("details")
-                          ?.removeAttribute("open");
-                        reset(s);
-                      }}
-                    >
-                      {s === "Café 1" ? "Public menu" : s}
-                    </button>
-                  ))}
-                </div>
-                {count > 0 && (
-                  <button className="jan-link" onClick={() => reset(source)}>
-                    Clear basket to change service
-                  </button>
-                )}
-              </details>
+              {count>0 && <button className="jan-link" onClick={()=>move(1)}>Checkout →</button>}
             </nav>
             {jury ? (
               <section className="jan-box">
@@ -303,7 +279,7 @@ export function January() {
                   disabled={!count}
                   onClick={() => move(1)}
                 >
-                  Basket <ArrowRight size={17} />
+                  Checkout <ArrowRight size={17} />
                 </button>
               </div>
             )}

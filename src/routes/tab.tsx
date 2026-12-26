@@ -1,4 +1,5 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useJurySession } from "@/lib/jury-session";
+import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { verifyTabCode } from "@/lib/accounts.functions";
@@ -29,9 +30,13 @@ export const Route = createFileRoute("/tab")({
 function TabPage() {
   const navigate = useNavigate();
   const current = useTab();
+  const jury = useJurySession();
   const verify = useServerFn(verifyTabCode);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+
+  if (jury) return <Navigate to="/jury-menu" search={{code:undefined,room:undefined}} replace />;
+  if (current?.judicial) return <Navigate to="/judges" replace />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -75,7 +80,7 @@ function TabPage() {
 
               <div className="mt-3 flex gap-2">
                 <Link
-                  to={current.judicial ? "/judges" : "/menu"}
+                  to="/menu"
                   className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
                 >
                   Start ordering

@@ -1,3 +1,4 @@
+import { tab } from "./tab";
 import { jurySession } from "./jury-session";
 import { CAFE_RANGES, type CafeRangeId } from "./cafe-ranges";
 import { useSyncExternalStore } from "react";
@@ -93,7 +94,7 @@ function load() {
 }
 function persist() {
   if (typeof window === "undefined") return;
-  if (jurySession.get()) localStorage.removeItem(KEY);
+  if (jurySession.get() || tab.get()?.judicial) localStorage.removeItem(KEY);
   else localStorage.setItem(
     KEY,
     JSON.stringify({ ...state, owner, updated_at: Date.now() } satisfies Stored),
