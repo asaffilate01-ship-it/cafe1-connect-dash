@@ -41,3 +41,29 @@ The **Promote verified production** workflow additionally requires:
 - a semantic release tag and explicit `PROMOTE-CAFE1` confirmation.
 
 On success, GitHub records the production Environment deployment and creates the immutable tag and release. Retain its one-year evidence artifact and record the rollback commit separately.
+
+### Rehearsing the till without a sale
+
+Run these checks from the project root using the local test configuration. Leave
+`E2E_BASE_URL` unset to keep browser journeys on the local app.
+
+| Command | What it verifies |
+| --- | --- |
+| `node --test scripts/device-bridge.test.mjs` | Pairing, origin restrictions, invalid batches, receipt and drawer bytes, and a disconnected loopback printer |
+| `npx vitest run src/lib/__tests__/counter-devices.test.ts` | Storage failure, second-screen presence, PIN exclusion, expired confirmations and bridge responses |
+| `npm run test:e2e -- e2e/customer-display.spec.ts e2e/till-responsive.spec.ts` | The rendered balance after voucher and discount, a simulated receipt, the next basket, narrow till layouts and kitchen recovery after a feed outage |
+| `npm run operational:plan` | A checklist with the owner role and required evidence for every gate |
+
+A successful bridge request confirms that a command was sent. Verify paper output
+and drawer movement at the till before recording hardware acceptance. If a
+connection fails mid-batch, check which tickets printed before resending.
+
+### Reading GitHub evidence
+
+Each automated entry identifies the run and the commit it tested. The evidence
+commit itself will have a different SHA. Check the new run results on the
+intended candidate before promotion. The GitHub recorder requires the named job
+in each supplied workflow to have succeeded. Supply both deployment runs again
+when refreshing a candidate, as omitted deployment passes return to pending.
+The scheduler entry has its own date and requires separate review.
+No software rehearsal grants operational approval.

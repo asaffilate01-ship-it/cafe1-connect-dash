@@ -33,9 +33,12 @@ export function registerServiceWorker() {
     void unregisterAppWorkers();
     return;
   }
-  window.addEventListener("load", () => {
+  const register = () => {
     void navigator.serviceWorker
       .register(SW_URL, { scope: "/", updateViaCache: "none" })
       .catch(() => {});
-  });
+  };
+  // Hydration can finish after the initial load event on a fast connection.
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
 }

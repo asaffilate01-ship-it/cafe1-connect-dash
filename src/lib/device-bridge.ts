@@ -78,7 +78,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (!response.ok) {
       throw new Error(body?.error || body?.message || `Device Bridge returned ${response.status}`);
     }
-    if (!body) throw new Error("Device Bridge returned an empty response");
+    if (!body || (body as { ok?: boolean }).ok !== true) {
+      throw new Error(body?.error || "Device Bridge did not confirm the request");
+    }
     return body;
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
@@ -97,11 +99,14 @@ export async function checkDeviceBridge(): Promise<DeviceBridgeHealth> {
       service: string;
       printer: { configured: boolean; transport: string };
     }>("/v1/health");
+    if (health.service !== "cafe1-device-bridge") throw new Error("Unexpected bridge service");
     return {
       ...health,
-      message: health.printer.configured
-        ? `Connected · ${health.printer.transport} printer ready`
-        : "Bridge connected, but no printer is configured",
+      ok: health.printer.configured === true,
+      message:
+        health.printer.configured === true
+          ? `Connected · ${health.printer.transport} printer configured`
+          : "Bridge connected, but no printer is configured",
     };
   } catch (error) {
     return {
@@ -119,7 +124,7 @@ export async function printViaDeviceBridge(tickets: Ticket[]): Promise<DeviceBri
     });
     return {
       ok: true,
-      message: `${tickets.length} ticket${tickets.length === 1 ? "" : "s"} printed`,
+      message: `${tickets.length} ticket${tickets.length === 1 ? "" : "s"} sent to printer`,
     };
   } catch (error) {
     return {
@@ -132,7 +137,7 @@ export async function printViaDeviceBridge(tickets: Ticket[]): Promise<DeviceBri
 export async function openDrawerViaDeviceBridge(): Promise<DeviceBridgeHealth> {
   try {
     await request<{ ok: true }>("/v1/drawer/open", { method: "POST", body: "{}" });
-    return { ok: true, message: "Cash drawer opened" };
+    return { ok: true, message: "Drawer command sent" };
   } catch (error) {
     return {
       ok: false,

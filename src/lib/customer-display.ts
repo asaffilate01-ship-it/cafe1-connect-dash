@@ -56,9 +56,35 @@ type CachedDisplayState = {
   message: RemoteSafeDisplayMessage;
 };
 
+// Storage may be disabled or full on shared tills. Keep the live channel working.
+function readStorage(key: string) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // A stale sale must not replay if writing the new state exceeded quota.
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Storage is inaccessible.
+    }
+  }
+}
+
 function openChannel(): BroadcastChannel | null {
   if (typeof window === "undefined" || !("BroadcastChannel" in window)) return null;
-  return new BroadcastChannel(DISPLAY_CHANNEL);
+  try {
+    return new BroadcastChannel(DISPLAY_CHANNEL);
+  } catch {
+    return null;
+  }
 }
 
 export function isRemoteSafeDisplayMessage(
@@ -100,7 +126,7 @@ function parseCachedState(raw: string | null): CachedDisplayState | null {
 export function postToDisplay(message: DisplayMessage) {
   if (typeof window === "undefined") return;
   if (isRemoteSafeDisplayMessage(message)) {
-    window.localStorage.setItem(
+    writeStorage(
       DISPLAY_STATE_KEY,
       JSON.stringify({ saved_at: Date.now(), message } satisfies CachedDisplayState),
     );
@@ -113,7 +139,7 @@ export function postToDisplay(message: DisplayMessage) {
 
 export function readCachedDisplayMessage(): RemoteSafeDisplayMessage | null {
   if (typeof window === "undefined") return null;
-  return parseCachedState(window.localStorage.getItem(DISPLAY_STATE_KEY))?.message ?? null;
+  return parseCachedState(readStorage(DISPLAY_STATE_KEY))?.message ?? null;
 }
 
 /** Listen across BroadcastChannel and the storage-event fallback. */
@@ -124,12 +150,16 @@ export function subscribeToDisplay(
   if (typeof window === "undefined") return () => undefined;
 
   if (options.replay !== false) {
-    const cached = parseCachedState(window.localStorage.getItem(DISPLAY_STATE_KEY));
+    const cached = parseCachedState(readStorage(DISPLAY_STATE_KEY));
     if (cached) listener(cached.message);
   }
 
   const channel = openChannel();
-  if (channel) channel.onmessage = (event: MessageEvent<DisplayMessage>) => listener(event.data);
+  if (channel) {
+    channel.onmessage = (event: MessageEvent<DisplayMessage | DisplayPresenceMessage>) => {
+      if (event.data && event.data.type !== "display_presence") listener(event.data);
+    };
+  }
 
   const onStorage = (event: StorageEvent) => {
     if (event.key !== DISPLAY_STATE_KEY) return;
@@ -147,7 +177,7 @@ export function subscribeToDisplay(
 /** The display calls this regularly so the till can show a truthful status. */
 export function announceDisplayPresence(at = Date.now()) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(DISPLAY_PRESENCE_KEY, String(at));
+  writeStorage(DISPLAY_PRESENCE_KEY, String(at));
   const channel = openChannel();
   channel?.postMessage({ type: "display_presence", at } satisfies DisplayPresenceMessage);
   channel?.close();
@@ -155,7 +185,7 @@ export function announceDisplayPresence(at = Date.now()) {
 
 export function readDisplayPresence(): number | null {
   if (typeof window === "undefined") return null;
-  const value = Number(window.localStorage.getItem(DISPLAY_PRESENCE_KEY));
+  const value = Number(readStorage(DISPLAY_PRESENCE_KEY));
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
@@ -164,7 +194,7 @@ export function subscribeToDisplayPresence(listener: (at: number) => void): () =
   const channel = openChannel();
   if (channel) {
     channel.onmessage = (event: MessageEvent<DisplayPresenceMessage | DisplayMessage>) => {
-      if (event.data.type === "display_presence") listener(event.data.at);
+      if (event.data?.type === "display_presence") listener(event.data.at);
     };
   }
   const onStorage = (event: StorageEvent) => {

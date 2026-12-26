@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { validateOperationalAcceptance } from "./verify-operational-acceptance.mjs";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_INPUT = "release/operational-acceptance.json";
 const DEFAULT_JSON = "release-evidence/launch-plan.json";
@@ -60,6 +62,8 @@ export function buildLaunchPlan(record, generatedAt = new Date().toISOString()) 
     if (!plan) throw new Error(`No launch plan is defined for ${gate.id}`);
     return { order: index + 1, id: gate.id, status: gate.status, category: plan[0], owner: plan[1], action: plan[2], evidence: gate.evidence || null };
   });
+  const report = validateOperationalAcceptance(record);
+  if (!report.schema_valid) throw new Error(report.errors.join("; "));
   const passed = gates.filter((gate) => gate.status === "pass").length;
   const pending = gates.filter((gate) => gate.status === "pending").length;
   const failed = gates.filter((gate) => gate.status === "fail").length;
@@ -67,7 +71,7 @@ export function buildLaunchPlan(record, generatedAt = new Date().toISOString()) 
     schema_version: 1,
     generated_at: generatedAt,
     summary: { total: gates.length, passed, pending, failed, percent_complete: gates.length ? Math.round((passed / gates.length) * 1000) / 10 : 0 },
-    decision: passed === gates.length && failed === 0 ? "candidate-for-approval" : "no-go",
+    decision: passed === gates.length && failed === 0 && record.exceptions.length === 0 ? "candidate-for-approval" : "no-go",
     next_gate: gates.find((gate) => gate.status !== "pass") ?? null,
     gates,
   };

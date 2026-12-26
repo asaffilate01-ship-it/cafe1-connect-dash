@@ -4,30 +4,30 @@
     {
       "id": "application_ci",
       "status": "pass",
-      "evidence": "local: npm run check on 73d2c36 — typecheck, eslint, 55 unit/script tests, vite build, bundle budget, build output, route coverage all green",
-      "checked_by": "Lovable agent",
-      "checked_at": "2026-08-14T23:21:03.464Z"
+      "evidence": "https://github.com/asaffilate01-ship-it/cafe1-connect-dash/actions/runs/51862816208 @ 8cc158286e823715fa2694527ea9b7986c76b5dc",
+      "checked_by": "github:Codex (GitHub Actions verification)",
+      "checked_at": "2026-12-25T23:45:56.921Z"
     },
     {
       "id": "database_ci",
       "status": "pass",
-      "evidence": "local: npm run verify:migrations on 73d2c36 — integrity passed for 100 migrations, 3 immutable published sets acknowledged",
-      "checked_by": "Lovable agent",
-      "checked_at": "2026-08-14T23:21:03.856Z"
+      "evidence": "https://github.com/asaffilate01-ship-it/cafe1-connect-dash/actions/runs/51862816208 @ 8cc158286e823715fa2694527ea9b7986c76b5dc",
+      "checked_by": "github:Codex (GitHub Actions verification)",
+      "checked_at": "2026-12-25T23:45:56.921Z"
     },
     {
       "id": "codeql",
-      "status": "pending",
-      "evidence": "",
-      "checked_by": "",
-      "checked_at": ""
+      "status": "pass",
+      "evidence": "https://github.com/asaffilate01-ship-it/cafe1-connect-dash/actions/runs/51862816231 @ 8cc158286e823715fa2694527ea9b7986c76b5dc",
+      "checked_by": "github:Codex (GitHub Actions verification)",
+      "checked_at": "2026-12-25T23:45:56.921Z"
     },
     {
       "id": "browser_journeys",
-      "status": "pending",
-      "evidence": "",
-      "checked_by": "",
-      "checked_at": ""
+      "status": "pass",
+      "evidence": "https://github.com/asaffilate01-ship-it/cafe1-connect-dash/actions/runs/51862816203 @ 8cc158286e823715fa2694527ea9b7986c76b5dc",
+      "checked_by": "github:Codex (GitHub Actions verification)",
+      "checked_at": "2026-12-25T23:45:56.921Z"
     },
     {
       "id": "production_smoke",

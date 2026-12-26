@@ -13,7 +13,6 @@ import {
 import { validateUploadSelection } from "./file-validation";
 import "./kitchen-ui.css";
 
-export { matchesUploadAccept, validateUploadSelection } from "./file-validation";
 export type { UploadCandidate, UploadSelectionOptions } from "./file-validation";
 
 /**

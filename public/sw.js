@@ -49,7 +49,10 @@ self.addEventListener("fetch", (event) => {
         if (response.ok && response.type === "basic") void cache.put(request, response.clone());
         return response;
       });
-      return cached ?? fresh;
+      if (!cached) return fresh;
+      // A failed background refresh must not interrupt an offline cache hit.
+      void fresh.catch(() => {});
+      return cached;
     }),
   );
 });

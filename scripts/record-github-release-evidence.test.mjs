@@ -44,7 +44,21 @@ function client(overrides = {}) {
     async getRun(id) {
       return runs[id];
     },
-    async getJobs() {
+    async getJobs(id) {
+      const name = {
+        102: "Desktop and mobile Chromium",
+        103: "JavaScript and TypeScript",
+        104: "Public deployment and headers",
+        105: "Build, audit, smoke and evidence",
+      }[id];
+      if (name)
+        return [
+          {
+            name,
+            status: "completed",
+            conclusion: overrides.skipped === id ? "skipped" : "success",
+          },
+        ];
       return (
         overrides.jobs ?? [
           { name: "Application", status: "completed", conclusion: "success" },
@@ -159,4 +173,34 @@ test("fails closed when a required production job is missing", async () => {
     ),
     /Supabase migrations and pgTAP/,
   );
+});
+
+test("successful workflows with skipped browser, CodeQL or deployment jobs do not count", async () => {
+  const runUrls = {
+    productionChecksUrl: url(101),
+    browserUrl: url(102),
+    codeqlUrl: url(103),
+    productionSmokeUrl: url(104),
+    releaseCandidateUrl: url(105),
+  };
+  const options = { repository, commit, actor: "test", record: freshRecord(), runUrls };
+  for (const skipped of ["102", "103", "104", "105"]) {
+    await assert.rejects(
+      verifyGitHubReleaseEvidence(options, client({ skipped })),
+      /required job did not pass/,
+    );
+  }
+  const previous = await verifyGitHubReleaseEvidence(options, client());
+  const next = await verifyGitHubReleaseEvidence(
+    {
+      ...options,
+      record: previous.record,
+      runUrls: { ...runUrls, productionSmokeUrl: undefined, releaseCandidateUrl: undefined },
+    },
+    client(),
+  );
+  assert.equal(next.report.passed, 4);
+  for (const id of ["production_smoke", "release_evidence"]) {
+    assert.equal(next.record.gates.find((gate) => gate.id === id).status, "pending");
+  }
 });
