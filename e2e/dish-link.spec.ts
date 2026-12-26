@@ -334,3 +334,75 @@ test("dish link search can expand beyond one category without dropping the query
     page.getByRole("heading", { name: "Roll", exact: true }),
   ).toHaveCount(0);
 });
+
+test("pop-out finds dishes by price and opens the chosen duplicate without dropping allergy filters", async ({
+  page,
+}) => {
+  await catalogue(page);
+  await page.goto("/menu?category=drinks");
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  const trigger = page.getByRole("button", { name: "All categories", exact: true });
+  await trigger.click();
+  const finder = page.getByRole("dialog", { name: "Categories" });
+  const input = finder.getByLabel("Find a category or dish");
+  await input.fill("roll under £5");
+  await expect(finder.getByRole("button", { name: /Roll/ })).toHaveCount(1);
+  await input.fill("roll");
+  await expect(finder.getByRole("button", { name: /Roll/ })).toHaveCount(2);
+  const baked = finder.getByRole("button", { name: /Baked to order/ });
+  await expect(baked).toContainText("£5.00");
+  await baked.click();
+  const sheet = page.getByRole("dialog", { name: "Roll" });
+  await expect(sheet).toContainText("Contains Wheat, Milk");
+  await expect(sheet).not.toContainText("Mustard");
+  await expect(sheet.getByRole("button", { name: /choose at least/i })).toBeDisabled();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(input).toHaveValue("roll");
+  await expect(baked).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByLabel("Exclude an allergen").selectOption("Milk");
+  await page.getByRole("button", { name: /Show 0 items/ }).click();
+  await trigger.click();
+  await input.fill("roll");
+  await expect(baked).toHaveCount(0);
+  await input.press("Enter");
+  await expect(sheet).toContainText("Mustard");
+  await sheet.getByRole("button", { name: /Add to basket/ }).click();
+  await trigger.click();
+  await expect(finder.getByRole("link", { name: /View basket/ })).toContainText("£3.00");
+});
+test("kiosk starts with touch categories and retains the basket and touch layout", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await catalogue(page);
+  await page.goto("/menu?kiosk=true");
+  const panel = page.getByRole("dialog", { name: "Choose a category" });
+  const drinks = panel.getByRole("link", { name: "Drinks" });
+  await expect(drinks).toBeVisible();
+  expect((await drinks.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  await drinks.click();
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  await expect(page).toHaveURL(/kiosk=true/);
+  await page.getByRole("button", { name: "Add Tea" }).click();
+  await page.getByRole("button", { name: "All categories", exact: true }).click();
+  await expect(panel.getByRole("link", { name: /View basket/ })).toContainText("£1.50");
+  await panel.getByRole("link", { name: "Breakfast" }).click();
+  await expect(page.getByRole("heading", { name: "Breakfast", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: /View basket/ }).first()).toContainText("£1.50");
+});
+test("phone bottom shortcut opens the finder without resetting the list", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 680 });
+  await catalogue(page);
+  await page.goto("/menu?category=drinks");
+  await page.getByRole("button", { name: /reject non-essential/i }).click();
+  await page
+    .getByRole("navigation", { name: "Main", exact: true })
+    .getByRole("link", { name: "Categories" })
+    .click();
+  const drawer = page.getByRole("dialog", { name: "Categories" });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(/category=drinks/);
+});

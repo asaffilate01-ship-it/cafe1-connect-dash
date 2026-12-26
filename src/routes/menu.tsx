@@ -62,6 +62,7 @@ type MenuSearch = {
   category?: Section;
   dish?: string;
   offers?: boolean;
+  kiosk?: boolean;
   dishId?: string;
   deals?: boolean;
 };
@@ -77,6 +78,7 @@ function parseDishId(value: unknown): string | undefined {
 export const Route = createFileRoute("/menu")({
   loader: loadPublicMenu,
   validateSearch: (s: Partial<Record<keyof MenuSearch, unknown>>): MenuSearch => ({
+    kiosk: s.kiosk === true || s.kiosk === "true" ? true : undefined,
     offers: s.offers === true || s.offers === "true" ? true : undefined,
     juror: s.juror === true || s.juror === "true" ? true : undefined,
     // Old app versions used dish as free text. Never search by name for a broken ID.
@@ -105,7 +107,7 @@ export const Route = createFileRoute("/menu")({
 
 function MenuPage() {
   const initialMenu = Route.useLoaderData() as PublicMenu;
-  const { juror: jurorParam, brand, category, deals, dish, dishId, offers } = Route.useSearch();
+  const { juror: jurorParam, brand, category, deals, dish, dishId, offers, kiosk } = Route.useSearch();
   const selected = category ?? (brand && dishId === undefined ? legacySections[brand] : undefined);
   const navigate = useNavigate({ from: "/menu" });
   const ctx = useOrderContext();
@@ -206,18 +208,16 @@ function MenuPage() {
       return [item.id,{ mods, price:startingPrice(item.price_cents,mods), deal:isValueMealDeal(item.price_cents,mods) }] as const;
     }));
   },[data]);
-  const filtered = useMemo(() => {
-    if (!data) return null;
-
-    const matches = data.items.filter((i) => {
+  // Both searches start from the same dietary and allergy exclusions. Category
+  // navigation may leave a search or deals view, but never clears these filters.
+  const eligible = useMemo(() => data.items.filter((i) => {
       if (vegOnly && !i.is_veg) return false;
       if (i.juror_menu) return false;
 
 
       const offer = offerings.get(i.id);
-      if (!offer || (deals && !offer.deal)) return false;
+      if (!offer) return false;
       if (savedOnly && !favourites.has(i.id)) return false;
-      if (budget.limit !== undefined && (offer.price===null || offer.price>budget.limit)) return false;
       if (temp === "hot" && !i.needs_cooking) return false;
       if (temp === "cold" && i.needs_cooking) return false;
       if (under5 && (offer.price===null || offer.price >= 500)) return false;
@@ -231,12 +231,19 @@ function MenuPage() {
         !(i.dietary_tags ?? []).some((value) => value.toLowerCase() === dietaryTag.toLowerCase())
       )
         return false;
+      return true;
+    }), [data, offerings, savedOnly, favourites, vegOnly, temp, under5, excludedAllergen, dietaryTag]);
+  const filtered = useMemo(() => {
+    const matches = eligible.filter(i=>{
+      const offer = offerings.get(i.id);
+      if (!offer || (deals && !offer.deal)) return false;
+      if (budget.limit !== undefined && (offer.price===null || offer.price>budget.limit)) return false;
       return matchesMenuQuery(i, budget.text, sections[i.section]+" "+i.sourceCategory);
     });
     const items = selected ? matches.filter(i => i.section === selected) : matches;
     const cats = availableSections(items).map(id=>({id,name:sections[id]}));
     return { cats, items, otherMatches: matches.length - items.length };
-  }, [data, offerings, budget, savedOnly, favourites, vegOnly, temp, under5, selected, deals, excludedAllergen, dietaryTag]);
+  }, [eligible, offerings, budget, selected, deals]);
 
   const linkedItem = linked ? filtered?.items.find(item => item.id === dishId && (!brand || item.kitchen === brand)) : undefined;
 
@@ -246,7 +253,7 @@ function MenuPage() {
 
   function clearFilters() {
     resetLocal();
-    void navigate({search: {juror:jurorParam}, replace: linked, resetScroll:false});
+    void navigate({search: {juror:jurorParam,kiosk:kioskView}, replace: linked, resetScroll:false});
   }
   function resetLocal() {
     setQ("");
@@ -306,7 +313,7 @@ function MenuPage() {
   }
   const activeFilters=[savedOnly,vegOnly,under5,temp!=="any",excludedAllergen,dietaryTag].filter(Boolean).length;
   const available = useMemo(() => availableSections(data.items), [data]);
-  const hasDeals = [...offerings.values()].some(o=>o.deal);
+  const hasDeals = eligible.some(i=>offerings.get(i.id)?.deal);
   useEffect(()=>{
     const rail=railRef.current;
     const current=rail?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -315,6 +322,10 @@ function MenuPage() {
   const justAdded = data.items.find(i=>i.id===added && cartState.items.some(line=>line.menu_item_id===i.id));
   const includesDrink = !!justAdded && cartState.items.some(line=>line.menu_item_id===justAdded.id &&
     line.modifiers.some(m=>/^(chips|crisps?)\s*&/i.test(m.name)));
+  function expandSearch() {
+    resultsTop();
+    void navigate({search:{juror:jurorParam,deals,kiosk:kioskView},resetScroll:false});
+  }
   function changeSection() {
     setQ("");
 
@@ -328,15 +339,16 @@ function MenuPage() {
     const origin=bar.previousElementSibling?.getBoundingClientRect().bottom;
     if(origin!==undefined && origin<top) window.scrollBy({top:origin-top,behavior:"instant"});
   }
+  const kioskView = kiosk && !jurySessionActive && !tab && !user ? true : undefined;
   const categories = <>
-    <Link to="/menu" search={{}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={!selected&&!deals?"page":undefined}>All dishes</Link>
-    {hasDeals && <Link to="/menu" search={{deals:true}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={deals?"page":undefined}>Meals up to £6</Link>}
-    {available.map(id=><Link key={id} to="/menu" search={{category:id}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={selected===id?"page":undefined}>
+    <Link to="/menu" search={{kiosk:kioskView}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={!selected&&!deals?"page":undefined}>All dishes</Link>
+    {hasDeals && <Link to="/menu" search={{deals:true,kiosk:kioskView}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={deals?"page":undefined}>Meals up to £6</Link>}
+    {available.map(id=><Link key={id} to="/menu" search={{category:id,kiosk:kioskView}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={selected===id?"page":undefined}>
       <CafePrint section={id}/><span>{sections[id]}</span>
     </Link>)}
   </>;
   return (
-    <div className="c1-menu" data-compact={compact}>
+    <div className="c1-menu" data-compact={compact} data-kiosk={kioskView}>
       <SiteHeader menuBasket={cartCount > 0 && (
         <Link to="/cart" className="c1-header-basket xl:hidden">
           <span className="c1-header-count">{cartCount}</span>
@@ -355,14 +367,14 @@ function MenuPage() {
         </MenuBanner>
         <div className="c1-service">
           <div className="c1-tabs">
-            <Link to="/menu" search={{}} resetScroll={false} onClick={changeSection}
+            <Link to="/menu" search={{kiosk:kioskView}} resetScroll={false} onClick={changeSection}
               aria-current={!selected&&!deals?"page":undefined}>Menu</Link>
             {!jurySessionActive && !tab && <MenuOffers initialOpen={offers} hasDeals={hasDeals} onSelect={changeSection}/>}
           </div>
           <div><Link to="/jury-menu" search={{code:undefined,room:undefined}}>Jury only</Link>
           <a href="/judges">Judges’ room</a>
           <MenuInfo search={term=>{
-            void navigate({search:{juror:jurorParam},replace:linked,resetScroll:false});
+            void navigate({search:{juror:jurorParam,kiosk:kioskView},replace:linked,resetScroll:false});
             setQ(term);setAdded(undefined);resultsTop();
           }} /></div>
         </div>
@@ -389,13 +401,25 @@ function MenuPage() {
       <div className="c1-dock" ref={stickyBarRef}>
         <div className="c1-width">
           <div className="c1-tools">
-            {available.length>0 && <CategoryFinder available={available} select={changeSection}
-              current={selected} deals={deals} hasDeals={hasDeals} />}
+            {available.length>0 && <CategoryFinder items={eligible} offerings={offerings} select={changeSection}
+              current={selected} deals={deals} hasDeals={hasDeals} kiosk={kioskView}
+              startOpen={!!kioskView && !selected && !deals && !linked && !offers && !dish}
+              filtered={activeFilters>0} basketCount={cartCount} basketTotal={cartTotal}
+              onAdded={id=>{
+                setAdded(id);
+                if(!filtered.items.some(item=>item.id===id)) toast.success("Added to your basket");
+              }} />}
             <div className="c1-find">
               <Search size={19}/>
               <input ref={searchRef} aria-label="Search the menu" placeholder="Search" value={q} maxLength={120}
-                onKeyDown={e=>{if(e.key==="Escape"){setQ("");resultsTop()}}}
-                onChange={e=>{resultsTop();setAdded(undefined);setQ(e.target.value)}}/>
+                onKeyDown={e=>{if(e.nativeEvent.isComposing) return;
+                  if(e.key==="Escape"){setQ("");resultsTop()}
+                  if(e.key==="Enter"){
+                    e.currentTarget.blur();
+                    if(!filtered.items.length && filtered.otherMatches) expandSearch();
+                    else resultsTop();
+                  }}}
+                enterKeyHint="search" onChange={e=>{resultsTop();setAdded(undefined);setQ(e.target.value)}}/>
               {q && <button aria-label="Clear search" onClick={()=>{resultsTop();setQ("");searchRef.current?.focus()}}><X size={18}/></button>}
             </div>
 
@@ -521,15 +545,12 @@ function MenuPage() {
                 {q ? `Nothing matches “${q}”.` : savedOnly ? "No saved dishes match these filters." : "No matching items are available just now."}
               </p>
               {selected && filtered.otherMatches > 0 && (
-                <button className="c1-order mt-4" onClick={() => {
-                  resultsTop();
-                  void navigate({ search: { juror: jurorParam, deals }, resetScroll: false });
-                }}>
+                <button className="c1-order mt-4" onClick={expandSearch}>
                   Show {formatCount(filtered.otherMatches, "match", "matches")} across all categories
                 </button>
               )}
               <button
-                onClick={()=>{setQ("");setAdded(undefined);void navigate({search:{juror:jurorParam},resetScroll:false});resultsTop()}}
+                onClick={()=>{setQ("");setAdded(undefined);void navigate({search:{juror:jurorParam,kiosk:kioskView},resetScroll:false});resultsTop()}}
                 className="mt-4 min-h-11 rounded-full border border-border px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary"
               >
                 {activeFilters ? "All categories with these filters" : "Show all dishes"}
@@ -537,6 +558,10 @@ function MenuPage() {
             </div>
           )}
 
+          {selected && q.trim() && filtered.otherMatches>0 && filtered.items.length>0 &&
+            <button className="c1-text mb-2 underline" onClick={expandSearch}>
+              Show {formatCount(filtered.otherMatches,"more match","more matches")} in other categories
+            </button>}
           {filtered?.cats.map((cat) => {
             const items = filtered.items.filter((i) => i.section === cat.id);
             if (!items.length) return null;
@@ -578,9 +603,9 @@ function MenuPage() {
                             <nav aria-label="Complete your order" className="c1-next">
                               <span role="status">{justAdded.name} · {cartState.items.filter(line=>line.menu_item_id===i.id).reduce((sum,line)=>sum+line.qty,0)} in basket</span>
                               {!includesDrink && justAdded.section!=="drinks" && justAdded.section!=="desserts" && available.includes("drinks") &&
-                                <Link to="/menu" search={{category:"drinks"}} onClick={changeSection}>Add a drink</Link>}
+                                <Link to="/menu" search={{category:"drinks",kiosk:kioskView}} onClick={changeSection}>Add a drink</Link>}
                               {justAdded.section!=="desserts" && available.includes("desserts") &&
-                                <Link to="/menu" search={{category:"desserts"}} onClick={changeSection}>Desserts</Link>}
+                                <Link to="/menu" search={{category:"desserts",kiosk:kioskView}} onClick={changeSection}>Desserts</Link>}
                               <Link to="/cart">Review order →</Link>
                             </nav>
                           )}
