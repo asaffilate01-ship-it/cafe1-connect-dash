@@ -39,7 +39,7 @@ export function LocalSearchPage({ config }: { config: LocalSearchPageConfig }) {
       <main>
         <section className="relative overflow-hidden border-b border-border bg-secondary/45">
           <div className="pointer-events-none absolute -left-28 top-10 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 lg:grid-cols-[1fr_0.86fr] lg:items-center lg:py-20">
+          <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_0.86fr] lg:items-center lg:py-10">
             <div className="relative z-10">
               <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
                 <ol className="flex flex-wrap items-center gap-2">
@@ -54,7 +54,7 @@ export function LocalSearchPage({ config }: { config: LocalSearchPageConfig }) {
                   </li>
                 </ol>
               </nav>
-              <p className="mt-7 text-sm font-semibold uppercase tracking-[0.2em] text-primary">
+              <p className="mt-4 text-sm font-semibold uppercase tracking-[0.2em] text-primary">
                 {config.eyebrow}
               </p>
               <h1 className="mt-3 max-w-3xl font-display text-4xl font-bold leading-[0.98] sm:text-6xl">
@@ -97,7 +97,7 @@ export function LocalSearchPage({ config }: { config: LocalSearchPageConfig }) {
               {
                 Icon: Clock3,
                 title: "Monday to Friday",
-                text: "Open 8:30am–4:30pm. Closed weekends and public holidays.",
+                text: "Open 9am–4pm. Closed weekends and public holidays.",
               },
               {
                 Icon: MapPin,
@@ -106,8 +106,8 @@ export function LocalSearchPage({ config }: { config: LocalSearchPageConfig }) {
               },
               {
                 Icon: Bike,
-                title: "Four ways to order",
-                text: "Dine in, take away, collect or choose local delivery.",
+                title: "Choose your service",
+                text: "Dine in, collect or check your postcode for delivery.",
               },
               {
                 Icon: Coffee,
@@ -219,8 +219,7 @@ export function LocalSearchPage({ config }: { config: LocalSearchPageConfig }) {
                   Order online or visit us at the Crown Court.
                 </h2>
                 <p className="mt-3 max-w-2xl opacity-90">
-                  {NAP.streetAddress}, {NAP.addressLocality}, {NAP.postalCode}. Collection, dine-in
-                  and takeaway are available 8:30am–4:30pm; delivery runs 9:00am–4:00pm on open weekdays.
+                  {NAP.streetAddress}, {NAP.addressLocality}, {NAP.postalCode}. Check today’s service and delivery options on the menu.
                 </p>
               </div>
               <a

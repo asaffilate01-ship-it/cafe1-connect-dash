@@ -113,6 +113,27 @@ describe("postcodes and marketplace availability", () => {
       }),
     ).toMatchObject({ ok: true, fulfilled_by: "uber_direct" });
   });
+  it("never accepts a partial geocode as postcode coverage", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "synthetic");
+    vi.stubEnv("GOOGLE_MAPS_API_KEY", "synthetic");
+    const response = () =>
+      Response.json({
+        status: "OK",
+        results: [{ partial_match: true, geometry: { location: { lat: 51, lng: 0 } } }],
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response()),
+    );
+    const result = await checkDeliveryArea("AL2 1YY", {
+      delivery_origin_postcode: "AL2 1ZZ",
+      delivery_radius_m: 805,
+      delivery_open_time: "09:00",
+      delivery_close_time: "16:00",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.distance_m).toBeUndefined();
+  });
   it("omits ambiguous, unavailable and filtered favourites", () => {
     const items = [
       { id: "1", name: "Roll" },

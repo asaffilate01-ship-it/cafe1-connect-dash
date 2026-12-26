@@ -319,7 +319,7 @@ function OrderDirect() {
             <div className="card-3d mt-10 p-8 text-center">
               <h2 className="font-display text-3xl font-bold">Ready when you are.</h2>
               <p className="mx-auto mt-3 max-w-md text-muted-foreground">
-                Browse the live menu, choose dine in, collection or delivery, and pay in a tap.
+                Choose dine in, collection or delivery, then pick your dishes and review your order.
               </p>
               <Link
                 to="/menu"

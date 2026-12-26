@@ -37,8 +37,9 @@ export async function geocodePostcode(postcode: string): Promise<LatLng | null> 
     }
     const json = (await res.json()) as {
       status?: string;
-      results?: Array<{ geometry?: { location?: { lat: number; lng: number } } }>;
+      results?: Array<{ partial_match?: boolean; geometry?: { location?: { lat: number; lng: number } } }>;
     };
+    if (json.status !== "OK" || json.results?.[0]?.partial_match) return null;
     const loc = json.results?.[0]?.geometry?.location;
     if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return null;
     const out = { lat: loc.lat, lng: loc.lng };

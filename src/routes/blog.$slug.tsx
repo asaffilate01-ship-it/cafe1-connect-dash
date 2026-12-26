@@ -171,12 +171,12 @@ function BlogPost() {
         </header>
 
         {post.cover_url && (
-          <div className="mt-8 overflow-hidden rounded-2xl border border-border">
+          <div className="mt-4 overflow-hidden rounded-2xl border border-border">
             <img src={post.cover_url} alt={post.title} className="max-h-[38svh] w-full object-cover" />
           </div>
         )}
 
-        {post.excerpt && <p className="mt-8 text-lg text-muted-foreground">{post.excerpt}</p>}
+        {post.excerpt && <p className="mt-4 text-base text-muted-foreground">{post.excerpt}</p>}
 
         <BlogContent markdown={post.body_md} />
 

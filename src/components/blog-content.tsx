@@ -42,8 +42,33 @@ function inlineMarkdown(text: string): ReactNode[] {
 
 export function BlogContent({ markdown }: { markdown: string }) {
   const blocks = markdown.split(/\n{2,}/);
+  const chapters = blocks.flatMap((block, index) => {
+    const line = block.trim();
+    if (!line.startsWith("## ")) return [];
+    const label = line
+      .slice(3)
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replaceAll("**", "");
+    return [{ index, label }];
+  });
   return (
     <div className="prose prose-neutral mt-6 max-w-none dark:prose-invert">
+      {chapters.length >= 3 && (
+        <details className="not-prose rounded-2xl border border-border bg-card px-4 py-1">
+          <summary className="cursor-pointer py-3 font-bold">Jump to a section</summary>
+          <nav aria-label="In this guide">
+            {chapters.map(({ index, label }) => (
+              <a
+                key={index}
+                className="flex min-h-11 items-center border-t border-border py-2 text-sm font-semibold text-primary hover:underline"
+                href={"#guide-" + index}
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+        </details>
+      )}
       {blocks.map((block, index) => {
         const trimmed = block.trim();
         if (!trimmed) return null;
@@ -55,7 +80,12 @@ export function BlogContent({ markdown }: { markdown: string }) {
           );
         if (trimmed.startsWith("## "))
           return (
-            <h2 key={index} className="mt-10 font-display text-2xl font-bold">
+            <h2
+              key={index}
+              tabIndex={-1}
+              id={"guide-" + index}
+              className="mt-8 scroll-mt-28 font-display text-2xl font-bold"
+            >
               {inlineMarkdown(trimmed.slice(3))}
             </h2>
           );
