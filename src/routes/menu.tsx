@@ -1,4 +1,4 @@
-import { CategoryFinder } from "@/components/category-finder";
+import { CategoryFinder, type DishPanel } from "@/components/category-finder";
 import { MenuOffers } from "@/components/menu-offers";
 import { useTab } from "@/lib/tab";
 import { DishPrint } from "@/components/dish-print";
@@ -340,10 +340,16 @@ function MenuPage() {
     if(origin!==undefined && origin<top) window.scrollBy({top:origin-top,behavior:"instant"});
   }
   const kioskView = kiosk && !jurySessionActive && !tab && !user ? true : undefined;
+  const [panel,setPanel] = useState<DishPanel>(()=>kioskView && !selected && !deals && !linked && !offers && !dish ? "index" : null);
+  function openSection(e:React.MouseEvent, section:DishPanel) {
+    if(e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)return;
+    changeSection();
+    setPanel(section);
+  }
   const categories = <>
-    <Link to="/menu" search={{kiosk:kioskView}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={!selected&&!deals?"page":undefined}>All dishes</Link>
-    {hasDeals && <Link to="/menu" search={{deals:true,kiosk:kioskView}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={deals?"page":undefined}>Meals up to £6</Link>}
-    {available.map(id=><Link key={id} to="/menu" search={{category:id,kiosk:kioskView}} onClick={changeSection} activeOptions={{exact:true}} resetScroll={false} aria-current={selected===id?"page":undefined}>
+    <Link to="/menu" search={{kiosk:kioskView}} onClick={e=>openSection(e,"all")} activeOptions={{exact:true}} resetScroll={false} aria-current={!selected&&!deals?"page":undefined}>All dishes</Link>
+    {hasDeals && <Link to="/menu" search={{deals:true,kiosk:kioskView}} onClick={e=>openSection(e,"deals")} activeOptions={{exact:true}} resetScroll={false} aria-current={deals?"page":undefined}>Meals up to £6</Link>}
+    {available.map(id=><Link key={id} to="/menu" search={{category:id,kiosk:kioskView}} onClick={e=>openSection(e,id)} activeOptions={{exact:true}} resetScroll={false} aria-current={selected===id?"page":undefined}>
       <CafePrint section={id}/><span>{sections[id]}</span>
     </Link>)}
   </>;
@@ -403,7 +409,8 @@ function MenuPage() {
           <div className="c1-tools">
             {available.length>0 && <CategoryFinder items={eligible} offerings={offerings} select={changeSection}
               current={selected} deals={deals} hasDeals={hasDeals} kiosk={kioskView}
-              startOpen={!!kioskView && !selected && !deals && !linked && !offers && !dish}
+              panel={panel} setPanel={setPanel}
+              quickAdd={item=>addSimple(item,cartState.items.filter(line=>line.menu_item_id===item.id))}
               filtered={activeFilters>0} basketCount={cartCount} basketTotal={cartTotal}
               onAdded={id=>{
                 setAdded(id);
@@ -686,6 +693,13 @@ type MenuItem = {
 };
 
 
+function addSimple(item: MenuItem, lines:ReturnType<typeof cart.get>["items"]) {
+  if(lines.some(line=>line.notes || line.modifiers.length))return "review" as const;
+  const problem = cart.add({ kitchen:item.kitchen, menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
+  if(problem){toast.error(problem);return "blocked" as const}
+  return "added" as const;
+}
+
 function ItemCard({
   item,
   price,
@@ -732,13 +746,9 @@ function ItemCard({
   }
 
   function quickAdd() {
-    if (hasMods || lines.some(line=>line.notes || line.modifiers.length)) {
-      setOpen(true);
-      return;
-    }
-    const problem = cart.add({ kitchen:item.kitchen, menu_item_id: item.id, name: item.name, base_price_cents: item.price_cents });
-    if (problem) { toast.error(problem); return; }
-    onAdded();
+    const result = hasMods ? "review" : addSimple(item, lines);
+    if (result === "review") setOpen(true);
+    if (result === "added") onAdded();
   }
 
   function decrement() {

@@ -586,8 +586,13 @@ function ItemRow({
       .from("menu_items")
       .update(patch)
       .eq("id", it.id);
-    if (error) toast.error(error.message);
-    else onChanged();
+    if (error) {
+      if ("image_url" in patch) setForm(current=>({...current,image_url:it.image_url}));
+      toast.error(error.message);
+      return false;
+    }
+    onChanged();
+    return true;
   }
 
   const [addingOptions, setAddingOptions] = useState(false);
@@ -696,12 +701,11 @@ function ItemRow({
         .from("menu-images")
         .upload(path, f, { upsert: true, contentType: f.type });
       if (up.error) throw up.error;
-      const { data } = await supabase.storage
+      const { data, error: linkError } = await supabase.storage
         .from("menu-images")
         .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-      const url = data?.signedUrl ?? null;
-      await save({ image_url: url });
-      toast.success("Image uploaded");
+      if (linkError || !data?.signedUrl) throw new Error("Could not link the photo. The previous image is unchanged.");
+      if (await save({image_url:data.signedUrl})) toast.success("Dish photo saved");
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Upload failed");
     } finally {
@@ -727,9 +731,12 @@ function ItemRow({
           <input
             type="file"
             accept="image/*"
+            disabled={uploading}
+            aria-label={"Upload dish photo for "+it.name}
             className="absolute inset-0 cursor-pointer opacity-0"
             onChange={(e) => {
               const f = e.target.files?.[0];
+              e.currentTarget.value = "";
               if (f) onFile(f);
             }}
           />

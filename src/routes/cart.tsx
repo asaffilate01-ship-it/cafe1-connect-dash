@@ -154,7 +154,7 @@ function CartPage() {
               {c.items.map((i) => (
                 <li key={i.id} className="flex scroll-mt-48 flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
                   <div className="w-full min-w-0 break-words sm:flex-1">
-                    <p className="flex items-center gap-2 font-semibold">{checked && <DishPrint variant="small" category={products.get(i.menu_item_id)?.sourceCategory} name={i.name}/>}{i.name}</p>
+                    <p className="flex items-center gap-2 font-semibold">{checked && <DishPrint variant="small" photo={products.get(i.menu_item_id)?.image_url} category={products.get(i.menu_item_id)?.sourceCategory} name={i.name}/>}{i.name}</p>
                     {i.modifiers?.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1 text-xs text-primary">
                         {i.modifiers.map((m) => (
@@ -241,7 +241,7 @@ function CartPage() {
                     <button key={item.id} type="button" aria-haspopup="dialog" onClick={event=>{
                       editButton.current=event.currentTarget;setEditing(null);setExtra(item.id)
                     }} className="flex min-h-16 items-center gap-2 border bg-card p-3 text-left text-sm hover:border-primary">
-                      <DishPrint variant="small" category={item.sourceCategory} name={item.name}/>
+                      <DishPrint variant="small" photo={item.image_url} category={item.sourceCategory} name={item.name}/>
                       <span className="min-w-0 flex-1"><b>{item.name}</b><span className="block text-muted-foreground">{custom?"From ":""}+{money(price)}</span></span>
                       <Plus className="size-5 shrink-0 text-primary" aria-hidden/>
                     </button>

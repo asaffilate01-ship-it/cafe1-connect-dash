@@ -1,9 +1,12 @@
 import { registerRootComponent } from "expo";
 import { normalise, priceLabel, findDishes } from "./menu-finder";
 import { dishPath } from "./dish-link";
-import React, { useState, useEffect } from "react";
+import MenuImage from "./MenuImage";
+import React, { useState, useEffect, useRef } from "react";
 import {
   useWindowDimensions,
+  Animated,
+  AccessibilityInfo,
   ScrollView,
   View,
   Text,
@@ -85,17 +88,54 @@ function App() {
     };
   }, [retry]);
   const categories = [...new Set(items.map((i) => i.category).filter(Boolean))];
-  const sections = ["", ...categories].filter((name) =>
-    normalise(name || "All dishes").includes(normalise(sectionSearch)),
-  );
+  const [browse, setBrowse] = useState(null);
+  const listing = browse !== null;
+  const panelWidth = Math.min(width, 560);
+  const slide = useRef(new Animated.Value(-560)).current;
+  useEffect(() => {
+    if (!showCategories) return;
+    let active = true;
+    slide.setValue(-560);
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => true)
+      .then((reduced) => {
+        if (active)
+          Animated.timing(slide, {
+            toValue: 0,
+            duration: reduced ? 0 : 220,
+            useNativeDriver: true,
+          }).start();
+      });
+    return () => {
+      active = false;
+      slide.stopAnimation();
+    };
+  }, [showCategories, slide]);
+  function back() {
+    Keyboard.dismiss();
+    if (!listing) return setShowCategories(false);
+    setBrowse(null);
+    setSectionSearch("");
+  }
+  const sectionByName = new Map(items.map((item) => [item.category, item.section]));
+  const sections = listing
+    ? []
+    : ["", ...categories].filter((name) =>
+        normalise(name || "All dishes").includes(normalise(sectionSearch)),
+      );
   function selectSection(name) {
     Keyboard.dismiss();
     setCategory(name);
     setQuery("");
-    setShowCategories(false);
+    setSectionSearch("");
+    setBrowse(name);
+    setShowCategories(true);
   }
   const matches = findDishes(items, query);
-  const dishMatches = sectionSearch.trim() ? findDishes(items, sectionSearch) : [];
+  const dishMatches =
+    listing || sectionSearch.trim()
+      ? findDishes(browse ? items.filter((item) => item.category === browse) : items, sectionSearch)
+      : [];
   function openDish(item) {
     Keyboard.dismiss();
     setShowCategories(false);
@@ -188,26 +228,30 @@ function App() {
           </Pressable>
         )}
       </View>
-      <Modal
-        visible={showCategories}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowCategories(false)}
-      >
-        <View
-          style={{ flex: 1, backgroundColor: "rgba(0,25,21,0.52)", justifyContent: "flex-end" }}
-        >
-          <View
-            onAccessibilityEscape={() => setShowCategories(false)}
+      <Modal visible={showCategories} animationType="none" transparent onRequestClose={back}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,25,21,0.52)" }}>
+          <Pressable
+            accessible={false}
+            onPress={() => setShowCategories(false)}
+            style={{ position: "absolute", inset: 0 }}
+          />
+          <Animated.View
+            onAccessibilityEscape={back}
             accessibilityViewIsModal
             style={{
               backgroundColor: "#faf6ed",
-              maxHeight: "90%",
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              padding: 16,
-              paddingBottom: 32,
+              width: panelWidth,
+              flex: 1,
+              paddingHorizontal: 14,
+              paddingTop:
+                Platform.OS === "ios"
+                  ? compact
+                    ? 8
+                    : 56
+                  : Math.max(8, StatusBar.currentHeight || 0),
+              paddingBottom: compact ? 16 : 32,
               gap: 8,
+              transform: [{ translateX: slide }],
             }}
           >
             <View
@@ -217,11 +261,21 @@ function App() {
                 justifyContent: "space-between",
               }}
             >
+              {listing && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Back to categories"
+                  onPress={back}
+                  style={{ minHeight: 48, minWidth: 48, justifyContent: "center" }}
+                >
+                  <Text style={{ fontSize: 24, color: "#10372f" }}>←</Text>
+                </Pressable>
+              )}
               <Text
                 accessibilityRole="header"
-                style={{ fontSize: 22, fontWeight: "800", color: "#10372f" }}
+                style={{ flex: 1, fontSize: 22, fontWeight: "800", color: "#10372f" }}
               >
-                Categories
+                {listing ? browse || "All dishes" : "Categories"}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -232,7 +286,7 @@ function App() {
               </Pressable>
             </View>
             <TextInput
-              accessibilityLabel="Find a category or dish"
+              accessibilityLabel={listing ? "Find a dish" : "Find a category or dish"}
               returnKeyType="search"
               onSubmitEditing={() => {
                 if (dishMatches.length === 1) openDish(dishMatches[0]);
@@ -241,7 +295,7 @@ function App() {
               value={sectionSearch}
               onChangeText={setSectionSearch}
               maxLength={120}
-              placeholder="Find a category or dish"
+              placeholder={listing ? "Find a dish" : "Find a category or dish"}
               placeholderTextColor="#645950"
               style={{
                 minHeight: 48,
@@ -254,6 +308,7 @@ function App() {
             />
             <ScrollView
               keyboardShouldPersistTaps="handled"
+              key={browse ?? "categories"}
               automaticallyAdjustKeyboardInsets
               contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
             >
@@ -267,7 +322,10 @@ function App() {
                   accessibilityState={{ selected: name === category }}
                   onPress={() => selectSection(name)}
                   style={{
-                    width: fontScale > 1.4 ? "100%" : width > 660 ? "32%" : "48%",
+                    width: fontScale > 1.25 || panelWidth < 355 ? "100%" : "48%",
+                    flexDirection: "row",
+                    gap: 6,
+                    alignItems: "center",
                     padding: 9,
                     minHeight: 48,
                     justifyContent: "center",
@@ -275,8 +333,13 @@ function App() {
                     borderRadius: 12,
                   }}
                 >
+                  {!!name && <MenuImage item={{ section: sectionByName.get(name) }} size={32} />}
                   <Text
-                    style={{ fontWeight: "700", color: name === category ? "white" : "#10372f" }}
+                    style={{
+                      flexShrink: 1,
+                      fontWeight: "700",
+                      color: name === category ? "white" : "#10372f",
+                    }}
                   >
                     {name || "All dishes"}
                   </Text>
@@ -295,23 +358,28 @@ function App() {
                     borderRadius: 12,
                     gap: 4,
                     minHeight: 56,
+                    flexDirection: "row",
+                    alignItems: "center",
                   }}
                 >
-                  <Text style={{ fontWeight: "800", color: "#10372f", fontSize: 17 }}>
-                    {item.name} · {priceLabel(item)}
-                  </Text>
-                  <Text style={{ color: "#645950" }}>
-                    {item.category}
-                    {item.description ? " · " + item.description : ""}
-                  </Text>
-                  {!!item.allergens?.length && (
-                    <Text style={{ color: "#645950" }}>Contains {item.allergens.join(", ")}</Text>
-                  )}
-                  <Text style={{ fontWeight: "700", color: "#9d2018" }}>Customise ↗</Text>
+                  <MenuImage item={item} />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ fontWeight: "800", color: "#10372f", fontSize: 17 }}>
+                      {item.name} · {priceLabel(item)}
+                    </Text>
+                    <Text style={{ color: "#645950" }}>
+                      {item.category}
+                      {item.description ? " · " + item.description : ""}
+                    </Text>
+                    {!!item.allergens?.length && (
+                      <Text style={{ color: "#645950" }}>Contains {item.allergens.join(", ")}</Text>
+                    )}
+                    <Text style={{ fontWeight: "700", color: "#9d2018" }}>Customise ↗</Text>
+                  </View>
                 </Pressable>
               ))}
             </ScrollView>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -321,6 +389,7 @@ function App() {
           onPress={() => {
             Keyboard.dismiss();
             setSectionSearch("");
+            setBrowse(null);
             setShowCategories(true);
           }}
           style={{
@@ -350,9 +419,13 @@ function App() {
                 backgroundColor: key === category ? "#9d2018" : "white",
                 borderRadius: 22,
                 minHeight: 44,
-                paddingHorizontal: 16,
+                paddingHorizontal: 12,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
               }}
             >
+              {!!key && <MenuImage item={{ section: sectionByName.get(key) }} size={28} />}
               <Text
                 style={{
                   fontWeight: "600",
@@ -409,8 +482,15 @@ function App() {
               borderColor: "#e8dfd4",
             })}
           >
-            <Text style={{ color: "#745143", fontSize: 13 }}>{item.category}</Text>
-            <Text style={{ fontWeight: "700", fontSize: 19, color: "#302019" }}>{item.name}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <MenuImage item={item} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: "#745143", fontSize: 13 }}>{item.category}</Text>
+                <Text style={{ fontWeight: "700", fontSize: 19, color: "#302019" }}>
+                  {item.name}
+                </Text>
+              </View>
+            </View>
             {!!item.description && (
               <Text numberOfLines={2} style={{ color: "#645950", lineHeight: 20 }}>
                 {item.description}

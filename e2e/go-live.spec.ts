@@ -143,11 +143,18 @@ test("browse and customise without blocking setup or clipped controls", async ({
   await expect(basket).toContainText("£4.50");
   const categories = page.getByRole("navigation",{name:"Food categories"});
   await categories.getByRole("link",{name:"Drinks"}).click();
+  const drinkList=page.getByRole("dialog",{name:"Drinks",exact:true});
+  await expect(drinkList).toBeVisible();
+  await expect(drinkList.getByRole("link",{name:/View basket/})).toContainText("£4.50");
+  await drinkList.getByRole("button",{name:"Close"}).click();
   await expect(page.getByRole("heading",{level:1})).toHaveText("Drinks");
   await expect(dish).toHaveCount(0);
   await page.getByRole("button",{name:"Add Tea"}).click();
   await expect(basket).toContainText("£6.00");
   await categories.getByRole("link",{name:"Breakfast"}).click();
+  const breakfastList=page.getByRole("dialog",{name:"Breakfast",exact:true});
+  await expect(breakfastList.getByRole("button",{name:"Customise Breakfast roll"})).toBeVisible();
+  await breakfastList.getByRole("button",{name:"Close"}).click();
   await expect(dish).toBeVisible();
   await expect(basket).not.toContainText("brands");
   await basket.click();

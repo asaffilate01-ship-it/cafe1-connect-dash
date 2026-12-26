@@ -1,24 +1,7 @@
 import { normaliseMenuSearch as normal } from "./menu-discovery";
 import { sectionFor } from "./menu-sections";
 
-// For display only. Product IDs, modifiers, ingredients and pricing always come
-// from the catalogue. Explicit categories disambiguate short duplicate names.
-export const dishPrints = [
-  ["english", "desi", "omelette", "sausage", "beans", "hash"],
-  ["mac", "rice", "naan", "flatbread", "creamy", "wok"],
-  ["baguette", "shawarma", "beefBurger", "chickenBurger", "nuggets", "loaded"],
-  ["pasty", "quiche", "potato", "pie", "jamun", "pudding"],
-  ["tea", "latte", "cappuccino", "iced", "matcha", "lassi"],
-  ["cola", "orange", "water", "pink", "chocolate", "cooler"],
-] as const;
-
-export const extraPrints = [
-  ["tomatoes", "fish", "mushrooms", "fried", "scrambled"],
-  ["boiled", "rashers", "butter", "beanToast", "cheeseToast"],
-  ["spread", "jam", "marmalade", "espresso", "cocoa"],
-  ["eggSandwich", "tunaSandwich", "chickenWrap", "chickenSalad", "chana"],
-  ["sprinkle", "croissant", "crisps", "energy", "berry"],
-] as const;
+export { dishPrints, extraPrints } from "./art-sheets";
 
 export function dishArt(category: string, name: string) {
   const n = normal(name);
