@@ -127,7 +127,10 @@ export function externalClaimsFromCsv(text: string): ExternalPaidClaim[] {
   for (const row of rows.slice(1)) {
     const code = (row[id] ?? "").trim().toUpperCase();
     const rawDate = (row[date] ?? "").trim();
-    if (!code || !rawDate) continue;
+    if (!row.some((value) => value.trim())) continue;
+    if (!code || !rawDate) {
+      throw new Error("A court expense row is missing its Juror ID or Date. Correct the export before comparing.");
+    }
     if (!/^[A-Z0-9-]{3,40}$/.test(code)) {
       throw new Error("Invalid Juror ID in comparison file.");
     }
@@ -137,6 +140,9 @@ export function externalClaimsFromCsv(text: string): ExternalPaidClaim[] {
     const paidValues = ["paid", "claimed", "approved", "settled", "completed", "processed",
       "reimbursed", "payment made", "yes", "true", "1"];
     if (unpaid.includes(paidStatus)) continue;
+    if (paid >= 0 && !paidStatus) {
+      throw new Error("A court expense row has no payment status. Correct the export before comparing.");
+    }
     if (paidStatus && !paidValues.includes(paidStatus)) {
       throw new Error("Unknown HMCTS payment status: " + paidStatus +
         ". Filter the court export to paid records before comparing.");
@@ -204,4 +210,24 @@ export function cafeClaimsFromCsv(text: string): ClaimDailyTotal[] {
   return [...combined.values()].sort(
     (a, b) => a.date.localeCompare(b.date) || a.juror_id.localeCompare(b.juror_id),
   );
+}
+
+/** Only the newest file selection may publish its result or error. */
+export function createLatestClaimImport<T>() {
+  let revision = 0;
+  return async (
+    read: () => Promise<T>,
+    onStart: () => void,
+    onSuccess: (value: T) => void,
+    onError: (error: unknown) => void,
+  ) => {
+    const current = ++revision;
+    onStart();
+    try {
+      const value = await read();
+      if (current === revision) onSuccess(value);
+    } catch (error) {
+      if (current === revision) onError(error);
+    }
+  };
 }

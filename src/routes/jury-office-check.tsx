@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import {
   cafeClaimsFromCsv,
+  createLatestClaimImport,
   duplicateClaimsAgainstCourt,
   externalClaimsFromCsv,
   type ClaimDailyTotal,
@@ -28,12 +29,17 @@ export const Route = createFileRoute("/jury-office-check")({
 });
 
 function JuryOfficeCheck() {
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => { setInteractive(true); }, []);
   const [days, setDays] = useState(["", "", ""]);
   const [attended, used, claimed] = days.map(Number);
   const complete = days.every((d) => /^\d{1,3}$/.test(d) && Number(d) <= 366);
   const [cafe, setCafe] = useState<ClaimDailyTotal[] | null>(null);
   const [court, setCourt] = useState<ExternalPaidClaim[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [cafeError, setCafeError] = useState<string | null>(null);
+  const [courtError, setCourtError] = useState<string | null>(null);
+  const loadCafe = useMemo(() => createLatestClaimImport<ClaimDailyTotal[]>(), []);
+  const loadCourt = useMemo(() => createLatestClaimImport<ExternalPaidClaim[]>(), []);
   const overlaps = useMemo(
     () => (cafe && court ? duplicateClaimsAgainstCourt(cafe, court) : null),
     [cafe, court],
@@ -41,21 +47,27 @@ function JuryOfficeCheck() {
 
   async function load(file: File | undefined, kind: "cafe" | "court") {
     if (!file) return;
-    setError(null);
-    try {
+    const read = async () => {
       if (!file.name.toLowerCase().endsWith(".csv") || file.size > 3_000_000) {
-        throw new Error(
-          "Choose a CSV file exported from Excel (maximum 3 MB).",
-        );
+        throw new Error("Choose a CSV file exported from Excel (maximum 3 MB).");
       }
-      const text = await file.text();
-      if (kind === "cafe") setCafe(cafeClaimsFromCsv(text));
-      else setCourt(externalClaimsFromCsv(text));
-    } catch (cause) {
-      if (kind === "cafe") setCafe(null);
-      else setCourt(null);
-      setError(
-        cause instanceof Error ? cause.message : "File could not be read.",
+      return file.text();
+    };
+    const message = (cause: unknown) =>
+      cause instanceof Error ? cause.message : "File could not be read.";
+    if (kind === "cafe") {
+      await loadCafe(
+        async () => cafeClaimsFromCsv(await read()),
+        () => { setCafe(null); setCafeError(null); },
+        setCafe,
+        (cause) => setCafeError(message(cause)),
+      );
+    } else {
+      await loadCourt(
+        async () => externalClaimsFromCsv(await read()),
+        () => { setCourt(null); setCourtError(null); },
+        setCourt,
+        (cause) => setCourtError(message(cause)),
       );
     }
   }
@@ -172,6 +184,7 @@ function JuryOfficeCheck() {
             this checker. Use Juror IDs only. Leave out names and case details.
           </p>
         </div>
+        {!interactive && <p role="status" className="mt-3 text-sm text-muted-foreground">Preparing the local file checker…</p>}
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <section className="rounded-2xl border border-border bg-card p-6">
             <FileSpreadsheet className="h-7 w-7 text-primary" />
@@ -192,6 +205,7 @@ function JuryOfficeCheck() {
             <input
               id="cafe-claim-file"
               type="file"
+              disabled={!interactive}
               accept=".csv,text/csv"
               className="mt-2 block min-h-11 w-full rounded-xl border border-border p-2 text-sm"
               onChange={(event) => {
@@ -219,7 +233,7 @@ function JuryOfficeCheck() {
               Export the court's expense-paid ledger from Excel as CSV, with
               columns
               <strong> Juror ID</strong> and <strong>Date</strong> (DD/MM/YYYY
-              or YYYY-MM-DD). Optional: Amount GBP and Status.
+              or YYYY-MM-DD). Optional: Amount GBP and Status. If a Status column is supplied, each record must have a status. Otherwise use a confirmed paid-only ledger.
             </p>
             <label
               htmlFor="court-claim-file"
@@ -230,6 +244,7 @@ function JuryOfficeCheck() {
             <input
               id="court-claim-file"
               type="file"
+              disabled={!interactive}
               accept=".csv,text/csv"
               className="mt-2 block min-h-11 w-full rounded-xl border border-border p-2 text-sm"
               onChange={(event) => {
@@ -249,14 +264,14 @@ function JuryOfficeCheck() {
             )}
           </section>
         </div>
-        {error && (
-          <p
+        {([["Café 1", cafeError], ["Court", courtError]] as const).map(([label, error]) => error && (
+          <p key={label}
             role="alert"
             className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm font-semibold text-destructive"
           >
-            {error}
+            {label}: {error}
           </p>
-        )}
+        ))}
         <section
           aria-live="polite"
           className="mt-6 rounded-2xl border border-border bg-card p-6"

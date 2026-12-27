@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   courtWeekForDate,
+  createLatestClaimImport,
   cafeClaimsFromCsv,
   dailyClaimTotals,
   duplicateClaimsAgainstCourt,
@@ -84,5 +85,53 @@ describe("Cafe 1 daily juror claims", () => {
     expect(externalClaimsFromCsv('Juror ID,Date,Amount GBP,Status\nJ-123,2026-11-02,5.71,paid\nJ-124,2026-11-02,5.71,pending')).toEqual([
       { juror_id:"J-123",date:"2026-11-02",amount_cents:571 },
     ]);
+  });
+});
+
+describe("Jury Office replacement files", () => {
+  it("rejects incomplete claim rows instead of silently dropping potential matches", () => {
+    expect(() => externalClaimsFromCsv("Juror ID,Date,Status\nJ-123,,paid"))
+      .toThrow("missing its Juror ID or Date");
+    expect(() => externalClaimsFromCsv("Juror ID,Date,Status\n,2026-11-02,paid"))
+      .toThrow("missing its Juror ID or Date");
+    expect(() => externalClaimsFromCsv("Juror ID,Date,Status\nJ-123,2026-11-02,"))
+      .toThrow("no payment status");
+    expect(externalClaimsFromCsv("Juror ID,Date\nJ-123,2026-11-02")).toEqual([
+      { juror_id: "J-123", date: "2026-11-02", amount_cents: undefined },
+    ]);
+  });
+
+  it("clears old results at selection and ignores slower obsolete completion", async () => {
+    const load = createLatestClaimImport<string>();
+    let completeOld!: (value: string) => void;
+    let displayed = "previous report";
+    const readOld = load(
+      () => new Promise<string>((resolve) => { completeOld = resolve; }),
+      () => { displayed = ""; },
+      (value) => { displayed = value; },
+      () => { displayed = "error"; },
+    );
+    expect(displayed).toBe("");
+    await load(async () => "new", () => { displayed = ""; },
+      (value) => { displayed = value; }, () => { displayed = "error"; });
+    completeOld("obsolete");
+    await readOld;
+    expect(displayed).toBe("new");
+  });
+
+  it("keeps the latest error visible and ignores a prior failure", async () => {
+    const load = createLatestClaimImport<string>();
+    let failOld!: (error: Error) => void;
+    let displayed = "previous";
+    const callbacks = [
+      () => { displayed = ""; },
+      (value: string) => { displayed = value; },
+      (error: unknown) => { displayed = String(error); },
+    ] as const;
+    const old = load(() => new Promise<string>((_, reject) => { failOld = reject; }), ...callbacks);
+    await load(async () => { throw new Error("latest malformed file"); }, ...callbacks);
+    failOld(new Error("old malformed file"));
+    await old;
+    expect(displayed).toBe("Error: latest malformed file");
   });
 });
