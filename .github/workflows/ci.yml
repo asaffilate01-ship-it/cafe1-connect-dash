@@ -2,8 +2,15 @@ name: Production checks
 
 on:
   pull_request:
+    paths-ignore:
+    - README.md
+    - docs/**/*.md
   push:
-    branches: [main]
+    branches:
+    - main
+    paths-ignore:
+    - README.md
+    - docs/**/*.md
   workflow_dispatch:
 
 permissions:
