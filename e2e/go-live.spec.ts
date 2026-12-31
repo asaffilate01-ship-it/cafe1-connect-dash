@@ -10,23 +10,26 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://e2e.invalid/**", (route) => route.abort());
 });
 
-test("homepage stays under renovation and the preview retains ordering and address", async ({ page }) => {
+test("homepage opens the public menu and separate court routes", async ({ page }) => {
   await openHealthy(page, "/");
-
   await expect(page).toHaveTitle(/Caf[eé]/i);
   await expect(page).toHaveTitle(/St Albans/i);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Our site is under renovation.");
-  await expect(page.locator("main time")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /order now/i })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Breakfast.");
+  await expect(page.getByRole("link", { name: /choose your food/i })).toHaveAttribute("href", "/menu");
+  const paths = page.getByRole("navigation", { name: "Quick links" });
+  for (const [name, href] of [["Jurors", "/juror"], ["Judges", "/judges"], ["Court staff", "/court-staff"]]) {
+    await expect(paths.getByRole("link", { name })).toHaveAttribute("href", href);
+  }
+  await expect(page.getByRole("link", { name: "Request a quote" })).toHaveAttribute("href", /^mailto:info@cafe1stalbans\.co\.uk/);
   await openHealthy(page, "/january");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("One Café 1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Breakfast.");
   await expect(page.getByRole("link", { name: "All stories" })).toHaveAttribute("href", "/blog");
   await expect(page.getByRole("link", { name: "Judges’ tabs" })).toHaveCount(0);
   await expect(page.getByText("AL1 3JU", { exact: false }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /order now/i })).toHaveAttribute("href", "/menu");
+  await expect(page.getByRole("link", { name: /choose your food/i })).toHaveAttribute("href", "/menu");
   const categories = page.getByRole("region", { name: "Explore the menu" });
   await expect(categories.getByRole("link", { name: /See all dishes/i })).toHaveAttribute("href", "/menu");
-  await expect(page.getByText(/Paratique|Nusara|Dulcis|Our brands/i)).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Drinks and desserts on the menu" })).toHaveCount(0);
 });
 
 test("menu and empty basket remain usable without a signed-in session", async ({ page }) => {
