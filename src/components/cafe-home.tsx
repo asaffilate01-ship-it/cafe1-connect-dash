@@ -81,11 +81,11 @@ export function Home() {
         <div id="delivery-apps">
           <p className="front-label">Delivery apps</p>
           <h2>Prefer your usual app?</h2>
-          <p>Enter your postcode and search for Café 1 St Albans. Each app sets its own availability, fees and delivery times.</p>
+          <p>Check your postcode, fees and delivery times in the app. On Deliveroo, search for Café 1 St Albans.</p>
           <nav aria-label="Delivery platforms">
-            {marketplaces.map(({ key, label, home }) => (
-              <a key={key} href={home} target="_blank" rel="noopener noreferrer">
-                {label} <ArrowUpRight size={16} aria-hidden="true" />
+            {marketplaces.map(({ key, label, home, storefront, alias }) => (
+              <a key={key} href={storefront ?? home} target="_blank" rel="noopener noreferrer">
+                {label}{alias && ` · ${alias}`} <ArrowUpRight size={16} aria-hidden="true" />
               </a>
             ))}
           </nav>
@@ -108,7 +108,7 @@ export function Home() {
             <p>
               {NAP.streetAddress}, {NAP.postalCode}
             </p>
-            <p>Inside the Crown Court. Security checks apply.</p>
+            <p>Everyone is welcome inside the Crown Court after security checks.</p>
             <a href={"tel:" + NAP.telephone.replaceAll(" ", "")}>
               <Phone size={16} />
               {NAP.telephone}

@@ -19,8 +19,8 @@ test("homepage shows the official logo and keeps private routes off public navig
   await expect(page.locator("header").getByAltText("Café 1 logo")).toBeVisible();
   await expect(page.locator('a:is([href^="/jur"],[href^="/judg"],[href^="/court-staff"],[href^="/staff"],[href^="/admin"],[href^="/tab"])')).toHaveCount(0);
   const apps = page.getByRole("navigation", { name: "Delivery platforms" });
-  for (const [name, href] of [["Uber Eats", "https://www.ubereats.com/gb"], ["Just Eat", "https://www.just-eat.co.uk/"], ["Deliveroo", "https://deliveroo.co.uk/"]]) {
-    await expect(apps.getByRole("link", { name })).toHaveAttribute("href", href);
+  for (const [name, href] of [["Uber Eats · Benchside Café", "https://www.ubereats.com/gb/store/benchside-cafe/Rm0y_P3MX3iT_yDd6TFXLQ"], ["Just Eat", "https://www.just-eat.co.uk/restaurants-benchside-cafe-st-albans/menu"], ["Deliveroo", "https://deliveroo.co.uk/"]]) {
+    await expect(apps.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   }
   await expect(page.getByRole("navigation", { name: "Explore St Albans" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Request a quote" })).toHaveAttribute("href", /^mailto:info@cafe1stalbans\.co\.uk/);
