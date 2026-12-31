@@ -1,3 +1,4 @@
+import { examplePhoto } from "@/lib/dish-photos";
 import { DishPrint } from "@/components/dish-print";
 import { mealSteps, stepFor, mealCombos } from "@/lib/meal-steps";
 import { type CafeRangeId } from "@/lib/cafe-ranges";
@@ -27,6 +28,33 @@ export type Modifier = ModifierRule & {
   price_cents: number;
   is_veg: boolean;
 };
+
+function DishPhoto({ item }: { item: CustomiseItem }) {
+  const own = item.image_url?.trim();
+  const example = examplePhoto(item.sourceCategory, item.name);
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = [own, example].find(url => url && !failed.includes(url));
+  if (!src) return null;
+  const illustrative = src === example;
+  return (
+    <figure className="mb-4">
+      <img
+        key={src}
+        src={src}
+        alt={illustrative ? `Example of ${item.name}` : item.name}
+        className="block max-h-[min(32dvh,280px)] w-full rounded-2xl bg-muted object-contain"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(previous => [...previous, src])}
+      />
+      {illustrative && (
+        <figcaption className="mt-1 text-xs text-muted-foreground">
+          Illustrative photo. Portions and sides may vary. Check the description for what’s included.
+        </figcaption>
+      )}
+    </figure>
+  );
+}
 
 export function CustomiseSheet({
   item,
@@ -148,7 +176,7 @@ export function CustomiseSheet({
 
             {preview && <p className="text-xs font-bold uppercase text-primary">Private preview · Allergen review pending</p>}
             <Dialog.Title className="flex items-center gap-2 break-words font-display text-2xl font-bold">
-              <DishPrint variant="small" photo={item.image_url} category={item.sourceCategory} name={item.name}/><span className="min-w-0">{item.name}</span>
+              <DishPrint variant="small" category={item.sourceCategory} name={item.name}/><span className="min-w-0">{item.name}</span>
             </Dialog.Title>
             {!preview && <p aria-live="polite" className="mt-1 text-sm font-medium">
               {money(item.price_cents)} base · {selectionErrors.length ? "Choose required options for total" : money(unit)+" each"}
@@ -167,6 +195,7 @@ export function CustomiseSheet({
         </div>
 
         <div ref={content} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+          {page === 0 && <DishPhoto key={item.id} item={item} />}
           {!!steps.length && <div className="mb-4">
             <div className="flex gap-1.5" aria-hidden>{[...steps,null].map((_,index)=>
               <span key={index} className={`h-1 flex-1 rounded-full ${index<=page?"bg-primary":"bg-muted"}`} />)}</div>

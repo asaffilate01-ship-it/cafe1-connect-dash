@@ -780,9 +780,9 @@ function ItemCard({
     <>
       <article className="c1-dish" data-selected={qty>0}>
         <div className="c1-details">
-          <DishPrint category={item.sourceCategory} name={item.name} photo={item.image_url}/>
+          <DishPrint category={item.sourceCategory} name={item.name}/>
           <div>
-            <h3>{item.name}</h3>
+            <h3><button type="button" className="text-left hover:underline" aria-haspopup="dialog" onClick={() => setOpen(true)}>{item.name}</button></h3>
             {item.description && <p>{item.description}</p>}
             {item.is_veg && <span className="c1-veg"><Leaf size={13}/> Vegetarian</span>}
           {Boolean(item.dietary_tags?.length || item.allergens?.length) && (
