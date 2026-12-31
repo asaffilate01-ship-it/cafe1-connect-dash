@@ -12,7 +12,7 @@ import {
 
 const title = "Halal Café in St Albans | Breakfast & Lunch | Café 1";
 const description =
-  "Visit Café 1 for halal breakfast and lunch in St Albans: all-day breakfast, Desi favourites, hot meals and coffee at Crown Court, AL1 3JU.";
+  "Visit Café 1 for halal breakfast and lunch in St Albans: all-day breakfast, Desi favourites, hot meals and coffee at 6 Bricket Road, AL1 3JU.";
 
 export const Route = createFileRoute("/")({
   head: () => ({

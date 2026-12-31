@@ -99,7 +99,7 @@ export function LocalSearchPage({ config }: { config: LocalSearchPageConfig }) {
               {
                 Icon: MapPin,
                 title: "AL1 3JU",
-                text: "Inside St Albans Crown Court on Bricket Road.",
+                text: "Inside St Albans Crown Court at 6 Bricket Road.",
               },
               {
                 Icon: Bike,

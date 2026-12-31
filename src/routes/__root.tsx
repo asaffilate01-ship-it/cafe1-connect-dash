@@ -104,7 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Café 1 is a halal café in St Albans serving all-day breakfast, Desi favourites, lunch and coffee. Visit AL1 3JU or order for collection and local delivery.",
+          "Café 1 is a halal café in St Albans serving all-day breakfast, Desi favourites, lunch and coffee. Visit 6 Bricket Road, AL1 3JU or order for collection and local delivery.",
       },
       { name: "author", content: "Café 1 St Albans team" },
       {
@@ -118,7 +118,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         property: "og:description",
         content:
-          "All-day halal breakfast, Desi favourites, lunch and coffee at St Albans Crown Court, AL1 3JU.",
+          "All-day halal breakfast, Desi favourites, lunch and coffee at St Albans Crown Court, 6 Bricket Road, St Albans, AL1 3JU.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -133,7 +133,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "twitter:description",
         content:
-          "All-day halal breakfast, Desi favourites, lunch and coffee at St Albans Crown Court, AL1 3JU.",
+          "All-day halal breakfast, Desi favourites, lunch and coffee at St Albans Crown Court, 6 Bricket Road, St Albans, AL1 3JU.",
       },
       {
         property: "og:image",

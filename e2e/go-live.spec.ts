@@ -18,6 +18,7 @@ test("homepage shows the official logo and keeps private routes off public navig
   await expect(page.getByRole("link", { name: /choose your food/i })).toHaveAttribute("href", "/menu");
   await expect(page.locator("header").getByAltText("Café 1 logo")).toBeVisible();
   await expect(page.locator('a:is([href^="/jur"],[href^="/judg"],[href^="/court-staff"],[href^="/staff"],[href^="/admin"],[href^="/tab"])')).toHaveCount(0);
+  await expect(page.locator("#visit")).toContainText("6 Bricket Road, St Albans, AL1 3JU");
   const apps = page.getByRole("navigation", { name: "Delivery platforms" });
   for (const [name, href] of [["Uber Eats · Benchside Café", "https://www.ubereats.com/gb/store/benchside-cafe/Rm0y_P3MX3iT_yDd6TFXLQ"], ["Just Eat", "https://www.just-eat.co.uk/restaurants-benchside-cafe-st-albans/menu"], ["Deliveroo", "https://deliveroo.co.uk/"]]) {
     await expect(apps.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);

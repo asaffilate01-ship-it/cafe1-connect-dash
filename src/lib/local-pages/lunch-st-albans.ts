@@ -45,7 +45,7 @@ export const config: LocalSearchPageConfig = {
     {
       heading: "Lunch near St Albans Crown Court",
       paragraphs: [
-        "The café is inside St Albans Crown Court on Bricket Road, postcode AL1 3JU. It serves court users and staff, but it is also open to local workers, residents and other members of the public.",
+        "The café is inside St Albans Crown Court at 6 Bricket Road, St Albans, AL1 3JU. It serves court users and staff, but it is also open to local workers, residents and other members of the public.",
         "If you are visiting the court, the café gives you a food option without leaving the building. If you are coming from outside, check the contact page for directions and allow for the courthouse’s normal visitor and security procedures.",
       ],
     },
@@ -61,7 +61,7 @@ export const config: LocalSearchPageConfig = {
     {
       question: "Where can I get lunch near St Albans Crown Court?",
       answer:
-        "Café 1 is located inside St Albans Crown Court at AL1 3JU and is open to the public. It serves breakfast, lunch, snacks and drinks from 9am to 4pm on open weekdays.",
+        "Café 1 is located inside St Albans Crown Court at 6 Bricket Road, St Albans, AL1 3JU and is open to the public. It serves breakfast, lunch, snacks and drinks from 9am to 4pm on open weekdays.",
     },
     {
       question: "What lunch food does Café 1 serve?",

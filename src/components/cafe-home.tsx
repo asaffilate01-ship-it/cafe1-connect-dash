@@ -27,7 +27,7 @@ export function Home() {
       <section className="front-welcome">
         <div className="front-width front-hero">
           <div className="front-intro">
-            <p className="front-label">St Albans Crown Court · Bricket Road</p>
+            <p className="front-label">St Albans Crown Court · 6 Bricket Road</p>
             <h1>
               Breakfast.
               <br />
@@ -106,7 +106,7 @@ export function Home() {
             <p className="front-label">Find us</p>
             <h2 id="visit-title">Café 1 St Albans</h2>
             <p>
-              {NAP.streetAddress}, {NAP.postalCode}
+              {NAP.streetAddress}, {NAP.addressLocality}, {NAP.postalCode}
             </p>
             <p>Everyone is welcome inside the Crown Court after security checks.</p>
             <a href={"tel:" + NAP.telephone.replaceAll(" ", "")}>
