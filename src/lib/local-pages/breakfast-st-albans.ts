@@ -45,7 +45,7 @@ export const config: LocalSearchPageConfig = {
     {
       heading: "Easy to find on Bricket Road",
       paragraphs: [
-        "Café 1 is inside St Albans Crown Court at AL1 3JU, close to the civic and court area. The café is open to the general public as well as jurors, court visitors, legal professionals and staff.",
+        "Café 1 is inside St Albans Crown Court at 6 Bricket Road, St Albans, AL1 3JU, close to the civic and court area. The café is open to the general public as well as jurors, court visitors, legal professionals and staff.",
         "Because the café is within a working courthouse, allow time for the building’s normal entrance and security arrangements. Our contact page has the address, phone number, map and directions link for planning your visit.",
       ],
     },

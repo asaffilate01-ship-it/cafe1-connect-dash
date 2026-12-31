@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ArrowRight, Phone } from "lucide-react";
+import { CounterBoard } from "./counter-board";
 import { CafeNews } from "@/components/cafe-news";
 import { CafeRanges } from "@/components/cafe-ranges";
 import { CafePrint } from "@/components/cafe-print";
@@ -8,8 +9,7 @@ import { PromoBanner } from "@/components/promo-banner";
 import { PromoCarousel } from "@/components/promo-carousel";
 import { StoreStatus } from "@/components/store-status";
 import { NAP } from "@/lib/nap";
-import { useJurySession } from "@/lib/jury-session";
-import { useTab } from "@/lib/tab";
+import { marketplaces } from "@/lib/partner-coverage";
 import heroImage from "@/assets/cafe1-hero.webp";
 import "./cafe-front.css";
 
@@ -21,36 +21,32 @@ const guides = [
 ];
 
 export function Home() {
-  const jury = useJurySession();
-  const tab = useTab();
-  const destination = jury ? "/jury-menu" : tab?.judicial ? "/judges" : "/menu";
   return (
     <div className="cafe-front">
       <SiteHeader />
       <section className="front-welcome">
         <div className="front-width front-hero">
           <div className="front-intro">
-            <p className="front-label">Bricket Road · St Albans</p>
+            <p className="front-label">St Albans Crown Court · 6 Bricket Road</p>
             <h1>
-              Full English.
+              Breakfast.
               <br />
-              Full Desi.
+              Lunch.
               <br />
-              <em>One Café 1.</em>
+              <em>Coffee.</em>
             </h1>
             <p>
-              Breakfast all day, lunch and coffee at St Albans Crown Court.
-              Dine in, collect or check your delivery postcode.
+              Full English or Full Desi, even at lunchtime. Order as a guest for
+              collection or local delivery. Delivery costs £2.99 with no minimum order.
             </p>
             <div className="front-actions">
               <Link
                 className="front-order"
-                to={destination}
-                search={{ code: undefined, room: undefined }}
+                to="/menu"
               >
-                Order now <ArrowRight size={19} />
+                Choose your food <ArrowRight size={19} />
               </Link>
-              {destination==="/menu" ? <Link to="/menu" search={{offers:true}}>View offers</Link> : <a href="#visit">Plan a visit</a>}
+              <Link to="/menu" search={{ offers: true }}>View offers</Link>
             </div>
             <StoreStatus />
           </div>
@@ -68,19 +64,51 @@ export function Home() {
           </div>
         </div>
       </section>
+      <nav className="counter-paths front-width" aria-label="Café services">
+        <a href="/auth">Join for loyalty rewards →</a>
+        <a href="#catering">Event catering</a>
+        <a href="#delivery-apps">Delivery apps</a>
+        <a href="#visit">Visit us</a>
+      </nav>
       <PromoBanner />
-      {destination === "/menu" && <CafeRanges />}
+      <CafeRanges />
+      <CounterBoard />
       <div className="front-width">
         <PromoCarousel />
       </div>
+      <CafeNews />
+      <section className="front-width local-spread" aria-label="Delivery and local guide">
+        <div id="delivery-apps">
+          <p className="front-label">Delivery apps</p>
+          <h2>Prefer your usual app?</h2>
+          <p>Check your postcode, fees and delivery times in the app. On Deliveroo, search for Café 1 St Albans.</p>
+          <nav aria-label="Delivery platforms">
+            {marketplaces.map(({ key, label, home, storefront, alias }) => (
+              <a key={key} href={storefront ?? home} target="_blank" rel="noopener noreferrer">
+                {label}{alias && ` · ${alias}`} <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            ))}
+          </nav>
+        </div>
+        <div>
+          <p className="front-label">About St Albans</p>
+          <h2>A day in the city</h2>
+          <p>Start with a Desi breakfast on Bricket Road. Explore the city’s Roman past at Verulamium Museum or see what’s on at St Albans Museum + Gallery.</p>
+          <nav aria-label="Explore St Albans">
+            <a href="https://www.enjoystalbans.com/">Plan a visit <ArrowUpRight size={16} aria-hidden="true" /></a>
+            <a href="https://www.stalbansmuseums.org.uk/">St Albans Museums <ArrowUpRight size={16} aria-hidden="true" /></a>
+          </nav>
+        </div>
+      </section>
       <section id="visit" className="front-visit" aria-labelledby="visit-title">
         <div className="front-width">
           <div>
             <p className="front-label">Find us</p>
             <h2 id="visit-title">Café 1 St Albans</h2>
             <p>
-              {NAP.streetAddress}, {NAP.postalCode}
+              {NAP.streetAddress}, {NAP.addressLocality}, {NAP.postalCode}
             </p>
+            <p>Everyone is welcome inside the Crown Court after security checks.</p>
             <a href={"tel:" + NAP.telephone.replaceAll(" ", "")}>
               <Phone size={16} />
               {NAP.telephone}
@@ -104,7 +132,6 @@ export function Home() {
           </nav>
         </div>
       </section>
-      <CafeNews />
       <SiteFooter />
     </div>
   );

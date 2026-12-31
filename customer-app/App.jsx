@@ -451,11 +451,22 @@ function App() {
         contentContainerStyle={{ paddingBottom: 22 }}
         columnWrapperStyle={columns > 1 ? { gap: 12 } : undefined}
         ListHeaderComponent={
-          filtered.length && !compact ? (
+          <View style={{gap:8,marginVertical:8}}>
+            <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8,paddingBottom:6}}>
+              <Action label="Food blog" path="/blog" />
+              <Action label="Delivery apps" path="/#delivery-apps" />
+              <Action label="Loyalty" path="/account" />
+              <Action label="Event catering" path="/#catering" />
+            </ScrollView>
+            <Pressable accessibilityRole="link" onPress={() => Linking.openURL("tel:+441727753228").catch(() => Alert.alert("Café 1", "Please call 01727 753228 before ordering."))}
+              style={{ minHeight: 44, justifyContent: "center" }}>
+              <Text style={{ color: "#81231c", fontWeight: "700" }}>Food allergies? Call 01727 753228 before ordering.</Text>
+            </Pressable>
+            {!!filtered.length && !compact ? (
             <Text accessibilityLiveRegion="polite" style={{ marginBottom: 7, color: "#645950" }}>
               {filtered.length} {filtered.length === 1 ? "dish" : "dishes"} · Café 1 St Albans
             </Text>
-          ) : null
+          ) : null}</View>
         }
         ListEmptyComponent={
           <View style={{ padding: 20, gap: 12 }}>

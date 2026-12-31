@@ -78,7 +78,7 @@ function sampleOrder(
       customer_name: "TEST PRINT",
       customer_phone: "07000 000000",
       created_at: now.toISOString(),
-      address_line1: "Crown Court, Civic Close",
+      address_line1: "Crown Court, 6 Bricket Road",
       address_line2: "Office 4, 2nd floor",
       city: "St Albans",
       postcode: "AL1 3JU",

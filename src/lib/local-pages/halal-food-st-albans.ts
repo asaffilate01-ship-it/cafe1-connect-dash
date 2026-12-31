@@ -45,7 +45,7 @@ export const config: LocalSearchPageConfig = {
     {
       heading: "A halal café near St Albans city and civic centre",
       paragraphs: [
-        "Our address is St Albans Crown Court, Bricket Road, St Albans, Hertfordshire AL1 3JU. The café is open to the public, so local workers and residents can visit as well as people attending court.",
+        "Our address is St Albans Crown Court, 6 Bricket Road, St Albans, AL1 3JU. The café is open to the public, so local workers and residents can visit as well as people attending court.",
         "We open Monday to Friday from 9am to 4pm and close at weekends and on public holidays. As the café is inside a courthouse, follow the building’s current visitor and security arrangements when you arrive.",
       ],
     },

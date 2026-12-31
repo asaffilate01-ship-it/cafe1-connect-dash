@@ -1,3 +1,4 @@
+import { londonClock, tradingDay } from "./st-albans";
 // Shared browser-safe helpers for store status.
 export type HourRow = {
   day_of_week: number;
@@ -47,7 +48,13 @@ function toMinutes(t: string) {
 
 export type StoreStatus = {
   open: boolean;
-  reason: "closed_day" | "before_open" | "after_close" | "not_accepting" | "bank_holiday" | "open";
+  reason:
+    | "closed_day"
+    | "before_open"
+    | "after_close"
+    | "not_accepting"
+    | "bank_holiday"
+    | "open";
   todayOpen?: string;
   todayClose?: string;
   nextOpenLabel?: string;
@@ -63,28 +70,29 @@ export function computeStoreStatus(
   if (settings && !settings.accepting_orders) {
     return { open: false, reason: "not_accepting" };
   }
-  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  now = londonClock(now);
+  const todayIso = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
   const bh = holidays.find((h) => h.holiday_date === todayIso);
   if (bh) {
     return {
       open: false,
       reason: "bank_holiday",
       holidayName: bh.name,
-      nextOpenLabel: findNextOpen(hours, now.getDay() + 1, holidays, now),
+      nextOpenLabel: findNextOpen(hours, now.getUTCDay() + 1, holidays, now),
     };
   }
-  const dow = now.getDay();
+  const dow = now.getUTCDay();
   const today = hours.find((h) => h.day_of_week === dow);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  if (!today || today.closed) {
+  const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (!tradingDay(now) || !today || today.closed) {
     return {
       open: false,
       reason: "closed_day",
       nextOpenLabel: findNextOpen(hours, dow, holidays, now),
     };
   }
-  const o = toMinutes(today.open_time),
-    c = toMinutes(today.close_time);
+  const o = Math.max(540, toMinutes(today.open_time)),
+    c = Math.min(960, toMinutes(today.close_time));
   if (nowMin < o)
     return {
       open: false,
@@ -100,7 +108,12 @@ export function computeStoreStatus(
       todayClose: today.close_time,
       nextOpenLabel: findNextOpen(hours, dow + 1, holidays, now),
     };
-  return { open: true, reason: "open", todayOpen: today.open_time, todayClose: today.close_time };
+  return {
+    open: true,
+    reason: "open",
+    todayOpen: today.open_time,
+    todayClose: today.close_time,
+  };
 }
 
 function findNextOpen(
@@ -110,15 +123,15 @@ function findNextOpen(
   base = new Date(),
 ): string | undefined {
   const holidaySet = new Set(holidays.map((h) => h.holiday_date));
-  const startOffset = ((fromDow - base.getDay()) % 7 + 7) % 7;
+  const startOffset = (((fromDow - base.getUTCDay()) % 7) + 7) % 7;
   for (let i = 0; i < 7; i++) {
     const offset = startOffset + i;
     const day = new Date(base);
-    day.setDate(base.getDate() + offset);
-    const d = day.getDay();
+    day.setUTCDate(base.getUTCDate() + offset);
+    const d = day.getUTCDay();
     const row = hours.find((h) => h.day_of_week === d);
-    if (!row || row.closed) continue;
-    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    if (!tradingDay(day) || !row || row.closed) continue;
+    const iso = `${day.getUTCFullYear()}-${String(day.getUTCMonth() + 1).padStart(2, "0")}-${String(day.getUTCDate()).padStart(2, "0")}`;
     if (holidaySet.has(iso)) continue;
     return `${DAY_NAMES[d]} · ${row.open_time.slice(0, 5)}`;
   }
@@ -145,28 +158,42 @@ export function buildScheduleSlots(opts: {
   daysAhead?: number;
   intervalMinutes?: number;
 }): ScheduleSlot[] {
-  const { hours, holidays = [], settings = null, mode = "collection", now = new Date() } = opts;
+  const {
+    hours,
+    holidays = [],
+    settings = null,
+    mode = "collection",
+    now = new Date(),
+  } = opts;
   const daysAhead = opts.daysAhead ?? 7;
   const step = opts.intervalMinutes ?? 15;
-  if (!hours.length) return [];
+  if (
+    !hours.length ||
+    settings?.accepting_orders === false ||
+    !Number.isFinite(step) ||
+    step < 1
+  )
+    return [];
 
   const leadMinutes =
-    mode === "delivery" ? (settings?.delivery_minutes ?? 45) : (settings?.prep_minutes ?? 20);
+    mode === "delivery"
+      ? (settings?.delivery_minutes ?? 45)
+      : (settings?.prep_minutes ?? 20);
   const earliest = new Date(now.getTime() + leadMinutes * 60 * 1000);
   const holidaySet = new Set(holidays.map((h) => h.holiday_date));
   const slots: ScheduleSlot[] = [];
 
   for (let i = 0; i < daysAhead && slots.length < 96; i++) {
-    const day = new Date(now);
-    day.setDate(now.getDate() + i);
-    day.setHours(0, 0, 0, 0);
-    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    const day = londonClock(now);
+    day.setUTCDate(day.getUTCDate() + i);
+    day.setUTCHours(0, 0, 0, 0);
+    const iso = `${day.getUTCFullYear()}-${String(day.getUTCMonth() + 1).padStart(2, "0")}-${String(day.getUTCDate()).padStart(2, "0")}`;
     if (holidaySet.has(iso)) continue;
-    const row = hours.find((h) => h.day_of_week === day.getDay());
-    if (!row || row.closed) continue;
+    const row = hours.find((h) => h.day_of_week === day.getUTCDay());
+    if (!tradingDay(day) || !row || row.closed) continue;
 
-    let openMin = toMinutes(row.open_time);
-    let closeMin = toMinutes(row.close_time);
+    let openMin = Math.max(540, toMinutes(row.open_time));
+    let closeMin = Math.min(960, toMinutes(row.close_time));
     if (mode === "delivery") {
       if (settings?.delivery_open_time)
         openMin = Math.max(openMin, toMinutes(settings.delivery_open_time));
@@ -179,18 +206,26 @@ export function buildScheduleSlots(opts: {
     const startMin = Math.ceil(openMin / step) * step;
     for (let m = startMin; m <= closeMin - step; m += step) {
       const d = new Date(day);
-      d.setMinutes(m);
-      if (d < earliest) continue;
+      d.setUTCMinutes(m);
+      // UK offsets change on Sundays, outside the trading week.
+      const offset = londonClock(d).getTime() - d.getTime();
+      const instant = new Date(d.getTime() - offset);
+      if (instant < earliest) continue;
       const dayLabel =
         i === 0
           ? "Today"
           : i === 1
             ? "Tomorrow"
-            : d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+            : d.toLocaleDateString("en-GB", {
+                timeZone: "UTC",
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+              });
       slots.push({
-        value: d.toISOString(),
+        value: instant.toISOString(),
         day: dayLabel,
-        label: `${dayLabel} · ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+        label: `${dayLabel} · ${d.toLocaleTimeString("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" })}`,
       });
       if (slots.length >= 96) break;
     }

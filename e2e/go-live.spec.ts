@@ -10,23 +10,31 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://e2e.invalid/**", (route) => route.abort());
 });
 
-test("homepage stays under renovation and the preview retains ordering and address", async ({ page }) => {
+test("homepage shows the official logo and keeps private routes off public navigation", async ({ page }) => {
   await openHealthy(page, "/");
-
   await expect(page).toHaveTitle(/Caf[eé]/i);
   await expect(page).toHaveTitle(/St Albans/i);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Our site is under renovation.");
-  await expect(page.locator("main time")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /order now/i })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Breakfast.");
+  await expect(page.getByRole("link", { name: /choose your food/i })).toHaveAttribute("href", "/menu");
+  await expect(page.locator("header").getByAltText("Café 1 logo")).toBeVisible();
+  await expect(page.locator('a:is([href^="/jur"],[href^="/judg"],[href^="/court-staff"],[href^="/staff"],[href^="/admin"],[href^="/tab"])')).toHaveCount(0);
+  await expect(page.locator("#visit")).toContainText("6 Bricket Road, St Albans, AL1 3JU");
+  await expect(page.locator(".front-intro")).toContainText("£2.99 with no minimum order");
+  const apps = page.getByRole("navigation", { name: "Delivery platforms" });
+  for (const [name, href] of [["Uber Eats · Benchside Café", "https://www.ubereats.com/gb/store/benchside-cafe/Rm0y_P3MX3iT_yDd6TFXLQ"], ["Just Eat", "https://www.just-eat.co.uk/restaurants-benchside-cafe-st-albans/menu"], ["Deliveroo", "https://deliveroo.co.uk/"]]) {
+    await expect(apps.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+  }
+  await expect(page.getByRole("navigation", { name: "Explore St Albans" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Request a quote" })).toHaveAttribute("href", /^mailto:info@cafe1stalbans\.co\.uk/);
   await openHealthy(page, "/january");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("One Café 1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Breakfast.");
   await expect(page.getByRole("link", { name: "All stories" })).toHaveAttribute("href", "/blog");
   await expect(page.getByRole("link", { name: "Judges’ tabs" })).toHaveCount(0);
   await expect(page.getByText("AL1 3JU", { exact: false }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /order now/i })).toHaveAttribute("href", "/menu");
+  await expect(page.getByRole("link", { name: /choose your food/i })).toHaveAttribute("href", "/menu");
   const categories = page.getByRole("region", { name: "Explore the menu" });
   await expect(categories.getByRole("link", { name: /See all dishes/i })).toHaveAttribute("href", "/menu");
-  await expect(page.getByText(/Paratique|Nusara|Dulcis|Our brands/i)).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Drinks and desserts on the menu" })).toHaveCount(0);
 });
 
 test("menu and empty basket remain usable without a signed-in session", async ({ page }) => {
@@ -203,4 +211,13 @@ test("usher balances have their own private entry without starting a delivery", 
   await page.getByRole("button", { name: "Order food", exact: true }).click();
   await expect(page.getByRole("button", { name: /Open the Jury Only menu/i })).toBeVisible();
   await expect(pin).toHaveCount(0);
+});
+
+test("public delivery pricing agrees across terms and FAQ", async ({ page }) => {
+  await openHealthy(page, "/terms");
+  await expect(page.getByText(/Standard website delivery costs £2\.99 with no minimum order/)).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("minimum order of £10");
+  await openHealthy(page, "/faq");
+  await page.getByText("Can I order online for collection or delivery?", { exact: true }).click();
+  await expect(page.getByText(/Standard website delivery costs £2\.99 with no minimum order/)).toBeVisible();
 });

@@ -6,7 +6,7 @@ import { breadcrumbJsonLd, canonicalLink, jsonLdScript, seoMeta, webPageJsonLd }
 
 const title = "Contact Café 1 St Albans | Hours, Address & Directions";
 const description =
-  "Find Café 1 at St Albans Crown Court, Bricket Road, AL1 3JU. Open Monday–Friday 9am–4pm, excluding bank holidays. Call 01727 753228.";
+  "Find Café 1 at St Albans Crown Court, 6 Bricket Road, St Albans, AL1 3JU. Open Monday–Friday 9am–4pm, excluding bank holidays. Call 01727 753228.";
 
 const STORE = {
   lat: 51.7522619,
@@ -16,7 +16,7 @@ const STORE = {
 };
 const DIRECTIONS_URL =
   "https://www.google.com/maps/dir/?api=1&destination=" +
-  encodeURIComponent("St Albans Crown Court, Bricket Road, St Albans AL1 3JU");
+  encodeURIComponent("6 Bricket Road, St Albans, AL1 3JU");
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -70,7 +70,7 @@ function Contact() {
                   Visit
                 </p>
                 <p className="mt-1 text-lg font-semibold leading-snug">
-                  Café 1, St Albans Crown Court, Bricket Road, AL1 3JU
+                  Café 1, St Albans Crown Court, 6 Bricket Road, St Albans, AL1 3JU
                 </p>
                 <a
                   href={DIRECTIONS_URL}
@@ -85,7 +85,7 @@ function Contact() {
             </div>
             <div className="px-3 pb-3">
               <iframe
-                title="Map showing Café 1 at St Albans Crown Court, Bricket Road, AL1 3JU"
+                title="Map showing Café 1 at St Albans Crown Court, 6 Bricket Road, St Albans, AL1 3JU"
                 src={`https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${STORE.lat},${STORE.lng}!6i16`}
                 className="h-36 sm:h-56 w-full rounded-xl border border-border"
                 loading="lazy"

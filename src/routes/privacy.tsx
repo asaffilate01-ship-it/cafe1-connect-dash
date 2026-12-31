@@ -28,7 +28,7 @@ export const Route = createFileRoute("/privacy")({
     >
       <Section heading="Who we are">
         <p>
-          Café 1, St Albans Crown Court, AL1 3JU is the data controller for personal data collected
+          Café 1, St Albans Crown Court, 6 Bricket Road, St Albans, AL1 3JU is the data controller for personal data collected
           through this site. Contact us at info@cafe1stalbans.co.uk.
         </p>
       </Section>

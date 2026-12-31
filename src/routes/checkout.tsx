@@ -28,7 +28,6 @@ import { REWARD_TIERS, rewardDiscountCents } from "@/lib/loyalty-tiers";
 import { listAddresses } from "@/lib/addresses.functions";
 import {
   getMyCourtStaff,
-  listCourtLocations,
 } from "@/lib/court-staff.functions";
 import {
   JUROR_CODE_KEY,
@@ -305,7 +304,6 @@ function Checkout() {
   // Court staff scheme: approved members get the staff rate and free
   // delivery to an internal court location.
   const fetchMyStaff = useServerFn(getMyCourtStaff);
-  const fetchCourtLocations = useServerFn(listCourtLocations);
   const [staffDiscountPercent, setStaffDiscountPercent] = useState(0);
   const [courtLocations, setCourtLocations] = useState<
     { id: string; label: string }[]
@@ -313,22 +311,17 @@ function Checkout() {
   const [courtLocation, setCourtLocation] = useState("");
   const staffApproved = !jurySessionActive && staffDiscountPercent > 0;
   useEffect(() => {
-    if (!user) {
-      setStaffDiscountPercent(0);
-      setCourtLocations([]);
-      return;
-    }
+    setStaffDiscountPercent(0);
+    setCourtLocations([]);
+    setCourtLocation("");
+    if (!user) return;
     let cancelled = false;
     void (async () => {
       try {
         const res = await fetchMyStaff({ data: undefined });
         if (cancelled || res.member?.status !== "approved") return;
         setStaffDiscountPercent(res.discount_percent);
-        const locs = await fetchCourtLocations();
-        if (!cancelled)
-          setCourtLocations(
-            locs.locations.map((l) => ({ id: l.id, label: l.label })),
-          );
+        setCourtLocations(res.locations);
       } catch {
         // Not a scheme member — normal pricing applies.
       }
@@ -336,7 +329,7 @@ function Checkout() {
     return () => {
       cancelled = true;
     };
-  }, [user, fetchMyStaff, fetchCourtLocations]);
+  }, [user, fetchMyStaff]);
 
   // Court voucher: the juror's HMCTS Juror ID is also their voucher code.
   const [voucherInput, setVoucherInput] = useState("");
@@ -530,7 +523,7 @@ function Checkout() {
   },[status.open,settings?.allow_preorder_when_closed,ctx]);
   const storeBlocks =
     !status.open &&
-    !(settings?.allow_preorder_when_closed && scheduleMode === "scheduled");
+    !(settings?.accepting_orders && settings.allow_preorder_when_closed && scheduleMode === "scheduled");
   // Prevent unused import warning when navigate not used
   void navigate;
 
@@ -1514,6 +1507,11 @@ function Checkout() {
               </p>
             )}
           </div>
+          <aside aria-label="Food allergy advice" className="mt-4 rounded-xl border border-amber-600 p-3 text-sm leading-relaxed">
+            <strong>Food allergy or intolerance?</strong> Before ordering, call{" "}
+            <a className="font-bold underline" href="tel:+441727753228">01727 753228</a>{" "}
+            to check ingredients, extras and cross-contact. A missing label does not mean a dish is allergen-free.
+          </aside>
           <button
             type="submit"
             form="checkout-form"

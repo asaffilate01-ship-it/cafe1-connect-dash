@@ -10,13 +10,18 @@ import {
 } from "@/lib/business";
 
 export function useStoreStatus() {
-  const { data } = useQuery({
+  const { data, isError, isPaused } = useQuery({
     queryKey: ["store-status"],
-    staleTime: 60_000,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
     queryFn: async () => {
       const today = new Date().toISOString().slice(0, 10);
       const [s, h, bh] = await Promise.all([
-        supabase.from("business_settings").select("*").eq("site_id",ST_ALBANS_SITE).maybeSingle(),
+        supabase
+          .from("business_settings")
+          .select("*")
+          .eq("site_id", ST_ALBANS_SITE)
+          .maybeSingle(),
         supabase.from("business_hours").select("*").order("day_of_week"),
         supabase
           .from("bank_holidays")
@@ -24,7 +29,10 @@ export function useStoreStatus() {
           .gte("holiday_date", today)
           .order("holiday_date"),
       ]);
+      if (s.error || !s.data || h.error || bh.error)
+        throw Error("Unable to verify kitchen hours");
       return {
+        checkedAt: Date.now(),
         settings: (s.data ?? null) as BusinessSettings | null,
         hours: ((h.data ?? []) as HourRow[]).map((row) => ({
           ...row,
@@ -42,14 +50,14 @@ export function useStoreStatus() {
     new Date(),
     data?.holidays ?? [],
   );
-  if (!serviceWindow(new Date())) {
+  if (isError || isPaused || !data || !serviceWindow(new Date())) {
     status.open = false;
     status.nextOpenLabel = undefined;
   }
   return {
     status,
-    settings: data?.settings ?? null,
-    hours: data?.hours ?? [],
+    settings: isError || isPaused ? null : (data?.settings ?? null),
+    hours: isError || isPaused ? [] : (data?.hours ?? []),
     holidays: data?.holidays ?? [],
   };
 }

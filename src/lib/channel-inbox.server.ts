@@ -35,6 +35,7 @@ export async function hubriseSummary(location: string, order: string, token: str
   const lines = x.items.filter((i) => !i.deleted);
   const source = (x.channel || x.created_by).toLowerCase().replace(/[^a-z]/g, "");
   const provider =
+    ["justeatflytbridge","justeattakeawaybridge"].includes(source) ? "justeat" :
     ["ubereats", "deliveroo", "justeat"].find((k) => source === k || source === k + "bridge") ??
     "unknown";
   return {

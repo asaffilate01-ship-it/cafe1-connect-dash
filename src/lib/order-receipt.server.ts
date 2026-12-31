@@ -95,7 +95,7 @@ export async function sendOrderReceipt(orderId: string): Promise<boolean> {
           <a href="${appUrl}/order/${order.id}" style="display:inline-block;background:#c8102e;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px">Track this order</a>
         </p>
         <p style="color:#888;font-size:12px;margin-top:20px">
-          Café 1, St Albans AL1 3JU · Questions? Reply to this email.
+          Café 1, 6 Bricket Road, St Albans, AL1 3JU · Questions? Reply to this email.
         </p>
       </div>
     </div>`;

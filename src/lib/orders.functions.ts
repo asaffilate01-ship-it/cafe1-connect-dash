@@ -150,7 +150,7 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     !serviceWindow(serviceTime)
   )
     throw new Error(
-      "Choose a weekday between 9am and 4pm from 4 January 2027, excluding bank holidays.",
+      "Choose a weekday between 9am and 4pm, excluding bank holidays.",
     );
   const catalog = data.juror_id
     ? await (await import("./jury-catalogue.server")).juryReader(data.juror_id)
@@ -254,9 +254,10 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
   });
 
   // Load business settings + hours for pricing + open/closed enforcement.
-  const [{ data: settings }, { data: hoursRows }] = await Promise.all([
+  const [{ data: settings }, { data: hoursRows, error: hoursError }, calendar] = await Promise.all([
     supabase.from("business_settings").select("*").eq("site_id",ST_ALBANS_SITE).maybeSingle(),
     supabase.from("business_hours").select("*").order("day_of_week"),
+    supabase.from("bank_holidays").select("holiday_date,name").gte("holiday_date",new Date(Date.now()-86400000).toISOString().slice(0,10)).order("holiday_date"),
   ]);
 
   if (!settings) throw new Error("Café 1 settings unavailable. Please try again later.");
@@ -269,14 +270,13 @@ export const submitOrder = createServerOnlyFn(async function submitOrder(
     const min = (settings.min_order_cents / 100).toFixed(2);
     throw new Error(`Minimum order is £${min}.`);
   }
-  // Enforce opening hours for ASAP orders. Scheduled pre-orders may be allowed even if closed now.
-  if (data.schedule_mode === "asap" && hoursRows && settings) {
-    const { computeStoreStatus } = await import("./business");
-    const status = computeStoreStatus(hoursRows as never, settings as never);
-    if (!status.open && !settings.allow_preorder_when_closed) {
-      throw new Error("We're closed right now. Please try a scheduled order.");
-    }
-  }
+  if(hoursError || !hoursRows?.length || calendar.error || !calendar.data)
+    throw new Error("Cannot confirm kitchen hours. Please try again.");
+  const {computeStoreStatus}=await import("./business");
+  const closures=calendar.data;
+  const openAt=(at:Date)=>computeStoreStatus(hoursRows,settings,at,closures).open;
+  if (!openAt(serviceTime) || (data.schedule_mode==="scheduled" && !settings.allow_preorder_when_closed && !openAt(new Date())))
+    throw new Error("Kitchen closed for this time. Please check available slots.");
 
   const baseDeliveryFee = settings?.delivery_fee_cents ?? 299;
 

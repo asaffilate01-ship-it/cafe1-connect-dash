@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildScheduleSlots, computeStoreStatus, type HourRow } from "../business";
+import { londonClock } from "../st-albans";
 import { NAP } from "../nap";
 
 const hours: HourRow[] = Array.from({ length: 7 }, (_, day) => ({
@@ -87,8 +88,9 @@ describe("confirmed Cafe 1 trading rules", () => {
 
     expect(slots.length).toBeGreaterThan(0);
     expect(slots[0].day).toBe("Tomorrow");
-    expect(new Date(slots[0].value).getHours()).toBe(9);
-    expect(new Date(slots[0].value).getMinutes()).toBe(0);
-    expect(slots.every((slot) => new Date(slot.value).getHours() < 16)).toBe(true);
+    expect(londonClock(new Date(slots[0].value)).getUTCHours()).toBe(9);
+    expect(londonClock(new Date(slots[0].value)).getUTCMinutes()).toBe(0);
+    expect(slots.every((slot) => londonClock(new Date(slot.value)).getUTCHours() < 16)).toBe(true);
   });
 });
+

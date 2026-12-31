@@ -6,12 +6,12 @@ const faqs = [
   {
     question: "Where is Café 1 and what are the opening hours?",
     answer:
-      "Café 1 is inside St Albans Crown Court, AL1 3JU. We serve breakfast, lunch and hot drinks on court sitting days. Check the menu for today’s status.",
+      "Café 1 is inside St Albans Crown Court, 6 Bricket Road, St Albans, AL1 3JU. The public can visit after security checks. We serve breakfast, lunch and hot drinks on court sitting days. Check the menu for today’s status.",
   },
   {
     question: "Can I order online for collection or delivery?",
     answer:
-      "Choose dine in, collection or delivery first. For delivery, check your postcode before choosing dishes. You can change the service and select an available time at checkout.",
+      "Choose dine in, collection or delivery first. Standard website delivery costs £2.99 with no minimum order. Check your postcode for addresses within half a mile of the café. You can change the service and select an available time at checkout.",
   },
   {
     question: "How do I pay?",

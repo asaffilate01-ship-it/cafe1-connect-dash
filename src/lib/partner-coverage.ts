@@ -3,6 +3,8 @@
 export const marketplaces = [
   {
     key: "uber",
+    storefront: "https://www.ubereats.com/gb/store/benchside-cafe/Rm0y_P3MX3iT_yDd6TFXLQ",
+    alias: "Benchside Café",
     label: "Uber Eats",
     domain: "ubereats.com",
     path: /^\/gb\/store\/.+/,
@@ -10,6 +12,8 @@ export const marketplaces = [
   },
   {
     key: "justeat",
+    storefront: "https://www.just-eat.co.uk/restaurants-benchside-cafe-st-albans/menu",
+    alias: null,
     label: "Just Eat",
     domain: "just-eat.co.uk",
     path: /^\/restaurants-.+/,
@@ -17,6 +21,8 @@ export const marketplaces = [
   },
   {
     key: "deliveroo",
+    storefront: null,
+    alias: null,
     label: "Deliveroo",
     domain: "deliveroo.co.uk",
     path: /^\/menu\/.+/,

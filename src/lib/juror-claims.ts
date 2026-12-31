@@ -39,6 +39,15 @@ export function dailyClaimTotals(rows: ClaimTransaction[]): ClaimDailyTotal[] {
   );
 }
 
+export function claimBreakdown(rows:ClaimDailyTotal[]){
+ const group=(field:"date"|"juror_id")=>{
+  const totals=new Map<string,number>();
+  for(const row of rows) totals.set(row[field],(totals.get(row[field])??0)+row.total_cents)
+  return [...totals].sort(([a],[b])=>a.localeCompare(b))
+ }
+ return {dates:group("date"),jurors:group("juror_id")}
+}
+
 export function courtWeekForDate(isoDate: string): { from: string; to: string } {
   if (!isValidIsoDate(isoDate)) throw new Error("Select a valid date");
   const d = new Date(isoDate + "T12:00:00Z");
