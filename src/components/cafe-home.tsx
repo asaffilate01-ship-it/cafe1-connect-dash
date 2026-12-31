@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ArrowRight, Phone } from "lucide-react";
+import { CounterBoard } from "./counter-board";
 import { CafeNews } from "@/components/cafe-news";
 import { CafeRanges } from "@/components/cafe-ranges";
 import { CafePrint } from "@/components/cafe-print";
@@ -27,20 +28,27 @@ export function Home() {
   return (
     <div className="cafe-front">
       <SiteHeader />
+      <nav className="counter-paths front-width" aria-label="Quick links">
+        <a href="/menu">Public menu</a>
+        <a href="/juror">Jurors</a>
+        <a href="/judges">Judges</a>
+        <a href="/court-staff">Court staff</a>
+        <a href="#visit">Visit</a>
+      </nav>
       <section className="front-welcome">
         <div className="front-width front-hero">
           <div className="front-intro">
-            <p className="front-label">Bricket Road · St Albans</p>
+            <p className="front-label">St Albans Crown Court · Bricket Road</p>
             <h1>
-              Full English.
+              Breakfast.
               <br />
-              Full Desi.
+              Lunch.
               <br />
-              <em>One Café 1.</em>
+              <em>Coffee.</em>
             </h1>
             <p>
-              Breakfast all day, lunch and coffee at St Albans Crown Court.
-              Dine in, collect or check your delivery postcode.
+              Full English or Full Desi, even at lunchtime. Order as a guest for
+              collection, or check delivery to your postcode.
             </p>
             <div className="front-actions">
               <Link
@@ -48,9 +56,15 @@ export function Home() {
                 to={destination}
                 search={{ code: undefined, room: undefined }}
               >
-                Order now <ArrowRight size={19} />
+                Choose your food <ArrowRight size={19} />
               </Link>
-              {destination==="/menu" ? <Link to="/menu" search={{offers:true}}>View offers</Link> : <a href="#visit">Plan a visit</a>}
+              {destination === "/menu" ? (
+                <Link to="/menu" search={{ offers: true }}>
+                  View offers
+                </Link>
+              ) : (
+                <a href="#visit">Plan a visit</a>
+              )}
             </div>
             <StoreStatus />
           </div>
@@ -68,8 +82,16 @@ export function Home() {
           </div>
         </div>
       </section>
+      {destination === "/menu" && (
+        <nav className="counter-paths front-width" aria-label="Café services">
+          <a href="/auth">Join for loyalty rewards →</a>
+          <a href="#catering">Event catering</a>
+          <a href="/blog">Food guides</a>
+        </nav>
+      )}
       <PromoBanner />
       {destination === "/menu" && <CafeRanges />}
+      {destination === "/menu" && <CounterBoard />}
       <div className="front-width">
         <PromoCarousel />
       </div>

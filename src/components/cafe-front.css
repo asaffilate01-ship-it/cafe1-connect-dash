@@ -87,6 +87,7 @@
   position: relative;
 }
 .front-photo img {
+  height: auto;
   width: 100%;
   aspect-ratio: 1.13;
   object-fit: cover;
@@ -221,4 +222,29 @@
   .front-board nav {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+.counter-paths,.counter-ranges,.counter-events{display:flex;flex-wrap:wrap;align-items:center}
+.counter-paths{gap:0 1.5rem;padding-block:.5rem;font-size:.94rem}
+.counter-paths a,.counter-events a{display:inline-flex;align-items:center;min-height:46px;font-weight:700}
+.counter-paths :first-child{margin-right:auto;color:var(--front-red)}
+.counter-ranges{gap:10px;margin-block:1.5rem}
+.counter-ranges a{flex:1 1 190px;padding:1.25rem;border-radius:16px;background:#f7d9d3;color:#512021}
+.counter-ranges strong{display:flex;justify-content:space-between;font:700 1.85rem var(--font-display,Georgia,serif);margin-bottom:.4rem}
+.counter-ranges [data-range=icova]{background:#203e32;color:#fff7de}
+.counter-ranges [data-range=vyta]{background:#fae49c;color:#402c19}
+.counter-ranges [data-range=moktl]{background:#502546;color:#fff2e9}
+.counter-events{background:#173a36;color:#fff9ec;padding:clamp(20px,4vw,60px);border-radius:20px;justify-content:space-between;gap:24px;margin-block:2rem}
+.counter-events h2{font:700 clamp(2rem,4vw,4rem)/1.07 var(--font-display,Georgia,serif);letter-spacing:-.045em;margin:.3em 0}
+.counter-events p{max-width:56ch;line-height:1.6}
+.counter-events a{display:flex;justify-content:center}
+.counter-events a:first-child{background:#ffdfa0;color:#20362e;padding:.75rem 1.6rem;border-radius:100px}
+.cafe-front :is(.counter-events,.counter-paths,.counter-ranges) a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:4px}
+.cafe-front a:focus-visible{outline:3px solid #146ecc;outline-offset:4px}
+@media(max-width:620px){
+.counter-paths{gap:0 .8rem;justify-content:space-between;font-size:.86rem}
+.counter-paths :first-child{margin-right:0}
+.counter-ranges a{flex-basis:42%;padding:.85rem;font-size:.84rem;align-self:stretch}
+.counter-ranges strong{font-size:1.4rem}
+.counter-events div:last-child{width:100%}
 }

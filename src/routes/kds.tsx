@@ -263,13 +263,14 @@ function channelFields(
  * Phone/tablet feed filter. "delivery" covers anything going out the door —
  * our own delivery orders plus the delivery-partner channels.
  */
-type FeedKey = "all" | "jury" | "judge" | "public" | "delivery" | "web";
+type FeedKey = "rooms" | "all" | "jury" | "judge" | "public" | "delivery" | "web";
 
 /** Shared order-source filters used by the desktop toolbar and mobile nav. */
 const FEEDS = [
   { key: "all", label: "Live orders", Icon: LayoutGrid },
   { key: "jury", label: "Jury", Icon: Scale },
   { key: "judge", label: "Judges", Icon: Gavel },
+  { key: "rooms", label: "Rooms", Icon: LayoutGrid },
   { key: "public", label: "Public", Icon: Users },
   { key: "delivery", label: "Delivery", Icon: Bike },
   { key: "web", label: "Web", Icon: Globe },
@@ -280,9 +281,10 @@ const FEEDS = [
 }>;
 function matchesFeed(
   feed: FeedKey,
-  t: { source: string | null; pos_terminal: string | null; type: string },
+  t: Pick<Ticket,"source"|"pos_terminal"|"type"|"court_location"|"jury_room">,
 ): boolean {
   if (feed === "all") return true;
+  if (feed === "rooms") return !!(t.jury_room || t.court_location);
   const channel = channelOf(t);
   if (feed === "delivery") {
     return (
@@ -2593,7 +2595,7 @@ function KDS() {
       </button>
       <nav
         aria-label="Kitchen display navigation"
-        className="kds-tabbar fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 gap-0.5 border-t border-border bg-primary px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 text-primary-foreground min-[860px]:max-lg:bottom-auto min-[860px]:max-lg:top-0 min-[860px]:max-lg:z-50 min-[860px]:max-lg:border-b min-[860px]:max-lg:border-t-0 min-[860px]:max-lg:pb-1.5 lg:hidden"
+        className="kds-tabbar fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto [&>button]:min-w-14 [&>button]:flex-1 gap-0.5 border-t border-border bg-primary px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 text-primary-foreground min-[860px]:max-lg:bottom-auto min-[860px]:max-lg:top-0 min-[860px]:max-lg:z-50 min-[860px]:max-lg:border-b min-[860px]:max-lg:border-t-0 min-[860px]:max-lg:pb-1.5 lg:hidden"
       >
         {FEEDS.map(({ key, label, Icon }) => {
           const count = tickets.filter((t) => matchesFeed(key, t)).length;

@@ -63,7 +63,8 @@ function CartPage() {
     queryFn: loadPublicMenu,
     retry: false,
     refetchOnMount: "always",
-    staleTime: 60_000,
+    staleTime: 30_000,
+    refetchInterval: editing || extra || offering ? false : 60_000,
   });
   const products = new Map(catalogue?.items.map(item => [item.id,item]));
   const editItem = products.get(editing?.menu_item_id ?? extra ?? "");

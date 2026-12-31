@@ -1,26 +1,78 @@
-// Keep the sites independent. Calendar is for England and Wales, updated annually.
-const closed = new Set(
-  "01-01 03-26 03-29 05-03 05-31 08-30 12-27 12-28".split(" "),
-);
-export function serviceWindow(at: Date) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/London",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(at);
-  const part = (key: string) => parts.find((p) => p.type === key)?.value ?? "";
-  const day = part("month") + "-" + part("day");
+// England & Wales, https://www.gov.uk/bank-holidays. Review annually.
+// Unknown years stay closed. The database can add exceptional closures.
+const holidays = new Set([
+  ...[
+    "01-01",
+    "04-03",
+    "04-06",
+    "05-04",
+    "05-25",
+    "08-31",
+    "12-25",
+    "12-28",
+  ].map((day) => "2026-" + day),
+  ...[
+    "01-01",
+    "03-26",
+    "03-29",
+    "05-03",
+    "05-31",
+    "08-30",
+    "12-27",
+    "12-28",
+  ].map((day) => "2027-" + day),
+  ...[
+    "01-03",
+    "04-14",
+    "04-17",
+    "05-01",
+    "05-29",
+    "08-28",
+    "12-25",
+    "12-26",
+  ].map((day) => "2028-" + day),
+  ...[
+    "01-01",
+    "03-30",
+    "04-02",
+    "05-07",
+    "05-28",
+    "08-27",
+    "12-25",
+    "12-26",
+  ].map((day) => "2029-" + day),
+]);
+const uk = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+// Calendar arithmetic uses UTC fields on a wall clock, never the device zone.
+export function londonClock(at: Date) {
+  const p = Object.fromEntries(
+    uk.formatToParts(at).map((x) => [x.type, x.value]),
+  );
+  return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute));
+}
+export function tradingDay(day: Date) {
+  const iso = day.toISOString().slice(0, 10);
   return (
-    part("year") === "2027" &&
-    day >= "01-04" &&
-    !closed.has(day) &&
-    !["Sat", "Sun"].includes(part("weekday")) &&
-    +part("hour") >= 9 &&
-    +part("hour") < 16
+    iso >= "2026-01-01" &&
+    iso < "2030" &&
+    day.getUTCDay() > 0 &&
+    day.getUTCDay() < 6 &&
+    !holidays.has(iso)
+  );
+}
+export function serviceWindow(at: Date) {
+  if (!Number.isFinite(at.getTime())) return false;
+  const local = londonClock(at);
+  return (
+    tradingDay(local) && local.getUTCHours() >= 9 && local.getUTCHours() < 16
   );
 }
 export function commissionPence(s: {

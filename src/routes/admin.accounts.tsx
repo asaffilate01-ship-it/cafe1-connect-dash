@@ -129,6 +129,7 @@ function AccountsManager() {
           <label className="grow">Find a tab<input type="search" className="mt-1 block w-full rounded-xl bg-white p-3 text-black" placeholder="Judge, recorder or account name" value={filter} onChange={e=>setFilter(e.target.value)} /></label>
           <button type="button" className="min-h-12 rounded-full border px-4 aria-pressed:bg-white aria-pressed:text-black" aria-pressed={judgesOnly} onClick={()=>setJudgesOnly(!judgesOnly)}>Judges &amp; recorders</button>
           <button type="button" className="min-h-12 rounded-full border px-4 aria-pressed:bg-white aria-pressed:text-black" aria-pressed={due} onClick={()=>setDue(!due)}>Balances due only</button>
+          <button type="button" className="min-h-12 rounded-full bg-white px-4 text-black" onClick={()=>{setFilter("");setJudgesOnly(true);setDue(true)}}>Friday review · unpaid judicial tabs</button>
           {balanceState?<p role="status">{balanceState}</p>:<p aria-live="polite">{visible.length} accounts · {money(visible.reduce((s,a)=>s+a.outstanding_cents,0))} due</p>}
         </section>
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">

@@ -530,7 +530,7 @@ function Checkout() {
   },[status.open,settings?.allow_preorder_when_closed,ctx]);
   const storeBlocks =
     !status.open &&
-    !(settings?.allow_preorder_when_closed && scheduleMode === "scheduled");
+    !(settings?.accepting_orders && settings.allow_preorder_when_closed && scheduleMode === "scheduled");
   // Prevent unused import warning when navigate not used
   void navigate;
 

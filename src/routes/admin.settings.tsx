@@ -1,3 +1,4 @@
+import {ST_ALBANS_SITE} from "@/lib/public-dish";
 import {OmniqoraWhatsApp} from "@/lib/OmniqoraWhatsApp";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AdminNav } from "@/components/admin-nav";
@@ -28,7 +29,7 @@ function AdminSettings() {
     enabled: !!user && allowed,
     queryFn: async () => {
       const [s, h] = await Promise.all([
-        supabase.from("business_settings").select("*").limit(1).maybeSingle(),
+        supabase.from("business_settings").select("*").eq("site_id",ST_ALBANS_SITE).maybeSingle(),
         supabase.from("business_hours").select("*").order("day_of_week"),
       ]);
       return { settings: s.data as BusinessSettings | null, hours: (h.data ?? []) as HourRow[] };
@@ -65,7 +66,7 @@ function AdminSettings() {
       uber_direct_enabled: s.uber_direct_enabled ?? false,
       uber_direct_max_radius_m: Math.min(Math.max(s.uber_direct_max_radius_m ?? 8000, 805), 30000),
       uber_direct_test_mode: s.uber_direct_test_mode ?? true,
-    }).eq("id", s.id);
+    }).eq("site_id",ST_ALBANS_SITE).eq("id", s.id).select("id").single();
     if (upd.error) { setBusy(false); return toast.error(upd.error.message); }
     for (const h of hours) {
       const { error } = await supabase.from("business_hours").update({
@@ -98,10 +99,10 @@ function AdminSettings() {
         <OmniqoraWhatsApp/>
         <div className="mt-8 space-y-6">
           <section className="rounded-2xl border border-border bg-card p-5">
-            <p className="font-semibold">Ordering</p>
+            <p className="font-semibold">St Albans online kitchen</p><p className="mt-2 text-sm">Automatic service runs Monday–Friday, 09:00–16:00 UK time, excluding bank holidays. The hours below can shorten service. Save to apply.</p>
             <div className="mt-3 space-y-3">
               <label className="flex items-center justify-between gap-3">
-                <span>Accepting orders</span>
+                <span>{s.accepting_orders?"Automatic hours":"Paused · includes pre-orders"}</span>
                 <input type="checkbox" className="h-5 w-5" checked={s.accepting_orders} onChange={(e) => setS({ ...s, accepting_orders: e.target.checked })} />
               </label>
               <label className="flex items-center justify-between gap-3">

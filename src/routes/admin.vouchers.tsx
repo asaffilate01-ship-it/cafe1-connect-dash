@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { money } from "@/lib/format";
 import { csvClaimCell } from "@/lib/claim-export";
-import { courtWeekForDate, dailyClaimTotals } from "@/lib/juror-claims";
+import { claimBreakdown, courtWeekForDate, dailyClaimTotals } from "@/lib/juror-claims";
 import { jurorIdsFromFile } from "@/lib/juror-spreadsheet";
 import {
   MAX_JUROR_IDS_PER_BATCH,
@@ -557,6 +557,17 @@ function AdminVouchers() {
     setTo(week.to);
   }
 
+  async function exportBreakdown(){
+    if(exportBusy || !(await auditBeforeDownload("daily-summary")))return
+    const totals=claimBreakdown(groupedDailyClaims)
+    downloadCsv([
+      ["Grouping","Date or Juror ID","Redeemed GBP"],
+      ...totals.dates.map(([date,cents])=>["Day",date,(cents/100).toFixed(2)]),
+      ...totals.jurors.map(([id,cents])=>["Juror",id,(cents/100).toFixed(2)]),
+      ["Period total",from+" to "+to,(reportTotal/100).toFixed(2)]
+    ],"cafe1-reconciliation-"+from+"-"+to+".csv")
+  }
+
   async function exportDailySummary() {
     if (!report || reportPending || reportError || from > to) {
       toast.error("The paid-order claim report must load successfully first.");
@@ -1053,7 +1064,9 @@ function AdminVouchers() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={chooseCourtWeek}
+                onClick={()=>{setFrom(today());setTo(today())}}
+                className="min-h-11 rounded-xl border px-3">Today</button>
+              <button type="button" onClick={chooseCourtWeek}
                 className="h-10 rounded-xl border border-border px-3 text-xs font-semibold hover:bg-muted"
               >
                 This court week
@@ -1156,6 +1169,11 @@ function AdminVouchers() {
                 {reportError || reportPending ? "—" : money(reportTotal)}
               </p>
             </div>
+          </div>
+          <div className="my-4 flex flex-wrap items-center gap-4">
+            <button type="button" className="min-h-11 rounded-xl border px-4 font-semibold" disabled={reportError||reportPending||exportBusy||!report?.length} onClick={()=>void exportBreakdown()}>Download totals by date and Juror ID</button>
+            <a className="underline" href="/jury-office-check" target="_blank" rel="noreferrer">Compare daily summary with court payments ↗</a>
+            <p className="text-sm">Both groupings cover the full period. Use the period total once for settlement. Review matches with the Jury Office before making adjustments.</p>
           </div>
           <div className="mt-4 overflow-x-auto">
             <label className="block font-semibold">

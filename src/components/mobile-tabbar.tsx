@@ -3,7 +3,7 @@ import { hasPublicMethod } from "@/lib/menu-intent";
 import { useJurySession } from "@/lib/jury-session";
 import { useTab } from "@/lib/tab";
 import { useCafeHome } from "@/hooks/use-cafe-home";
-import { renovating } from "@/lib/renovation";
+
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, UtensilsCrossed, ShoppingBag, User } from "lucide-react";
 import { useCart } from "@/lib/cart";
@@ -27,7 +27,7 @@ export function MobileTabBar() {
   const count = c.items.reduce((s, i) => s + i.qty, 0);
 
   const hidden = /^(\/(platform|admin|kds|driver|pos|till|display|print|pay))/.test(path);
-  if ((path === "/menu" && count > 0) || (path === "/january" && demo) || hidden || (path === "/" && renovating())) return null;
+  if ((path === "/menu" && count > 0) || (path === "/january" && demo) || hidden) return null;
 
   const tabs = [
     { to: home, label: "Home", Icon: Home, exact: true },
@@ -105,3 +105,4 @@ export function MobileTabBar() {
     </nav>
   );
 }
+

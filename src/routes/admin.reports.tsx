@@ -1,7 +1,8 @@
+import { londonDay } from "@/lib/judicial";
 import { MealDeckFee, SettlementSummary } from "@/components/mealdeck-fee";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BadgePoundSterling,
   BarChart3,
@@ -94,12 +95,11 @@ const PAYMENT_LABELS: Record<string, string> = {
 };
 
 function isoDate(date = new Date()) {
-  return date.toISOString().slice(0, 10);
+  return londonDay(date);
 }
 function startFor(days: number) {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() - days + 1);
+  const date = new Date(londonDay()+"T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() - days + 1);
   return isoDate(date);
 }
 function poundsToPence(value: string) {
@@ -151,12 +151,18 @@ function FinancePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fromDate = useMemo(() => startFor(days), [days]);
-  const toDate = isoDate();
+  const [range,setRange]=useState<{start:string,end:string}|null>(null);
+  const today=isoDate();
+  const fromDate=range?.start??startFor(days);
+  const toDate=range?.end??today;
+  const sequence=useRef(0);
+  const chooseDays=(value:number)=>{setRange(null);setDays(value)};
+  const monday=startFor(new Date(today+"T12:00Z").getUTCDay()||7);
 
   const refresh = useCallback(async () => {
+    const request=++sequence.current;
+    setData(null);
     if (!siteId) return;
-
     setLoading(true);
     try {
       const [finance, stock] = await Promise.all([
@@ -165,15 +171,17 @@ function FinancePage() {
         }),
         loadInventory({ data: { site_id: siteId } }),
       ]);
+      if(request!==sequence.current)return;
       setData(finance);
       setInventory(stock.items.filter((item) => item.active));
       setError(null);
     } catch (cause) {
+      if(request!==sequence.current)return;
       setError(
         cause instanceof Error ? cause.message : "Could not load financials",
       );
     } finally {
-      setLoading(false);
+      if(request===sequence.current)setLoading(false);
     }
   }, [siteId, fromDate, toDate, loadFinance, loadInventory]);
 
@@ -331,6 +339,21 @@ function FinancePage() {
           ))}
         </div>
 
+        <form key={fromDate+toDate} className="my-4 flex flex-wrap items-end gap-3 rounded-xl border p-4" onSubmit={e=>{
+          e.preventDefault();
+          const form=new FormData(e.currentTarget)
+          const start=String(form.get("start")),end=String(form.get("end"))
+          if(!start||!end||start>end||end>today)return toast.error("Choose a valid period ending no later than today")
+          setRange({start,end})
+        }}>
+          <p className="w-full font-semibold">Reporting period · {fromDate} to {toDate}</p>
+          <button type="button" className="min-h-11 underline" onClick={()=>chooseDays(1)}>Today</button>
+          <button type="button" className="min-h-11 underline" onClick={()=>setRange({start:monday,end:today})}>Week to date</button>
+          <button type="button" className="min-h-11 underline" onClick={()=>setRange({start:today.slice(0,8)+"01",end:today})}>Month to date</button>
+          <label>From <input key={"from"+fromDate} type="date" name="start" required max={today} className="min-h-11 rounded border p-2" defaultValue={fromDate}/></label>
+          <label>To <input key={"to"+toDate} type="date" name="end" required max={today} className="min-h-11 rounded border p-2" defaultValue={toDate}/></label>
+          <button type="submit" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground">Apply dates</button>
+        </form>
         {error && (
           <div className="mt-5 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
             <p className="font-semibold">Financial dashboard is not ready</p>
@@ -357,8 +380,8 @@ function FinancePage() {
             <MealDeckFee />
             <Overview
               data={data}
-              days={days}
-              setDays={setDays}
+              days={range?0:days}
+              setDays={chooseDays}
               exportCsv={exportManagement}
             />
           </>
@@ -422,7 +445,7 @@ function FinancePage() {
                 <RefreshCw
                   className={`h-4 w-4 ${busy ? "animate-spin" : ""}`}
                 />
-                Sync {days} days
+                Sync {fromDate} to {toDate}
               </button>
               <p className="mt-3 text-xs text-muted-foreground">
                 The SumUp API key needs <code>payouts.read</code>. Refund and

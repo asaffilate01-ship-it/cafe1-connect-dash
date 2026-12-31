@@ -88,6 +88,14 @@ function BlogIndex() {
             From the Café 1 kitchen
           </h1>
           <FoodLinks />
+          {!query && <section className="my-6 grid gap-6 rounded-2xl bg-muted p-5 md:grid-cols-2" aria-label="Kitchen notes">
+            <article><h2 className="font-display text-2xl font-bold">Breakfast after the morning rush</h2>
+            <p className="my-3">Heading down Bricket Road at lunchtime and still thinking about breakfast? Compare the Full English with our Full Desi, a combination of paratha, omelette and chickpeas. Tear off a corner of the flatbread to scoop up the chickpeas, then save a bite for the last of the omelette.</p>
+            <a className="inline-flex min-h-11 items-center font-bold underline" href="/menu?category=breakfast">See today’s breakfast choices →</a></article>
+            <article><h2 className="font-display text-2xl font-bold">A better break for the whole team</h2>
+            <p className="my-3">For a meeting in St Albans, start with the break time and work backwards. Allow time to collect the food, lay out labelled portions and separate drinks from the lunch queue. Check dietary needs before choosing a shared cake and speak to the café about allergens before ordering.</p>
+            <a className="inline-flex min-h-11 items-center font-bold underline" href="/#catering">Plan event catering →</a></article>
+          </section>}
           <div className="flex gap-3 items-center">
             <input
               type="search"

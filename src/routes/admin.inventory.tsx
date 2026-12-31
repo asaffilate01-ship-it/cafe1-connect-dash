@@ -257,6 +257,16 @@ function InventoryPage() {
           />
           <Metric icon={Scale} label="Stock value" value={money(value)} />
         </section>
+        {!loading && data && <section className="mt-5 space-y-3">
+          {!!low.length && <div role="status" className="rounded-xl border border-amber-600 p-4">
+            <h2 className="font-bold">Reorder list · {low.length}</h2>
+            <ul>{low.map(i=><li key={i.id}>{i.name} · {i.quantity_on_hand} {i.unit} left</li>)}</ul>
+          </div>}
+          <details className="rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Missing recipes · {data.menu_items.filter(i=>!i.recipe.length).length}</summary>
+          <p>Include ingredients and any packaging used every time. Check automatic cup, lid and cutlery deductions before adding packaging.</p>
+          {data.menu_items.filter(i=>!i.recipe.length).map(i=><button key={i.id} type="button" className="block min-h-11 underline" onClick={()=>{setTab("recipes");setRecipeItemId(i.id)}}>{i.name} →</button>)}
+          </details>
+        </section>}
         <div className="mt-6 flex gap-2 overflow-x-auto">
           {(
             [
