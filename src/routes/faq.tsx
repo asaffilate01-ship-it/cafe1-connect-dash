@@ -11,7 +11,7 @@ const faqs = [
   {
     question: "Can I order online for collection or delivery?",
     answer:
-      "Choose dine in, collection or delivery first. For delivery, check your postcode before choosing dishes. You can change the service and select an available time at checkout.",
+      "Choose dine in, collection or delivery first. Standard website delivery costs £2.99 with no minimum order. Check your postcode for addresses within half a mile of the café. You can change the service and select an available time at checkout.",
   },
   {
     question: "How do I pay?",

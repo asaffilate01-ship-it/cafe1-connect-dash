@@ -19,6 +19,7 @@ test("homepage shows the official logo and keeps private routes off public navig
   await expect(page.locator("header").getByAltText("Café 1 logo")).toBeVisible();
   await expect(page.locator('a:is([href^="/jur"],[href^="/judg"],[href^="/court-staff"],[href^="/staff"],[href^="/admin"],[href^="/tab"])')).toHaveCount(0);
   await expect(page.locator("#visit")).toContainText("6 Bricket Road, St Albans, AL1 3JU");
+  await expect(page.locator(".front-intro")).toContainText("£2.99 with no minimum order");
   const apps = page.getByRole("navigation", { name: "Delivery platforms" });
   for (const [name, href] of [["Uber Eats · Benchside Café", "https://www.ubereats.com/gb/store/benchside-cafe/Rm0y_P3MX3iT_yDd6TFXLQ"], ["Just Eat", "https://www.just-eat.co.uk/restaurants-benchside-cafe-st-albans/menu"], ["Deliveroo", "https://deliveroo.co.uk/"]]) {
     await expect(apps.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
@@ -210,4 +211,13 @@ test("usher balances have their own private entry without starting a delivery", 
   await page.getByRole("button", { name: "Order food", exact: true }).click();
   await expect(page.getByRole("button", { name: /Open the Jury Only menu/i })).toBeVisible();
   await expect(pin).toHaveCount(0);
+});
+
+test("public delivery pricing agrees across terms and FAQ", async ({ page }) => {
+  await openHealthy(page, "/terms");
+  await expect(page.getByText(/Standard website delivery costs £2\.99 with no minimum order/)).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("minimum order of £10");
+  await openHealthy(page, "/faq");
+  await page.getByText("Can I order online for collection or delivery?", { exact: true }).click();
+  await expect(page.getByText(/Standard website delivery costs £2\.99 with no minimum order/)).toBeVisible();
 });

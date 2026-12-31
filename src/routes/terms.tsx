@@ -29,7 +29,7 @@ export const Route = createFileRoute("/terms")({
         <p>The café is open Monday to Friday from 8:30am to 4:30pm for dine-in, pickup and takeaway. Delivery orders are accepted from 9:00am to 4:00pm. We are closed on Saturdays, Sundays and England and Wales bank holidays. Pre-orders can be placed outside trading hours for an available weekday slot.</p>
       </Section>
       <Section heading="Delivery area and minimum order">
-        <p>We deliver within half a mile of AL1 3JU. Delivery is free within that radius with a minimum order of £10. Estimated times are indicative and may vary at busy periods.</p>
+        <p>Standard website delivery costs £2.99 with no minimum order. We deliver to eligible addresses within half a mile of 6 Bricket Road, St Albans, AL1 3JU. Check your postcode before ordering. Delivery times are estimates.</p>
       </Section>
       <Section heading="Prices and payment">
         <p>Cafe 1 is not currently VAT registered, so the displayed total does not include a VAT charge and receipts do not show input VAT. Card payments are taken securely through SumUp at the time of ordering. House account (tab) orders are invoiced to the account holder and must be settled within the agreed terms.</p>

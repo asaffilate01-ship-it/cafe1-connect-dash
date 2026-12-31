@@ -37,7 +37,7 @@ export function Home() {
             </h1>
             <p>
               Full English or Full Desi, even at lunchtime. Order as a guest for
-              collection, or check delivery to your postcode.
+              collection or local delivery. Delivery costs £2.99 with no minimum order.
             </p>
             <div className="front-actions">
               <Link
