@@ -1514,6 +1514,11 @@ function Checkout() {
               </p>
             )}
           </div>
+          <aside aria-label="Food allergy advice" className="mt-4 rounded-xl border border-amber-600 p-3 text-sm leading-relaxed">
+            <strong>Food allergy or intolerance?</strong> Before ordering, call{" "}
+            <a className="font-bold underline" href="tel:+441727753228">01727 753228</a>{" "}
+            to check ingredients, extras and cross-contact. A missing label does not mean a dish is allergen-free.
+          </aside>
           <button
             type="submit"
             form="checkout-form"
