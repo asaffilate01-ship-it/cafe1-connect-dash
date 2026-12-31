@@ -10,16 +10,19 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://e2e.invalid/**", (route) => route.abort());
 });
 
-test("homepage opens the public menu and separate court routes", async ({ page }) => {
+test("homepage shows the official logo and keeps private routes off public navigation", async ({ page }) => {
   await openHealthy(page, "/");
   await expect(page).toHaveTitle(/Caf[eé]/i);
   await expect(page).toHaveTitle(/St Albans/i);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Breakfast.");
   await expect(page.getByRole("link", { name: /choose your food/i })).toHaveAttribute("href", "/menu");
-  const paths = page.getByRole("navigation", { name: "Quick links" });
-  for (const [name, href] of [["Jurors", "/juror"], ["Judges", "/judges"], ["Court staff", "/court-staff"]]) {
-    await expect(paths.getByRole("link", { name })).toHaveAttribute("href", href);
+  await expect(page.locator("header").getByAltText("Café 1 logo")).toBeVisible();
+  await expect(page.locator('a:is([href^="/jur"],[href^="/judg"],[href^="/court-staff"],[href^="/staff"],[href^="/admin"],[href^="/tab"])')).toHaveCount(0);
+  const apps = page.getByRole("navigation", { name: "Delivery platforms" });
+  for (const [name, href] of [["Uber Eats", "https://www.ubereats.com/gb"], ["Just Eat", "https://www.just-eat.co.uk/"], ["Deliveroo", "https://deliveroo.co.uk/"]]) {
+    await expect(apps.getByRole("link", { name })).toHaveAttribute("href", href);
   }
+  await expect(page.getByRole("navigation", { name: "Explore St Albans" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Request a quote" })).toHaveAttribute("href", /^mailto:info@cafe1stalbans\.co\.uk/);
   await openHealthy(page, "/january");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Breakfast.");

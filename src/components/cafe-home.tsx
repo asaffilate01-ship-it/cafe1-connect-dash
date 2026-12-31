@@ -9,8 +9,7 @@ import { PromoBanner } from "@/components/promo-banner";
 import { PromoCarousel } from "@/components/promo-carousel";
 import { StoreStatus } from "@/components/store-status";
 import { NAP } from "@/lib/nap";
-import { useJurySession } from "@/lib/jury-session";
-import { useTab } from "@/lib/tab";
+import { marketplaces } from "@/lib/partner-coverage";
 import heroImage from "@/assets/cafe1-hero.webp";
 import "./cafe-front.css";
 
@@ -22,19 +21,9 @@ const guides = [
 ];
 
 export function Home() {
-  const jury = useJurySession();
-  const tab = useTab();
-  const destination = jury ? "/jury-menu" : tab?.judicial ? "/judges" : "/menu";
   return (
     <div className="cafe-front">
       <SiteHeader />
-      <nav className="counter-paths front-width" aria-label="Quick links">
-        <a href="/menu">Public menu</a>
-        <a href="/juror">Jurors</a>
-        <a href="/judges">Judges</a>
-        <a href="/court-staff">Court staff</a>
-        <a href="#visit">Visit</a>
-      </nav>
       <section className="front-welcome">
         <div className="front-width front-hero">
           <div className="front-intro">
@@ -53,18 +42,11 @@ export function Home() {
             <div className="front-actions">
               <Link
                 className="front-order"
-                to={destination}
-                search={{ code: undefined, room: undefined }}
+                to="/menu"
               >
                 Choose your food <ArrowRight size={19} />
               </Link>
-              {destination === "/menu" ? (
-                <Link to="/menu" search={{ offers: true }}>
-                  View offers
-                </Link>
-              ) : (
-                <a href="#visit">Plan a visit</a>
-              )}
+              <Link to="/menu" search={{ offers: true }}>View offers</Link>
             </div>
             <StoreStatus />
           </div>
@@ -82,19 +64,42 @@ export function Home() {
           </div>
         </div>
       </section>
-      {destination === "/menu" && (
-        <nav className="counter-paths front-width" aria-label="Café services">
-          <a href="/auth">Join for loyalty rewards →</a>
-          <a href="#catering">Event catering</a>
-          <a href="/blog">Food guides</a>
-        </nav>
-      )}
+      <nav className="counter-paths front-width" aria-label="Café services">
+        <a href="/auth">Join for loyalty rewards →</a>
+        <a href="#catering">Event catering</a>
+        <a href="#delivery-apps">Delivery apps</a>
+        <a href="#visit">Visit us</a>
+      </nav>
       <PromoBanner />
-      {destination === "/menu" && <CafeRanges />}
-      {destination === "/menu" && <CounterBoard />}
+      <CafeRanges />
+      <CounterBoard />
       <div className="front-width">
         <PromoCarousel />
       </div>
+      <CafeNews />
+      <section className="front-width local-spread" aria-label="Delivery and local guide">
+        <div id="delivery-apps">
+          <p className="front-label">Delivery apps</p>
+          <h2>Prefer your usual app?</h2>
+          <p>Enter your postcode and search for Café 1 St Albans. Each app sets its own availability, fees and delivery times.</p>
+          <nav aria-label="Delivery platforms">
+            {marketplaces.map(({ key, label, home }) => (
+              <a key={key} href={home} target="_blank" rel="noopener noreferrer">
+                {label} <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            ))}
+          </nav>
+        </div>
+        <div>
+          <p className="front-label">About St Albans</p>
+          <h2>A day in the city</h2>
+          <p>Start with a Desi breakfast on Bricket Road. Explore the city’s Roman past at Verulamium Museum or see what’s on at St Albans Museum + Gallery.</p>
+          <nav aria-label="Explore St Albans">
+            <a href="https://www.enjoystalbans.com/">Plan a visit <ArrowUpRight size={16} aria-hidden="true" /></a>
+            <a href="https://www.stalbansmuseums.org.uk/">St Albans Museums <ArrowUpRight size={16} aria-hidden="true" /></a>
+          </nav>
+        </div>
+      </section>
       <section id="visit" className="front-visit" aria-labelledby="visit-title">
         <div className="front-width">
           <div>
@@ -103,6 +108,7 @@ export function Home() {
             <p>
               {NAP.streetAddress}, {NAP.postalCode}
             </p>
+            <p>Inside the Crown Court. Security checks apply.</p>
             <a href={"tel:" + NAP.telephone.replaceAll(" ", "")}>
               <Phone size={16} />
               {NAP.telephone}
@@ -126,7 +132,6 @@ export function Home() {
           </nav>
         </div>
       </section>
-      <CafeNews />
       <SiteFooter />
     </div>
   );

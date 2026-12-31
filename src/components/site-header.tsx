@@ -63,7 +63,8 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
   const { user } = useSession();
   const tabSession = useTab();
   const jurySession = useJurySession();
-  const menuUrl = jurySession ? "/jury-menu" : tabSession?.judicial ? "/judges" : "/menu";
+  const publicHome = path === "/" || /^\/january\/?$/.test(path);
+  const menuUrl = publicHome ? "/menu" : jurySession ? "/jury-menu" : tabSession?.judicial ? "/judges" : "/menu";
   const [open, setOpen] = useState(false);
   const count = c.items.reduce((s, i) => s + i.qty, 0);
   const links: { to: string; label: string; exact?: boolean }[] = [
@@ -82,12 +83,12 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
           <img
             src={logo}
             alt="Café 1 logo"
-            className="h-14 w-auto sm:h-16"
+            className="h-16 w-16 shrink-0 rounded-lg bg-white object-contain p-1 sm:h-[72px] sm:w-[72px]"
             width={64}
             height={64}
             fetchPriority="high"
           />
-          <span className="sr-only">Café 1</span>
+          {publicHome && <span className="hidden text-xs font-bold uppercase tracking-widest sm:inline lg:hidden xl:inline">St Albans</span>}
         </Link>
         <nav className="hidden items-center gap-5 text-sm font-medium lg:flex">
           <Link
@@ -135,7 +136,7 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
           </Link>
         </nav>
         <div className="flex items-center gap-2">
-          {tabSession && (
+          {!publicHome && tabSession && (
             <Link
               to={tabSession.judicial ? "/judges" : "/tab"}
               className="hidden items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary lg:inline-flex"
@@ -212,7 +213,7 @@ export function SiteHeader({ menuBasket }: { menuBasket?: React.ReactNode } = {}
                 >
                   {user ? "My account" : "Sign in"}
                 </Link>
-                {tabSession && (
+                {!publicHome && tabSession && (
                   <Link
                     to={tabSession.judicial ? "/judges" : "/tab"}
                     onClick={() => setOpen(false)}

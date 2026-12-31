@@ -32,7 +32,7 @@ export function MobileTabBar() {
   const tabs = [
     { to: home, label: "Home", Icon: Home, exact: true },
     {
-      to: jury ? "/jury-menu" : tab?.judicial ? "/judges" : "/menu",
+      to: path === "/" || /^\/january\/?$/.test(path) ? "/menu" : jury ? "/jury-menu" : tab?.judicial ? "/judges" : "/menu",
       label: "Menu",
       Icon: UtensilsCrossed,
     },
@@ -105,4 +105,3 @@ export function MobileTabBar() {
     </nav>
   );
 }
-

@@ -453,9 +453,8 @@ function App() {
         ListHeaderComponent={
           <View style={{gap:8,marginVertical:8}}>
             <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8,paddingBottom:6}}>
-              <Action label="Juror menu" path="/juror" />
-              <Action label="Judges’ tabs" path="/judges" />
-              <Action label="Court staff" path="/court-staff" />
+              <Action label="Food blog" path="/blog" />
+              <Action label="Delivery apps" path="/#delivery-apps" />
               <Action label="Loyalty" path="/account" />
               <Action label="Event catering" path="/#catering" />
             </ScrollView>
@@ -551,4 +550,3 @@ function App() {
   );
 }
 registerRootComponent(App);
-

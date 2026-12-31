@@ -248,3 +248,17 @@
 .counter-ranges strong{font-size:1.4rem}
 .counter-events div:last-child{width:100%}
 }
+
+
+.local-spread {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));
+  gap:clamp(2rem,5vw,5rem);
+  padding-block:clamp(2rem,5vw,4rem);
+  border-top:1px solid #d7d4c8;
+}
+.local-spread h2{font:700 clamp(1.9rem,3vw,2.8rem)/1.1 var(--font-display,Georgia,serif);letter-spacing:-.035em;margin:.4em 0}
+.local-spread p{max-width:52ch;line-height:1.6}
+.local-spread nav{display:flex;flex-wrap:wrap;gap:0 1rem;margin-top:.65rem}
+.local-spread a{display:inline-flex;align-items:center;gap:.25rem;min-height:46px;font-weight:700;color:var(--front-red);text-decoration:underline;text-underline-offset:4px}
+.cafe-front :is(#delivery-apps,#catering,#visit){scroll-margin-top:6rem}
