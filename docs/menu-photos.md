@@ -1,6 +1,35 @@
 # St Albans item photos
 
-Café 1 uploads take priority. Examples below use the [Unsplash licence](https://unsplash.com/license). Files are served locally at 800 pixels wide. These photos illustrate the dish and do not establish ingredients or portions.
+St Albans uploads take priority. Locally stored examples illustrate the dish. Portions, sides and presentation may vary.
+
+## Luton restaurant photos
+
+The owner confirmed permission for the named restaurants on 31 December 2026. The listing links identify the sources. Only the downloaded files are served to customers.
+
+| Category | St Albans dish | Listing and item |
+| --- | --- | --- |
+| Cafe 1 Classics | Cheese Flan | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Cheese Flan |
+| Breakfast | Full English Breakfast | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Mega Breakfast |
+| Desserts | Chocolate Mud Pie | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Chocolate Mud Pie |
+| Grill & Kebabs | Mix Grill | [Mishtidesh · Uber Eats](https://www.ubereats.com/gb/store/mishtidesh-luton/UHXNy-YOU6SbmsIH9I_Mxg) · Mix Grill |
+| Grill & Kebabs | Lamb Chops | [Mishtidesh · Uber Eats](https://www.ubereats.com/gb/store/mishtidesh-luton/UHXNy-YOU6SbmsIH9I_Mxg) · Lamb Chops (Main) |
+| Chips | Keema Loaded | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Chilli Chips |
+| Chips | Lamb Donner Loaded | [Mishtidesh · Uber Eats](https://www.ubereats.com/gb/store/mishtidesh-luton/UHXNy-YOU6SbmsIH9I_Mxg) · Doner Loaded Fries |
+| Salads | Plain | [Café 1 · Just Eat](https://www.just-eat.co.uk/restaurants-cafe1--luton/menu) · Plain Salad |
+| Hot Drinks | Desi Karak tea | [Mishtidesh · Uber Eats](https://www.ubereats.com/gb/store/mishtidesh-luton/UHXNy-YOU6SbmsIH9I_Mxg) · Desi Tea |
+| Burgers | Lamb Donner Burger | [Mishtidesh · Uber Eats](https://www.ubereats.com/gb/store/mishtidesh-luton/UHXNy-YOU6SbmsIH9I_Mxg) · Doner Burger |
+| Hot Dog | Jumbo Hot Dog Single | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Hot Dog |
+| Cafe 1 Classics | Fish & Chips | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Fish and Chips |
+| Breakfast | Beans | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Beans |
+| Milkshakes | Oreo | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Oreo Milkshake |
+| Panini | Chicken & Cheese | [Mishtidesh · Uber Eats](https://www.ubereats.com/gb/store/mishtidesh-luton/UHXNy-YOU6SbmsIH9I_Mxg) · Chicken Fillet Panini |
+| Grill & Kebabs | 2 Seekh Kebab | [Mishtidesh · Uber Eats](https://www.ubereats.com/gb/store/mishtidesh-luton/UHXNy-YOU6SbmsIH9I_Mxg) · Sheek Kebab |
+| Desserts | Chocolate Fudge Cake | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Chocolate Fudge Cake |
+| Milkshakes | Oero | [Café 1 · Uber Eats](https://www.ubereats.com/gb/store/cafe-1/C14k_9eeSjWoVhZKgEzcEw) · Oreo Milkshake |
+
+## Other examples
+
+These images use the [Unsplash licence](https://unsplash.com/license).
 
 | Category | Dish | Photo source |
 | --- | --- | --- |
@@ -17,7 +46,6 @@ Café 1 uploads take priority. Examples below use the [Unsplash licence](https:/
 | Desi | Samosa Chicken | [samosa](https://unsplash.com/photos/golden-fried-samosas-served-on-a-white-napkin-iaEZgGPnEwo) |
 | Desi | Samosa Keema (mince) | [samosa](https://unsplash.com/photos/golden-fried-samosas-served-on-a-white-napkin-iaEZgGPnEwo) |
 | Desi | Samosa Veg | [samosa](https://unsplash.com/photos/golden-fried-samosas-served-on-a-white-napkin-iaEZgGPnEwo) |
-| Desserts | Chocolate Fudge Cake | [chocolate-cake-slice](https://unsplash.com/photos/chocolate-cake-slice-CKVCQ6X8I18) |
 | Hot Drinks | Cappuccino | [cappuccino-coffee](https://unsplash.com/photos/white-cappuccino-coffee-near-clear-drinking-glass-dDx68jMHv0I) |
 | Hot Drinks | Espresso | [espresso](https://unsplash.com/photos/a-cup-of-espresso-with-sugar-and-spoon-tVVtdI3LBXc) |
 | Hot Drinks | Flat White | [flat-white](https://unsplash.com/photos/white-ceramic-mug-with-brown-liquid-OgGVvVKfWPk) |
@@ -34,10 +62,8 @@ Check for an existing merchant upload before adding a photo.
 
 - Breakfast — 2 Fish Fingers
 - Breakfast — 2 Hash Browns
-- Breakfast — Beans
 - Breakfast — Fried Egg
 - Breakfast — Grilled Tomatoes
-- Breakfast — Full English Breakfast
 - Breakfast — Mushrooms
 - Breakfast — Rashers
 - Breakfast — Sausage
@@ -47,19 +73,14 @@ Check for an existing merchant upload before adding a photo.
 - Burgers — Chicken Fillet Burger
 - Burgers — Chicken Shawarma Burger
 - Burgers — Hash Fillet Burger
-- Burgers — Lamb Donner Burger
 - Burgers — Mix Kebab Burger
-- Cafe 1 Classics — Cheese Flan
 - Cafe 1 Classics — Chicken Pasta
-- Cafe 1 Classics — Fish & Chips
 - Cafe 1 Classics — Meat (Lamb) Curry and Rice
 - Cafe 1 Classics — Shepherds Pie
 - Chips — Cheesy Chips
 - Chips — Chicken Shawarma Loaded
 - Chips — Fried Chicken Loaded
 - Chips — Grilled Chicken Loaded
-- Chips — Keema Loaded
-- Chips — Lamb Donner Loaded
 - Chips — Mix Kebab Loaded
 - Croissants & Pastries — Butter Croissant
 - Croissants & Pastries — Maple & pecan pastry
@@ -71,18 +92,12 @@ Check for an existing merchant upload before adding a photo.
 - Desi — Paratha and desi omelette
 - Desi — Full Desi Breakfast
 - Desi — Plain Desi Paratha
-- Desserts — Chocolate Mud Pie
 - Desserts — Sprinkle Cake
-- Grill & Kebabs — 2 Seekh Kebab
 - Grill & Kebabs — Chicken Shawarma
 - Grill & Kebabs — Chicken Tikka
-- Grill & Kebabs — Lamb Chops
 - Grill & Kebabs — Lamb Donner
-- Grill & Kebabs — Mix Grill
 - Grill & Kebabs — Mix Kebab (Don & Shaw)
-- Hot Dog — Jumbo Hot Dog Single
 - Hot Drinks — Americano
-- Hot Drinks — Desi Karak tea
 - Hot Drinks — Double Espresso
 - Hot Drinks — English Tea
 - Hot Drinks — Mochacciano
@@ -98,8 +113,6 @@ Check for an existing merchant upload before adding a photo.
 - Milkshakes — Kinder Bueno
 - Milkshakes — Kitkat
 - Milkshakes — Lotus Biscoff
-- Milkshakes — Oero
-- Milkshakes — Oreo
 - Milkshakes — Snickers
 - Milkshakes — Twix
 - Milkshakes — Vanilla
@@ -118,7 +131,6 @@ Check for an existing merchant upload before adding a photo.
 - Omelettes — Plain Omelette
 - Panini — Cheese & Onion
 - Panini — Cheese & Tomato
-- Panini — Chicken & Cheese
 - Panini — Chicken Shawarma
 - Panini — Keema (mince) & Cheese
 - Panini — Lamb Donner Panini
@@ -129,7 +141,6 @@ Check for an existing merchant upload before adding a photo.
 - Rolls — Krunchy Kebab Roll
 - Salads — Chicken shawarma
 - Salads — Grilled chicken
-- Salads — Plain
 - Salads — Tuna
 - Salads — Tuna mayo sweetcorn
 - Sandwiches — Cheese

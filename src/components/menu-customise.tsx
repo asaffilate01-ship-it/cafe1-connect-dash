@@ -49,7 +49,7 @@ function DishPhoto({ item }: { item: CustomiseItem }) {
       />
       {illustrative && (
         <figcaption className="mt-1 text-xs text-muted-foreground">
-          Illustrative photo. See the description for what’s included.
+          Illustrative photo. Portions and sides may vary. Check the description for what’s included.
         </figcaption>
       )}
     </figure>
