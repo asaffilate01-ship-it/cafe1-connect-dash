@@ -52,11 +52,16 @@ const uk = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 // Calendar arithmetic uses UTC fields on a wall clock, never the device zone.
-export function londonClock(at: Date) {
-  const p = Object.fromEntries(
+function londonParts(at: Date) {
+  return Object.fromEntries(
     uk.formatToParts(at).map((x) => [x.type, x.value]),
   );
+}
+function wallTime(p: ReturnType<typeof londonParts>) {
   return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute));
+}
+export function londonClock(at: Date) {
+  return wallTime(londonParts(at));
 }
 export function tradingDay(day: Date) {
   const iso = day.toISOString().slice(0, 10);
@@ -70,10 +75,9 @@ export function tradingDay(day: Date) {
 }
 export function serviceWindow(at: Date) {
   if (!Number.isFinite(at.getTime())) return false;
-  const local = londonClock(at);
-  return (
-    tradingDay(local) && local.getUTCHours() >= 9 && local.getUTCHours() < 16
-  );
+  const parts = londonParts(at);
+  const part = (key: string) => parts[key];
+  return tradingDay(wallTime(parts)) && +part("hour") >= 9 && +part("hour") < 16;
 }
 export function commissionPence(s: {
   source: string;
