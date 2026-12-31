@@ -1,3 +1,4 @@
+import { examplePhoto } from "@/lib/dish-photos";
 import { DishPrint } from "@/components/dish-print";
 import { mealSteps, stepFor, mealCombos } from "@/lib/meal-steps";
 import { type CafeRangeId } from "@/lib/cafe-ranges";
@@ -28,18 +29,30 @@ export type Modifier = ModifierRule & {
   is_veg: boolean;
 };
 
-function DishPhoto({ src, name }: { src: string; name: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
+function DishPhoto({ item }: { item: CustomiseItem }) {
+  const own = item.image_url?.trim();
+  const example = examplePhoto(item.sourceCategory, item.name);
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = [own, example].find(url => url && !failed.includes(url));
+  if (!src) return null;
+  const illustrative = src === example;
   return (
-    <img
-      src={src}
-      alt={name}
-      className="mb-4 block max-h-[min(32dvh,280px)] w-full rounded-2xl bg-muted object-contain"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
+    <figure className="mb-4">
+      <img
+        key={src}
+        src={src}
+        alt={illustrative ? `Example of ${item.name}` : item.name}
+        className="block max-h-[min(32dvh,280px)] w-full rounded-2xl bg-muted object-contain"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(previous => [...previous, src])}
+      />
+      {illustrative && (
+        <figcaption className="mt-1 text-xs text-muted-foreground">
+          Illustrative photo. See the description for what’s included.
+        </figcaption>
+      )}
+    </figure>
   );
 }
 
@@ -182,9 +195,7 @@ export function CustomiseSheet({
         </div>
 
         <div ref={content} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
-          {page === 0 && item.image_url?.trim() && (
-            <DishPhoto key={item.image_url} src={item.image_url.trim()} name={item.name} />
-          )}
+          {page === 0 && <DishPhoto key={item.id} item={item} />}
           {!!steps.length && <div className="mb-4">
             <div className="flex gap-1.5" aria-hidden>{[...steps,null].map((_,index)=>
               <span key={index} className={`h-1 flex-1 rounded-full ${index<=page?"bg-primary":"bg-muted"}`} />)}</div>
