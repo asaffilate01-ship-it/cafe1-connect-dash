@@ -9,13 +9,13 @@ import { useSession } from "@/hooks/use-auth";
 import { useWebPush } from "@/hooks/use-web-push";
 import {
   getMyCourtStaff,
-  listCourtLocations,
   registerCourtStaff,
 } from "@/lib/court-staff.functions";
 
 export const Route = createFileRoute("/court-staff")({
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex,nofollow" },
       { title: "Court staff ordering — Café 1 St Albans" },
       {
         name: "description",
@@ -41,7 +41,6 @@ function CourtStaffPage() {
   const { user, loading } = useSession();
   const navigate = useNavigate();
   const fetchMine = useServerFn(getMyCourtStaff);
-  const fetchLocations = useServerFn(listCourtLocations);
   const register = useServerFn(registerCourtStaff);
   const push = useWebPush();
 
@@ -54,6 +53,10 @@ function CourtStaffPage() {
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
+    setMember(null);
+    setDiscount(0);
+    setLocations([]);
+    setChecked(false);
     if (!user) {
       setChecked(!loading);
       return;
@@ -61,11 +64,13 @@ function CourtStaffPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const [mine, locs] = await Promise.all([fetchMine({ data: undefined }), fetchLocations()]);
+        const mine = await fetchMine({ data: undefined });
         if (cancelled) return;
         setMember(mine.member as Member);
         setDiscount(mine.discount_percent);
-        setLocations(locs.locations.map((l) => ({ id: l.id, label: l.label })));
+        setLocations(mine.locations);
+      } catch {
+        if (!cancelled) toast.error("Unable to check staff access. Please try again.");
       } finally {
         if (!cancelled) setChecked(true);
       }
@@ -73,14 +78,17 @@ function CourtStaffPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, loading, fetchMine, fetchLocations]);
+  }, [user, loading, fetchMine]);
 
   async function onRegister(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     try {
       const res = await register({ data: { full_name: fullName.trim(), phone: phone.trim() } });
-      setMember({ id: "pending", full_name: fullName.trim(), status: res.status });
+      const current = await fetchMine({ data: undefined });
+      setMember(current.member);
+      setLocations(current.locations);
+      setDiscount(current.discount_percent);
       toast.success(
         res.status === "approved"
           ? "You're approved — staff pricing is now active."

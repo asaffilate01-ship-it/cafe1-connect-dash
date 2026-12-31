@@ -2,17 +2,7 @@ import { ST_ALBANS_SITE } from "./public-dish";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertAdmin, publicClient } from "./court-staff-helpers";
-
-/** Court delivery points (CC Floor 1, MAG Room 1, …) shown at order setup. */
-export const listCourtLocations = createServerFn({ method: "GET" }).handler(async () => {
-  const { data } = await publicClient()
-    .from("court_delivery_locations")
-    .select("id,label,building,postcode,sort_order")
-    .eq("active", true)
-    .order("sort_order");
-  return { locations: data ?? [] };
-});
+import { assertAdmin } from "./court-staff-helpers";
 
 /**
  * Returns the caller's court staff membership, auto-approving a first-time
@@ -31,7 +21,7 @@ export const getMyCourtStaff = createServerFn({ method: "POST" })
     if (identityError || !identity?.user) throw new Error("Could not verify staff identity");
     const email = identity.user.email?.trim().toLowerCase() ?? "";
     const verified = !!identity.user.email_confirmed_at;
-    if (!email || !verified) return { member: null, discount_percent: 0 };
+    if (!email || !verified) return { member: null, discount_percent: 0, locations: [] };
 
     let { data: member } = await supabaseAdmin
       .from("court_staff_members")
@@ -41,7 +31,7 @@ export const getMyCourtStaff = createServerFn({ method: "POST" })
 
     // Never grant a discount to a membership linked to a different email.
     if (member && member.email.trim().toLowerCase() !== email) {
-      return { member: null, discount_percent: 0 };
+      return { member: null, discount_percent: 0, locations: [] };
     }
 
     // An admin-preapproved record may be claimed only by the verified owner.
@@ -95,13 +85,20 @@ export const getMyCourtStaff = createServerFn({ method: "POST" })
       }
     }
 
-    if (!member) return { member: null, discount_percent: 0 };
+    if (!member) return { member: null, discount_percent: 0, locations: [] };
     const { data: settings } = await supabaseAdmin
       .from("business_settings")
       .select("court_staff_discount_percent")
       .eq("site_id", ST_ALBANS_SITE).limit(1)
       .maybeSingle();
+    // Fetch internal destinations only after the verified email and membership checks.
+    const locations = member.status === "approved"
+      ? await supabaseAdmin.from("court_delivery_locations")
+          .select("id,label").eq("active", true).order("sort_order")
+      : { data: [], error: null };
+    if (locations.error) throw new Error("Unable to load staff delivery points.");
     return {
+      locations: locations.data ?? [],
       member: {
         id: member.id,
         full_name: member.full_name,
