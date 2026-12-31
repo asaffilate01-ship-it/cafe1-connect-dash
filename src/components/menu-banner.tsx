@@ -93,7 +93,7 @@ export function TrendingMenu({
         ) : (
           picks.map((item) => (
             <SheetClose key={item.id} className="c1-pick" onClick={() => showDish(item.id)}>
-              <DishPrint category={item.sourceCategory} name={item.name} photo={item.image_url} />
+              <DishPrint category={item.sourceCategory} name={item.name} />
               <span className="c1-pick-copy">{item.name}</span>
               <b>From {money(price(item.id)!)}</b>
             </SheetClose>

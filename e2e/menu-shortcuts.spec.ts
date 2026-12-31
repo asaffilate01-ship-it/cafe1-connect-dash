@@ -50,11 +50,15 @@ test("search categories and choose an offer without committing an order", async 
   const panel=page.getByRole("dialog",{name:"Drinks",exact:true});
   await expect(panel).toBeInViewport();
   await expect(panel).toHaveCSS("right","0px");
-  await expect(panel.locator(".dish-art")).toHaveAttribute("data-photo","true");
-  await expect(panel.locator(".dish-art > svg")).toBeHidden();
+  await expect(panel.locator(".dish-art")).toHaveAttribute("data-photo","false");
+  await expect(panel.locator(".dish-art > svg")).toBeVisible();
   await panel.locator(".c1-pick").click();
   const options=page.getByRole("dialog",{name:"Tea",exact:true});
-  await expect(options.locator(".dish-art").first()).toHaveAttribute("data-photo","true");
+  await expect(options.locator(".dish-art").first()).toHaveAttribute("data-photo","false");
+  const photo = options.getByRole("img", { name: "Tea", exact: true });
+  await expect(photo).toHaveAttribute("src", "/test-tea.png");
+  await expect(photo).toHaveJSProperty("complete", true);
+  await expect.poll(() => photo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await options.getByRole("button",{name:"Close"}).click();
   await panel.getByRole("button",{name:"Back to categories"}).click();
   await expect(finder.getByLabel("Find a category")).toHaveValue("drink");

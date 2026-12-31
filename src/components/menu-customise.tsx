@@ -28,6 +28,21 @@ export type Modifier = ModifierRule & {
   is_veg: boolean;
 };
 
+function DishPhoto({ src, name }: { src: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <img
+      src={src}
+      alt={name}
+      className="mb-4 block max-h-[min(32dvh,280px)] w-full rounded-2xl bg-muted object-contain"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export function CustomiseSheet({
   item,
   mods,
@@ -148,7 +163,7 @@ export function CustomiseSheet({
 
             {preview && <p className="text-xs font-bold uppercase text-primary">Private preview · Allergen review pending</p>}
             <Dialog.Title className="flex items-center gap-2 break-words font-display text-2xl font-bold">
-              <DishPrint variant="small" photo={item.image_url} category={item.sourceCategory} name={item.name}/><span className="min-w-0">{item.name}</span>
+              <DishPrint variant="small" category={item.sourceCategory} name={item.name}/><span className="min-w-0">{item.name}</span>
             </Dialog.Title>
             {!preview && <p aria-live="polite" className="mt-1 text-sm font-medium">
               {money(item.price_cents)} base · {selectionErrors.length ? "Choose required options for total" : money(unit)+" each"}
@@ -167,6 +182,9 @@ export function CustomiseSheet({
         </div>
 
         <div ref={content} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+          {page === 0 && item.image_url?.trim() && (
+            <DishPhoto key={item.image_url} src={item.image_url.trim()} name={item.name} />
+          )}
           {!!steps.length && <div className="mb-4">
             <div className="flex gap-1.5" aria-hidden>{[...steps,null].map((_,index)=>
               <span key={index} className={`h-1 flex-1 rounded-full ${index<=page?"bg-primary":"bg-muted"}`} />)}</div>

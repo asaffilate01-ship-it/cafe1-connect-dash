@@ -302,7 +302,6 @@ export function CategoryFinder({
                         variant="small"
                         category={item.sourceCategory}
                         name={item.name}
-                        photo={item.image_url}
                       />
                       <span className="c1-pick-copy">
                         <strong>{item.name}</strong>
