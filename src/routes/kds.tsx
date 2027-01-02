@@ -1,3 +1,4 @@
+import {PrepReview} from "@/components/service-review";
 import { orderMatches } from "@/lib/order-finder";
 import { callOperationsRpc } from "@/lib/ops-rpc";
 import { dispatchLabel } from "@/lib/dispatch-label";
@@ -1847,6 +1848,7 @@ function KDS() {
             Orders are not being lost.
           </div>
         )}
+        {!feedStale&&!linkDown&&<PrepReview tickets={visibleTickets} now={now}/>}
         {visibleTickets.map((t) => {
           const elapsedSec = Math.max(
             0,

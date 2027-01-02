@@ -1,3 +1,4 @@
+import {CategoryReview} from "@/components/service-review";
 import {pages} from "@/lib/access-pages";
 import { MealDraftReview } from "@/components/meal-draft-review";
 import { SeasonalReview } from "@/components/seasonal-review";
@@ -385,12 +386,14 @@ function MenuManagerInner() {
                 </button>
               </div>
               <div className="mt-4 space-y-3">
+                {catItems.length>0&&<CategoryReview key={cat.id} items={catItems}/>}
                 {catItems.length === 0 && (
                   <p className="text-sm text-muted-foreground">No items yet.</p>
                 )}
                 {catItems.map((it) => (
+                  <div key={it.id} id={"dish-"+it.id} tabIndex={-1} className="scroll-mt-28 rounded-xl target:ring-2 target:ring-primary">
                   <ItemRow
-                    key={it.id}
+                    
                     it={it}
                     mods={catMods.filter(
                       (m) =>
@@ -399,6 +402,7 @@ function MenuManagerInner() {
                     )}
                     onChanged={refresh}
                   />
+                  </div>
                 ))}
               </div>
             </section>
