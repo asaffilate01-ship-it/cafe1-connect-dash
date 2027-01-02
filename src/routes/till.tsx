@@ -1443,6 +1443,7 @@ function Till() {
                   data-pos-item
                   className="group relative min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-primary/70 hover:shadow-lg hover:shadow-primary/10"
                 >
+                  {lines.some(l=>l.id===i.id)&&<span className="pointer-events-none absolute left-1 top-1 z-10 rounded-full bg-slate-950 px-2 py-1 text-xs font-bold text-white">{lines.filter(l=>l.id===i.id).reduce((n,l)=>n+l.qty,0)} in order</span>}
                   <button
                     onClick={() => add(i)}
                     className="flex h-full w-full flex-col text-left transition active:scale-[0.97]"

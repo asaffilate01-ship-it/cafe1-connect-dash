@@ -170,6 +170,7 @@ function MenuPage() {
   const checkFailed = linked && (isError || isPaused);
   const data = checkingDish || checkFailed ? emptyMenu : menu;
 
+  const [sortDishes,sortBy]=useState("menu");
   const [q, setQ] = useState(dish ?? "");
   const [compact, setCompact] = useState(false);
   const [savedOnly,setSavedOnly] = useState(false);
@@ -588,8 +589,12 @@ function MenuPage() {
             <button className="c1-text mb-2 underline" onClick={expandSearch}>
               Show {formatCount(filtered.otherMatches,"more match","more matches")} in other categories
             </button>}
+          {!!filtered?.items.length&&<label className="mb-3 flex min-h-11 flex-wrap items-center justify-end gap-2 text-sm font-medium">Sort within each group
+           <select value={sortDishes} onChange={e=>sortBy(e.target.value)} className="min-h-11 rounded-xl border bg-background px-3"><option value="menu">Menu order</option><option value="name">Name A–Z</option><option value="price">Lowest starting price</option></select></label>}
           {filtered?.cats.map((cat) => {
             const items = filtered.items.filter((i) => i.section === cat.id);
+            if(sortDishes==="name") items.sort((a,b)=>a.name.localeCompare(b.name,"en-GB"));
+            if(sortDishes==="price") items.sort((a,b)=>(offerings.get(a.id)?.price??Infinity)-(offerings.get(b.id)?.price??Infinity));
             if (!items.length) return null;
             const groups = new Map<string, typeof items>();
             for (const it of items) {
